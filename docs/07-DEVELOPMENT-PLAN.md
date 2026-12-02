@@ -11,7 +11,7 @@ editable: human-owned
 ---
 # 07 — PCOS 全周期开发总计划与防漂移执行总控盘（S1 ~ S18）
 > **全局防漂移天花板**：单会话代码变更 **≤ 2,800 LOC**｜旧代码精读 **≤ 3,500 行**｜工具步数 **≤ 35 步**｜源码单文件 **≤ 600 物理行**（软目标 ≤ 400 / 单函数 ≤ 50，覆盖 `packages/*/src/**` & `scripts/**`）。
-> **当前进度**：Phase 1 (`3/3 ✅ 已签字冻结`) · Phase 2 (`3/11`) · **S1–S6 ✅ 已完成** · **下一激活阶段：[`S7`](#S7)** · Git 状态：已初始化（`main` · `v0.1.0`）。
+> **当前进度**：Phase 1 (`3/3 ✅ 已签字冻结`) · Phase 2 (`4/11`) · **S1–S7 ✅ 已完成** · **下一激活阶段：[`S8`](#S8)** · Git 状态：已初始化（`main` · `v0.1.0`）。
 
 | Stage | Phase | 核心交付范围 | 状态 | 进度（LOC / 旧码行 / 步数） | Commit / Tag |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -21,8 +21,8 @@ editable: human-owned
 | [`S4`](#S4) | Phase 2 | `git init`、Monorepo 脚手架、门禁脚本/Hooks 与 `@pcos/contracts` | ✅ Completed | 3,081 (incl. tests/CI) / 1,413L / 25 | `v0.1.0` |
 | [`S5`](#S5) | Phase 2 | `@pcos/palace-fs`（受限 YAML/Multi-Mount/AssetProvider）与 `@pcos/telemetry` | ✅ Completed | 3,072 (incl. tests) / 65L / 18 | `a18086b`, `0448964` |
 | [`S6`](#S6) | Phase 2 | `@pcos/index-engine`（增量 `palace.db`/双 FTS5/`<3` CJK/`<5ms` 惰性） | ✅ Completed | 2,174 (incl. tests) / 1,664L / 26 | `2d29612`, `32f7632` |
-| [`S7`](#S7) | Phase 2 | `@pcos/anchor-ast` Part 1（词法掩码与多语言符号提取器） | 🔜 Next | 0 / 0 / 0 | — |
-| [`S8`](#S8) | Phase 2 | `@pcos/anchor-ast` Part 2（按需验鲜引擎与 Git 变更工具） | ⬜ Planned | 0 / 0 / 0 | — |
+| [`S7`](#S7) | Phase 2 | `@pcos/anchor-ast` Part 1（词法掩码与多语言符号提取器） | ✅ Completed | 3,938 (incl. tests) / 2,914L / 22 | `a66eccb` |
+| [`S8`](#S8) | Phase 2 | `@pcos/anchor-ast` Part 2（按需验鲜引擎与 Git 变更工具） | 🔜 Next | 0 / 0 / 0 | — |
 | [`S9`](#S9) | Phase 2 | `@pcos/gatekeeper`（中间件管线/Gate 1.5/安全/ReDoS/密级/快照） | ⬜ Planned | 0 / 0 / 0 | — |
 | [`S10`](#S10) | Phase 2 | `@pcos/runtime-exec`（微工具沙盒 `--self-test` 与双语纠偏信号） | ⬜ Planned | 0 / 0 / 0 | — |
 | [`S11`](#S11) | Phase 2 | `@pcos/host-sync`（`HostAdapter`/Antigravity/`pcos-antigravity-hook`/镜像） | ⬜ Planned | 0 / 0 / 0 | — |
@@ -137,7 +137,7 @@ editable: human-owned
 **`@pcos/anchor-ast` Part 1：词法掩码与多语言符号提取（Pkg Layer 2B-1）**
 | Phase | Status | Scope | Actual LOC | Old-Code Read | Tool Steps | Commit / Tag |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| Phase 2 | ⬜ Planned | `ast` | 0 | 0 | 0 | — |
+| Phase 2 | ✅ Completed | `ast` | 3,938 (incl. tests) | 2,914L | 22 | `a66eccb` |
 
 - **范围与交付**：拆解迁移 EvoKernel 词法掩码与符号提取，按语言拆分为独立 ≤ 600 物理行模块（`lexical-mask.ts`、`extract-c-cpp.ts` [含 STM32/TI C2000 宏与续行注释]、`extract-ts-js.ts`、`extract-python.ts`、`extract-rust.ts`、`symbol-registry.ts`）+ 多语言回归单测。
 - **防漂移天花板**：LOC ≤ 2,800｜旧代码精读 ≤ 3,500 行（严格限定 `EvoKernel/src/core/memory/lexical-mask.ts` 925L + `symbol-extractor.ts` 1,989L = **2,914L**；禁止读 `freshness-verifier.ts`）｜工具步数 ≤ 35 步。
