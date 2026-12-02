@@ -6,6 +6,7 @@
     { "path": "./packages/telemetry" },
     { "path": "./packages/index-engine" },
     { "path": "./packages/anchor-ast" },
-    { "path": "./packages/gatekeeper" }
+    { "path": "./packages/gatekeeper" },
+    { "path": "./packages/runtime-exec" }
   ]
 }

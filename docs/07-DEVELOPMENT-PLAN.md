@@ -11,7 +11,7 @@ editable: human-owned
 ---
 # 07 — PCOS 全周期开发总计划与防漂移执行总控盘（S1 ~ S18）
 > **全局防漂移天花板**：单会话代码变更 **≤ 2,800 LOC**｜旧代码精读 **≤ 3,500 行**｜工具步数 **≤ 35 步**｜源码单文件 **≤ 600 物理行**（软目标 ≤ 400 / 单函数 ≤ 50，覆盖 `packages/*/src/**` & `scripts/**`）。
-> **当前进度**：Phase 1 (`3/3 ✅ 已签字冻结`) · Phase 2 (`6/11`) · **S1–S9 ✅ 已完成** · **下一激活阶段：[`S10`](#S10)** · Git 状态：已初始化（`main` · `v0.1.0`）。
+> **当前进度**：Phase 1 (`3/3 ✅ 已签字冻结`) · Phase 2 (`7/11`) · **S1–S10 ✅ 已完成** · **下一激活阶段：[`S11`](#S11)** · Git 状态：已初始化（`main` · `v0.1.0`）。
 
 | Stage | Phase | 核心交付范围 | 状态 | 进度（LOC / 旧码行 / 步数） | Commit / Tag |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -24,8 +24,8 @@ editable: human-owned
 | [`S7`](#S7) | Phase 2 | `@pcos/anchor-ast` Part 1（词法掩码与多语言符号提取器） | ✅ Completed | 3,938 (incl. tests) / 2,914L / 22 | `a66eccb` |
 | [`S8`](#S8) | Phase 2 | `@pcos/anchor-ast` Part 2（按需验鲜引擎与 Git 变更工具） | ✅ Completed | 2,013 (incl. tests) / 3,285L / 24 | `f5e4790` |
 | [`S9`](#S9) | Phase 2 | `@pcos/gatekeeper`（中间件管线/Gate 1.5/安全/ReDoS/密级/快照） | ✅ Completed | 3,225 (incl. tests) / 3,112L / 22 | `ad904ca` |
-| [`S10`](#S10) | Phase 2 | `@pcos/runtime-exec`（微工具沙盒 `--self-test` 与双语纠偏信号） | 🔜 Next | 0 / 0 / 0 | — |
-| [`S11`](#S11) | Phase 2 | `@pcos/host-sync`（`HostAdapter`/Antigravity/`pcos-antigravity-hook`/镜像） | ⬜ Planned | 0 / 0 / 0 | — |
+| [`S10`](#S10) | Phase 2 | `@pcos/runtime-exec`（微工具沙盒 `--self-test` 与双语纠偏信号） | ✅ Completed | 1,771 (incl. tests) / 1,064L / 22 | `ee24217` |
+| [`S11`](#S11) | Phase 2 | `@pcos/host-sync`（`HostAdapter`/Antigravity/`pcos-antigravity-hook`/镜像） | 🔜 Next | 0 / 0 / 0 | — |
 | [`S12`](#S12) | Phase 2 | `@pcos/curator`（双脑 Librarian/5 态演化/Inbox/180d 衰变/偏好三选一） | ⬜ Planned | 0 / 0 / 0 | — |
 | [`S13`](#S13) | Phase 2 | `@pcos/mcp-server`（5 工具 Meta-MCP）与 `@pcos/cli`（薄子命令集） | ⬜ Planned | 0 / 0 / 0 | — |
 | [`S14`](#S14) | Phase 2 | 集成/Windows E2E、Ring 0 主宫殿实例化、双跑对照与 5 项一次性切换 | ⬜ Planned | 0 / 0 / 0 | — |
@@ -179,7 +179,7 @@ editable: human-owned
 **`@pcos/runtime-exec` 受控微工具沙盒与双语纠偏信号（Pkg Layer 2D）**
 | Phase | Status | Scope | Actual LOC | Old-Code Read | Tool Steps | Commit / Tag |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| Phase 2 | 🔜 Next | `exec` | 0 | 0 | 0 | — |
+| Phase 2 | ✅ Completed | `exec` | 1,771 (incl. tests) | 1,064L | 22 | `ee24217` |
 
 - **范围与交付**：拆解迁移 `sandbox.ts` 与 `hook-engine.ts`，实现受控微工具执行器（白名单注册、强制 `--self-test` 退出码 0、5s 超时截断、环境变量净化、Windows 进程树与 POSIX 进程组防逃逸清理、stdout 体积上限截断）与中英文用户纠偏/偏好信号识别器 + Windows 实测单测。
 - **防漂移天花板**：LOC ≤ 2,800｜旧代码精读 ≤ 3,500 行（严格限定 `EvoKernel/src/core/sandbox.ts` 755L + `hook-engine.ts` 309L = **1,064L**）｜工具步数 ≤ 35 步。
@@ -193,7 +193,7 @@ editable: human-owned
 **`@pcos/host-sync` 抽象宿主适配、Antigravity Hook 与实体镜像（Pkg Layer 2E）**
 | Phase | Status | Scope | Actual LOC | Old-Code Read | Tool Steps | Commit / Tag |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| Phase 2 | ⬜ Planned | `host-sync` | 0 | 0 | 0 | — |
+| Phase 2 | 🔜 Next | `host-sync` | 0 | 0 | 0 | — |
 
 - **范围与交付**：定义抽象 `HostAdapter` 接口（Q8-B / H10-A）；Phase 2 深度实现 **Antigravity Adapter**（标记块精准 upsert/clean/rollback）、**模块化 `pcos-antigravity-hook`**（按职责拆分 ≤ 600 物理行/文件，彻底替代现网 2,105L `evo_antigravity_hook.mjs` [H7-A]，含 `<5ms` 惰性 `05-Inbox/incoming/` 与增量索引触发 [H1-A/H11-A]）以及 **Ring 3 确定性实体镜像 + `--check` 漂移检测**（严禁跨根 symlink/Junction）+ 单测。
 - **防漂移天花板**：LOC ≤ 2,800｜旧代码精读 ≤ 3,500 行（限定 `profile-sync.ts` 596L + `Inverter/.shared-agents/sync-plugins.mjs` 403L + `~/.gemini/config/evo_antigravity_hook.mjs` 2,105L = **3,104L**）｜工具步数 ≤ 35 步。
