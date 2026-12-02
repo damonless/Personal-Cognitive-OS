@@ -12,8 +12,8 @@
   "scripts": {
     "prepare": "node scripts/setup-git-hooks.mjs",
     "build": "tsc -b tsconfig.json",
-    "typecheck": "tsc -b tsconfig.json && tsc -p packages/contracts/tsconfig.test.json --noEmit && tsc -p packages/palace-fs/tsconfig.test.json --noEmit && tsc -p packages/telemetry/tsconfig.test.json --noEmit && tsc -p packages/index-engine/tsconfig.test.json --noEmit && tsc -p packages/anchor-ast/tsconfig.test.json --noEmit",
-    "test": "node --test packages/contracts/tests/*.test.ts packages/palace-fs/tests/*.test.ts packages/telemetry/tests/*.test.ts packages/index-engine/tests/*.test.ts packages/anchor-ast/tests/*.test.ts tests/tooling/*.test.mjs",
+    "typecheck": "tsc -b tsconfig.json && tsc -p packages/contracts/tsconfig.test.json --noEmit && tsc -p packages/palace-fs/tsconfig.test.json --noEmit && tsc -p packages/telemetry/tsconfig.test.json --noEmit && tsc -p packages/index-engine/tsconfig.test.json --noEmit && tsc -p packages/anchor-ast/tsconfig.test.json --noEmit && tsc -p packages/gatekeeper/tsconfig.test.json --noEmit",
+    "test": "node --test packages/contracts/tests/*.test.ts packages/palace-fs/tests/*.test.ts packages/telemetry/tests/*.test.ts packages/index-engine/tests/*.test.ts packages/anchor-ast/tests/*.test.ts packages/gatekeeper/tests/*.test.ts tests/tooling/*.test.mjs",
     "check:limits": "node scripts/check-file-limits.mjs",
     "check:commits": "node scripts/git-context.mjs --lint-history",
     "check:guard": "node scripts/pre-push-guard.mjs",

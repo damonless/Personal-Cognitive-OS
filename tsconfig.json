@@ -5,6 +5,7 @@
     { "path": "./packages/palace-fs" },
     { "path": "./packages/telemetry" },
     { "path": "./packages/index-engine" },
-    { "path": "./packages/anchor-ast" }
+    { "path": "./packages/anchor-ast" },
+    { "path": "./packages/gatekeeper" }
   ]
 }

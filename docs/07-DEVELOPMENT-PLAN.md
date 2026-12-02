@@ -11,7 +11,7 @@ editable: human-owned
 ---
 # 07 — PCOS 全周期开发总计划与防漂移执行总控盘（S1 ~ S18）
 > **全局防漂移天花板**：单会话代码变更 **≤ 2,800 LOC**｜旧代码精读 **≤ 3,500 行**｜工具步数 **≤ 35 步**｜源码单文件 **≤ 600 物理行**（软目标 ≤ 400 / 单函数 ≤ 50，覆盖 `packages/*/src/**` & `scripts/**`）。
-> **当前进度**：Phase 1 (`3/3 ✅ 已签字冻结`) · Phase 2 (`5/11`) · **S1–S8 ✅ 已完成** · **下一激活阶段：[`S9`](#S9)** · Git 状态：已初始化（`main` · `v0.1.0`）。
+> **当前进度**：Phase 1 (`3/3 ✅ 已签字冻结`) · Phase 2 (`6/11`) · **S1–S9 ✅ 已完成** · **下一激活阶段：[`S10`](#S10)** · Git 状态：已初始化（`main` · `v0.1.0`）。
 
 | Stage | Phase | 核心交付范围 | 状态 | 进度（LOC / 旧码行 / 步数） | Commit / Tag |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -23,8 +23,8 @@ editable: human-owned
 | [`S6`](#S6) | Phase 2 | `@pcos/index-engine`（增量 `palace.db`/双 FTS5/`<3` CJK/`<5ms` 惰性） | ✅ Completed | 2,174 (incl. tests) / 1,664L / 26 | `2d29612`, `32f7632` |
 | [`S7`](#S7) | Phase 2 | `@pcos/anchor-ast` Part 1（词法掩码与多语言符号提取器） | ✅ Completed | 3,938 (incl. tests) / 2,914L / 22 | `a66eccb` |
 | [`S8`](#S8) | Phase 2 | `@pcos/anchor-ast` Part 2（按需验鲜引擎与 Git 变更工具） | ✅ Completed | 2,013 (incl. tests) / 3,285L / 24 | `f5e4790` |
-| [`S9`](#S9) | Phase 2 | `@pcos/gatekeeper`（中间件管线/Gate 1.5/安全/ReDoS/密级/快照） | 🔜 Next | 0 / 0 / 0 | — |
-| [`S10`](#S10) | Phase 2 | `@pcos/runtime-exec`（微工具沙盒 `--self-test` 与双语纠偏信号） | ⬜ Planned | 0 / 0 / 0 | — |
+| [`S9`](#S9) | Phase 2 | `@pcos/gatekeeper`（中间件管线/Gate 1.5/安全/ReDoS/密级/快照） | ✅ Completed | 3,225 (incl. tests) / 3,112L / 22 | `ad904ca` |
+| [`S10`](#S10) | Phase 2 | `@pcos/runtime-exec`（微工具沙盒 `--self-test` 与双语纠偏信号） | 🔜 Next | 0 / 0 / 0 | — |
 | [`S11`](#S11) | Phase 2 | `@pcos/host-sync`（`HostAdapter`/Antigravity/`pcos-antigravity-hook`/镜像） | ⬜ Planned | 0 / 0 / 0 | — |
 | [`S12`](#S12) | Phase 2 | `@pcos/curator`（双脑 Librarian/5 态演化/Inbox/180d 衰变/偏好三选一） | ⬜ Planned | 0 / 0 / 0 | — |
 | [`S13`](#S13) | Phase 2 | `@pcos/mcp-server`（5 工具 Meta-MCP）与 `@pcos/cli`（薄子命令集） | ⬜ Planned | 0 / 0 / 0 | — |
@@ -165,7 +165,7 @@ editable: human-owned
 **`@pcos/gatekeeper` 可插拔防毒化与安全门禁管线（Pkg Layer 2C）**
 | Phase | Status | Scope | Actual LOC | Old-Code Read | Tool Steps | Commit / Tag |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| Phase 2 | ⬜ Planned | `gatekeeper` | 0 | 0 | 0 | — |
+| Phase 2 | ✅ Completed | `gatekeeper` | 3,225 (incl. tests) | 3,112L | 22 | `ad904ca` |
 
 - **范围与交付**：废弃 2,930L `evaluator.ts`，重写为可插拔中间件管线 `GatePipeline`，拆解迁移并补齐：① Gate 1.5 防伪抽象；② 密钥/危险命令扫描；③ ReDoS 静态检测；④ `visibility` 保密隔离（雇主资产禁 `gdrive://` 与禁入 `10-Self/`）；⑤ `policy_level: hard-invariant` 跨环保护（保留 Ring 0 所有者修改/退役权）、三级 `editable` 与 Ring 2 `mode: gated-rw` 白名单校验；⑥ 工作区写前快照与回滚原语 + 全量对抗单测。
 - **防漂移天花板**：LOC ≤ 2,800｜旧代码精读 ≤ 3,500 行（严格限定 `abstraction-gates.ts` 707L + `security-patterns.ts` 635L + `redos-guard.ts` 452L + `workspace-snapshot.ts` 1,318L = **3,112L**；禁读 `evaluator.ts`）｜工具步数 ≤ 35 步。
@@ -179,7 +179,7 @@ editable: human-owned
 **`@pcos/runtime-exec` 受控微工具沙盒与双语纠偏信号（Pkg Layer 2D）**
 | Phase | Status | Scope | Actual LOC | Old-Code Read | Tool Steps | Commit / Tag |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| Phase 2 | ⬜ Planned | `exec` | 0 | 0 | 0 | — |
+| Phase 2 | 🔜 Next | `exec` | 0 | 0 | 0 | — |
 
 - **范围与交付**：拆解迁移 `sandbox.ts` 与 `hook-engine.ts`，实现受控微工具执行器（白名单注册、强制 `--self-test` 退出码 0、5s 超时截断、环境变量净化、Windows 进程树与 POSIX 进程组防逃逸清理、stdout 体积上限截断）与中英文用户纠偏/偏好信号识别器 + Windows 实测单测。
 - **防漂移天花板**：LOC ≤ 2,800｜旧代码精读 ≤ 3,500 行（严格限定 `EvoKernel/src/core/sandbox.ts` 755L + `hook-engine.ts` 309L = **1,064L**）｜工具步数 ≤ 35 步。
