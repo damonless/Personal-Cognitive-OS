@@ -1,0 +1,138 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pcos.local/schemas/git-commit-policy.schema.json",
+  "title": "PCOS Agent-Native Git Commit Policy",
+  "description": "Validates 15 Canonical Scopes, Tier 1/Tier 2 trailers, milestone tag cadence, and git-context budgets.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "header",
+    "canonical_scopes",
+    "tiers",
+    "forbidden_trailers",
+    "hooks",
+    "milestone_tags",
+    "git_context"
+  ],
+  "properties": {
+    "schema_version": { "type": "integer", "const": 1 },
+    "header": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["max_length", "pattern", "language", "disallow_trailing_period"],
+      "properties": {
+        "max_length": { "type": "integer", "const": 72 },
+        "pattern": {
+          "type": "string",
+          "const": "^(feat|fix|refactor|perf|docs|test|chore|build|ci|revert)\\(([a-z-]+)\\)(!)?: [a-z0-9].{1,60}[^.]$"
+        },
+        "language": { "type": "string", "const": "en" },
+        "disallow_trailing_period": { "type": "boolean", "const": true }
+      }
+    },
+    "canonical_scopes": {
+      "type": "array",
+      "minItems": 15,
+      "maxItems": 15,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "enum": [
+          "contracts",
+          "palace",
+          "index",
+          "ast",
+          "gatekeeper",
+          "telemetry",
+          "exec",
+          "curator",
+          "host-sync",
+          "mcp",
+          "cli",
+          "kits",
+          "docs",
+          "tooling",
+          "multi"
+        ]
+      }
+    },
+    "tiers": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tier1", "tier2"],
+      "properties": {
+        "tier1": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["types", "required_trailers"],
+          "properties": {
+            "types": {
+              "type": "array",
+              "items": { "type": "string", "enum": ["fix", "docs", "test", "chore", "build", "ci", "revert"] }
+            },
+            "required_trailers": {
+              "type": "array",
+              "items": { "type": "string", "enum": ["Why", "Verify"] }
+            }
+          }
+        },
+        "tier2": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["types", "min_decision_trailers", "decision_trailer_keys", "kebab_key_pattern", "multi_scope_trailer"],
+          "properties": {
+            "types": {
+              "type": "array",
+              "items": { "type": "string", "enum": ["feat", "refactor", "perf"] }
+            },
+            "min_decision_trailers": { "type": "integer", "const": 1 },
+            "decision_trailer_keys": {
+              "type": "array",
+              "items": { "type": "string", "enum": ["Decision", "Rejected", "Invariant", "Supersedes"] }
+            },
+            "kebab_key_pattern": { "type": "string", "const": "^\\[[a-z0-9][a-z0-9-]{1,63}\\] .+" },
+            "multi_scope_trailer": { "type": "string", "const": "Scopes" }
+          }
+        }
+      }
+    },
+    "forbidden_trailers": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": ["Model", "Assisted-by", "Co-authored-by", "Generated-by"]
+      }
+    },
+    "hooks": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["commit_msg_hook", "pre_push_hook", "line_endings", "disallow_no_verify"],
+      "properties": {
+        "commit_msg_hook": { "type": "string", "const": ".githooks/commit-msg" },
+        "pre_push_hook": { "type": "string", "const": ".githooks/pre-push" },
+        "line_endings": { "type": "string", "const": "lf" },
+        "disallow_no_verify": { "type": "boolean", "const": true }
+      }
+    },
+    "milestone_tags": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["cadence_min_commits", "cadence_max_commits", "max_annotation_lines"],
+      "properties": {
+        "cadence_min_commits": { "type": "integer", "const": 25 },
+        "cadence_max_commits": { "type": "integer", "const": 30 },
+        "max_annotation_lines": { "type": "integer", "const": 20 }
+      }
+    },
+    "git_context": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["max_brief_chars", "max_brief_latency_ms"],
+      "properties": {
+        "max_brief_chars": { "type": "integer", "const": 8000 },
+        "max_brief_latency_ms": { "type": "integer", "const": 1000 }
+      }
+    }
+  }
+}

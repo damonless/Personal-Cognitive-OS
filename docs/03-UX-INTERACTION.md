@@ -1,0 +1,268 @@
+---
+id: pcos-doc-03-ux-interaction
+type: ux-spec
+title: Personal Cognitive OS（PCOS）用户交互与体验设计规范
+status: active
+updated: 2026-12-02
+summary: 冻结人类工作台（Obsidian/CLI）与 AI 交互面（Meta-MCP/Librarian/5 态演化/偏好回执）完整交互契约。
+tags:
+  - ux
+  - interaction
+  - obsidian
+  - librarian
+  - cli
+  - mcp
+  - s3-frozen
+visibility: personal
+editable: human-owned
+---
+
+# 03 — 用户交互与体验设计规范
+
+> **文档状态**：`Phase 1 已冻结（v1.0 · Frozen · 对齐 PRD v1.2 & 02-ARCHITECTURE）`
+> **上游基线**：[`00-USER-PROFILE-AND-PREFERENCES.md`](00-USER-PROFILE-AND-PREFERENCES.md)、[`01-PRD.md`](01-PRD.md)（v1.2 Frozen）、[`02-ARCHITECTURE.md`](02-ARCHITECTURE.md)
+
+---
+
+## 1. 交互设计核心原则（已锁定边界）
+
+1. **拒绝自造重型 WebUI（Q10-A）**：人类读写工作台全面复用 **Obsidian 原生生态**；Phase 1–2 零自建 Web UI，彻底废弃 EvoKernel 约 9,100 行字符串 SPA 与表单式 Profile Studio。
+2. **人类零摩擦写入与 Auto-Hydration**：人类在 Obsidian 中手写无 Frontmatter 笔记永不拒索，索引器读时自动补全虚拟元数据（默认 `editable: human-owned`）；主动投喂外部资料走 **4 行编目单 + 1 行确认**（或 `--auto`，H2-A）。
+3. **AI 渐进披露控 Token**：AI 严格沿 `L0（≤500 tokens）→ L1（≤2,000 tokens）→ L2（≤1,500 tokens）` 按需切片下钻，严禁向会话上下文倾倒全文或原始大载荷。
+4. **偏好自然捕获 + 即时生效 + 1 秒撤销（Q4-A / H4-A）**：明确偏好指令即时写入 `10-Self/` 并经 `HostAdapter` 同步宿主（Phase 2 Antigravity，Phase 3 多宿主），回复附 **1 行回执 + 1 秒撤销**；模糊推测先问后写；冲突时触发 **三选一裁决**。
+5. **显式 dry-run 与 100% 可逆**：批量晋升、迁移、退役或宿主镜像前必先输出 dry-run 摘要并建立 `.pcos/telemetry.db` 写前快照；任何软删统一进入 `.pcos/trash/`（保留 30 天）。
+
+---
+
+## 2. 人类工作台交互：Obsidian 视图与日常心流
+
+### 2.1 13 个可见宫区的文件树视觉节奏
+
+宫殿根目录 [`../palace-template/palace.yaml`](../palace-template/palace.yaml) 对人类呈 6 组正交节律，`.pcos/` 与 `.obsidian/` 隐藏运行态文件，零知识文档进入点目录：
+
+| 认知分组 | 可见宫区 | Obsidian 浏览定位 | 默认读写属性 |
+| :--- | :--- | :--- | :--- |
+| **导航与缓冲** | `00-Atlas/`、`05-Inbox/` | 启动大厅、全景仪表盘与唯一隔离缓冲池（含 `05-Inbox/incoming/`） | `00` 人类+`generated` MOC；`05` 零摩擦写入 |
+| **自我与探索** | `10-Self/`、`20-Exploration/` | 用户画像/偏好/原则与苏格拉底式发散证伪区 | `human-owned` 主导（偏好除外） |
+| **跨项目视图** | `30-Product/`、`40-Architecture/` | 孵化期 PRD/公共架构 + 跨项目一级 Dataview MOC 总览 | 孵化期可写；立项后聚合至 `70-Projects/` |
+| **调研与学习** | `50-Research/`、`60-Learning/` | 有时间盒的实证报告（含置信度）与费曼内化笔记 | 人类/AI 协同沉淀 |
+| **工程与领域** | `70-Projects/`、`80-Domains/` | 单项目唯一物理枢纽（含 `PROJECT_STATE.md` / `memories/`）与常青参考卡 | `70` 项目内聚；`80` 经 Curator 审阅晋升 |
+| **能力与归档** | `90-Capabilities/`、`95-Templates/`、`99-Archive/` | 个人规则/技能/微工具、Core 6 标准模板与只追加冷归档 | `90` 经 Gatekeeper；`99` 只追加不篡改 |
+
+### 2.2 `00-Atlas/Home.md` 首页四宫格布局契约
+
+`00-Atlas/Home.md` 作为人类打开 Obsidian 后的首屏入口，采用静态引导区 + 4 个 Dataview 动态查询块（零后台守护进程，随 Obsidian 视图刷新）：
+
+```markdown
+## 1. 活跃挂载与系统状态（Ring 0 ~ Ring 3）
+> 运行 `pcos stats --json` 或由 Curator 周期刷新摘要；Ring 2 雇主包（如 `jowi`）仅以 `ro` / `gated-rw` 逻辑挂载。
+
+## 2. 活跃项目活态枢纽（70-Projects）
+```dataview
+TABLE status, updated, summary AS "当前进展"
+FROM "70-Projects"
+WHERE file.name = "PROJECT_STATE" AND status != "archived"
+SORT updated DESC
+```
+
+## 3. 收件箱待审积压（05-Inbox）
+```dataview
+TABLE type, updated, summary
+FROM "05-Inbox"
+WHERE status = "inbox"
+SORT updated ASC
+```
+
+## 4. 近 7 天变更与衰变预警
+```dataview
+LIST summary
+FROM ""
+WHERE updated >= date(today) - dur(7 days) AND !startswith(file.folder, "99-Archive")
+SORT updated DESC
+LIMIT 15
+```
+```
+
+### 2.3 跨项目一级 MOC / Dataview 视图（落地 Q1-A 防裂脑法则）
+
+按 Q1-A 约定，立项后的单项目 PRD、Delta Spec 与 ADR 物理聚合在 `70-Projects/<slug>/`（或挂钩代码仓 `docs/`）；`30-Product/` 与 `40-Architecture/` 通过以下标准视图提供全局一级总览：
+
+- **`30-Product/README.md`（产品总览视图）**：
+  ```dataview
+  TABLE status, updated, summary, file.folder AS "所属项目"
+  FROM "30-Product" OR "70-Projects"
+  WHERE type = "prd" OR type = "delta-spec"
+  SORT updated DESC
+  ```
+- **`40-Architecture/README.md`（架构与 ADR 总览视图）**：
+  ```dataview
+  TABLE status, caused_by, supersedes, updated, file.folder AS "所属项目"
+  FROM "40-Architecture" OR "70-Projects"
+  WHERE type = "adr"
+  SORT updated DESC
+  ```
+
+### 2.4 Templater 触发流与每周 5 分钟抗熵增仪式
+
+1. **Templater 一键新建**：用户使用 `Alt+N` 调用 `95-Templates/` 对应模板，自动填入 Core 6（`id` ULID、`type`、`status: draft`、`updated`、`summary` 占位、`editable: human-owned`）。
+2. **无头手写直通**：用户直接 `Ctrl+N` 粘贴草稿时零阻塞，索引器经 Auto-Hydration 自动赋予 `status: inbox` 与首段摘要。
+3. **每周 5 分钟周回顾 SOP**：① 处理 `05-Inbox/` 待审卡片（`Approve / Edit / Merge / Reject`）；② 审阅 `>180 天` 零召回衰变清单（`Keep / Retire / Downgrade`）；③ 执行 `pcos doctor` 确认零断链与零过期代码锚点。
+
+---
+
+## 3. AI 交互协议与有环认知工作流剧本
+
+### 3.1 模糊探索剧本（`20-Exploration/`）
+
+- **触发条件**：用户表达开放式念头、成功标准缺失或目标边界模糊。
+- **强制护栏**：在核心制约未收敛前，AI **严禁直接输出代码或详细技术方案**；每轮仅提 2–4 个高信息增益反证问题，暴露隐含假设与失败模式。
+- **结构化沉淀**：每轮将收敛共识与已证伪思路写入 `20-Exploration/<slug>.md`。
+- **退出三选一**：① 问题收敛 → 生成 Problem Brief 转 **场景 B**；② 存在关键未知项 → 派生时间盒任务转 **场景 C1（`50-Research/`）**；③ 构想被证伪 → 标注证伪原因归入 `99-Archive/`。
+
+### 3.2 产品设计 ⇄ 技术选型有环回流剧本（`30-Product/` ⇄ `40-Architecture/`）
+
+| 分支 | 开场强制前置动作 | 交付格式约束 | 严禁越界行为 |
+| :--- | :--- | :--- | :--- |
+| **Greenfield（新项目）** | 读取 `10-Self/` 偏好 + 上游 `20-Exploration/` / `50-Research/` | 完整 PRD：Explicit Non-Goals、场景与 SLA、编号决策锚点 | 严禁跳过 Non-Goals 直接堆功能清单 |
+| **Brownfield（旧仓新需求）** | **强制先读** `PROJECT_STATE.md` + `git-context.mjs --brief` + 目标模块源码与 ADR | **Delta Spec**：现状根因、仅增量契约、最小影响半径、存量缺陷三级分流 | 严禁盲猜现状；严禁借新需求顺手重构无关代码 |
+
+**技术证伪需求时的反向回流提案（Reverse-Flow Proposal）模板**：
+
+当 `40-Architecture/` 原型或物理约束（如 Windows 禁跨根软链、DSP 16-bit 字长限制）证伪上游 PRD 假设时，AI 必须中止下游编码并呈报以下标准结构：
+
+```markdown
+> **触发反向回流**：[PRD 条款锚点 `<prd-id>#<anchor>`] 与物理/架构实证冲突
+- **实证硬伤**：<实测数据或平台限制说明>
+- **关联 ADR**：`adr/<NNNN>-<slug>.md`（Frontmatter 已写入 `caused_by: ["<prd-id>#<anchor>"]`）
+- **决策二选一对比**：
+  | 选项 | 需求边界调整 | 工程成本与风险 |
+  | :--- | :--- | :--- |
+  | 方案 A（推荐） | <降级或收窄产品假设> | <低成本/零兼容风险> |
+  | 方案 B | <维持原需求> | <高工程代价或性能回退> |
+- **确认后动作**：同步修订 PRD 条款，并提交携带 `Decision:` / `Supersedes:` 的 Tier 2 Commit。
+```
+
+### 3.3 跨会话 O(1) 冷启动 3 句式接续契约
+
+新会话启动或切换 AI 模型时，宿主读取 `PROJECT_STATE.md` + `git-context.mjs --brief` + `pcos_search(level="L0")`，并在开场严格以 3 句话汇报：
+1. **当前基准**：所处 Phase/Stage、已完成里程碑与最近 Tag；
+2. **约束与阻塞**：活跃硬不变量、最新 `Supersedes` 决策及未解阻塞点；
+3. **第一步动作**：本轮唯一建议执行的具体动作与验收标准。
+
+### 3.4 深度调研（C1）、系统学习（C2）与新仓 Bootstrap（C3）交互矩阵
+
+| 工作流 | 触发入口 | 强制交互节拍 | 唯一落盘归属 |
+| :--- | :--- | :--- | :--- |
+| **C1 深度调研** | 调研命题 + 时间盒 | 区分一手实证与二手资料 → 核心结论标置信度（`HIGH/MID/LOW/UNKNOWN`）→ 列明反例与失效边界 | `50-Research/`（常青结论提炼入 `80-Domains/`） |
+| **C2 系统学习** | 新领域或著作 | 绘制概念依赖 DAG → 费曼输出重写 → 设计边界反例自测真懂 | `60-Learning/`（内化模型入 `80-Domains/` / `10-Self/`） |
+| **C3 新仓 Bootstrap** | `pcos bootstrap` | ① 识别项目绑定 Ring 1 Kit → ② 生成 `.agents/PROFILE.md` → ③ 实体镜像 + `--check` → ④ 建 `70-Projects/<slug>/PROJECT_STATE.md` → ⑤ 装配 `.githooks/` | 目标仓 `.agents/` + 个人宫殿 `70-Projects/<slug>/` |
+
+---
+
+## 4. 双向沉淀、双脑 Librarian、5 态演化与门禁自修
+
+### 4.1 对话偏好捕获：1 行回执、1 秒撤销与三选一冲突裁决（Q4-A / H4-A）
+
+1. **明确指令即时写入**：识别中英文明确指令（“以后统一用…”、“不要再…”、“always prefer…”、“never use…”），立即写入 `10-Self/`、经 `HostAdapter` 更新宿主（Antigravity `GEMINI.md` 的 `<!-- PCOS-MANAGED-BEGIN --> ... <!-- PCOS-MANAGED-END -->` 托管块），并在回复末尾附 **1 行回执**：
+   ```text
+   ⚙️ 偏好已同步 [10-Self/<file>.md → Antigravity]：<偏好摘要>（撤销：回复“撤销偏好”或运行 pcos undo-pref <undo_id>）
+   ```
+2. **模糊推测先问后写**：语义存在歧义时（如“这里代码有点乱”），仅在末尾追加 1 句确认提问，绝不私自修改 `10-Self/`。
+3. **1 秒撤销**：用户回复“撤销偏好”或执行 `pcos undo-pref [undo_id]`，内核读取 `.pcos/telemetry.db` `pref_history` 链表，在 **≤ 1 s** 内恢复 `10-Self/` 与宿主配置文件。
+4. **偏好冲突三选一裁决（3-Way Prompt）**：当新偏好与既有偏好冲突（或涉及 Ring 0 所有者修改 `hard-invariant`）时，暂停写入并展示：
+   ```text
+   ⚠️ 偏好冲突检测：[既有规则 <doc_key>] 与新指令冲突
+   - 既有：<old_statement>（policy_level: <level>）
+   - 新增：<new_statement>
+   请选择处理方式：[1] 覆盖旧偏好（自动记录 supersedes） [2] 保留旧偏好 [3] 拆分为带作用域条件的并存规则
+   ```
+
+### 4.2 双脑 Librarian 三入口与 4 行编目单契约（H1-A / H2-A）
+
+- **入口 1（对话投喂）**：用户粘贴文本、URL 或本地路径；PDF/Office 由 Ring 1 Extractor（`pcos_run`）或原生多模态 `read_file` 提取。
+- **入口 2（投递箱 `<5ms` 提示）**：用户将文件拖入 `05-Inbox/incoming/`，Antigravity `PreInvocation` hook 在会话开场顶部输出 1 行提示：`📥 检测到 05-Inbox/incoming/ 有 N 份待编目资料，回复“编目”或运行 pcos ingest 启动整理。`
+- **入口 3（CLI 投喂）**：`pcos ingest <path>`（支持 `--auto` 跳过确认直达上架，仍保留写前快照与 30 天回收站）。
+
+**单篇人类投喂标准 4 行编目单（默认展示，1 行确认即可上架）**：
+
+```text
+📄 [编目单] 操作：create → 50-Research/stm32g4-hrtim-errata.md
+🏷️ 元数据：type=research | visibility=employer | tags=[stm32g4, hrtim, errata] | asset_refs=[local://${ASSETS_ROOT}/datasheets/stm32g4-errata.pdf]
+📝 摘要：汇总 STM32G474 HRTIM 高精度定时器已知勘误与死区寄存器规避条件（≤120字）。
+🔗 查重与双链：未命中重复卡（最高相似 0.42）| 建议 links=[jowi:inv-3ku-hrtim] — 回复 [Y] 确认上架 / [E] 修改目标或标签 / [N] 取消
+```
+
+- **多篇批量投喂**：改用紧凑 4 列 Markdown 表格（`序号 | 动作与目标路径 | type/tags/visibility | summary (≤60字)`），用户回复 `Y` 或 `Y 1,3; E 2->80-Domains/` 一次性完成批处理。
+- **AI 自主提炼隔离**：AI 从对话中主动归纳的规则或常青知识不走直达通道，一律以 `status: inbox` 落盘 `05-Inbox/`。
+
+### 4.3 5 态动态演化、Inbox 批量分诊与 180 天衰变审计
+
+| 演化态 | 路由工具 | 必填前置条件 | 用户交互与可逆保障 |
+| :--- | :--- | :--- | :--- |
+| **`create`** | `pcos_propose` | SHA-256 去重 + Gatekeeper 全管线 | 新建前若命中高度相似卡，优先提示转为 `update` 或 `supersede` |
+| **`update`** | `pcos_propose` | `expected_sha256` + `editable !== human-owned`（或人类确认） | 写前落盘 `write_snapshots`；冲突即返回当前磁盘 `sha256` 供人工对比 |
+| **`supersede`** | `pcos_propose` | `expected_sha256` + `supersedes_id` | 事务性写入新卡 `supersedes` 并置旧卡为 `superseded`（检索自动降权至 `0.20`） |
+| **`move`** | `pcos_curate` | `expected_sha256` + 目标宫区合法 | dry-run 展示受影响入站 `links` 重写清单，确认后原子移动并修链 |
+| **`retire`** | `pcos_curate` | `expected_sha256` + `retire_mode (archive/trash)` | `archive` 移入 `99-Archive/`；`trash` 移入 `.pcos/trash/`（保留 30 天可 `restore`） |
+
+- **Curator 批量分诊与衰变审计**：`pcos_curate(inbox_triage)` 与 `pcos_curate(decay_audit)` 输出统一编号表，支持人类单行指令批处理：
+  - Inbox 动作：`[A] Approve 晋升` / `[E] Edit 调整后晋升` / `[M] Merge 并入指定卡` / `[R] Reject 移入 30 天回收站`；
+  - 180 天零召回衰变动作：`[K] Keep 续期` / `[R] Retire 归档或软删` / `[D] Downgrade 降为 draft`。
+
+### 4.4 Gatekeeper 拦截与 AST `stale` 自修引导模板
+
+所有拦截统一采用 **三段式反馈**（`错误码` → `命中定位` → `自修步骤`），禁止只抛晦涩异常栈：
+
+| 触发场景 | 标准错误码 | 自修引导话术模板 |
+| :--- | :--- | :--- |
+| **Gate 1.5 伪抽象** | `PCOS_ERR_GATE_1_5_ABSTRACTION` | 通用规则区命中具体型号/符号 `<token>`：请改写为参数化模板，或将实例参数下沉至 `70-Projects/<slug>/`。 |
+| **雇主保密越界** | `PCOS_ERR_CONFIDENTIALITY_BLOCK` | `visibility: employer` 禁止关联 `gdrive://` 或写入 `10-Self/`：请改用 `local://${ASSETS_ROOT}/`、`feishu://` 或移入 Ring 2/Ring 3。 |
+| **乐观锁并发冲突** | `PCOS_ERR_CONFLICT_SHA256` | 目标文件已被外部修改（期望 `<exp>` ≠ 磁盘 `<actual>`）：请重新 `pcos_inspect` 获取最新正文与 `sha256` 后再合并。 |
+| **Ring 2 只读/白名单** | `PCOS_ERR_MOUNT_READONLY` / `GATED_RW_DENIED` | 挂载卷处于 `ro` 或未命中 `write_whitelist`：请改存个人宫殿 `80-Domains/` 桥接卡，或在 `palace.yaml` 授权白名单。 |
+| **硬不变量保护** | `PCOS_ERR_INVARIANT_OVERRIDE` | 低环禁止覆写 Ring 0 `hard-invariant`：请调高作用域条件，或由 Ring 0 所有者通过 `owner_invariant_override` 显式修订。 |
+| **AST 代码锚点过期** | `stale`（`pcos_inspect` 告警） | 源码 `<file>#<symbol>` 签名哈希已漂移（期望 `<old>` ≠ 当前 `<new>`）：该记忆可能已失效，请核对最新源码后执行 `update` 或 `supersede`。 |
+
+---
+
+## 5. CLI（`pcos`）与 Windows PowerShell 终端交互契约
+
+### 5.1 薄子命令集
+
+| 子命令 | 核心职责 | 关键选项 |
+| :--- | :--- | :--- |
+| `pcos init` | 由 `palace-template/` 初始化 Ring 0 宫殿与 `.pcos/local.yaml` | `--dir <path>`、`--assets-root <path>` |
+| `pcos mount` / `unmount` | 绑定或物理卸载 Ring 2 Pack（零残留检验） | `--id <mount>`、`--path <dir>`、`--mode ro\|gated-rw` |
+| `pcos bootstrap` | 执行 C3 新仓 5 步接入（`PROFILE` + 实体镜像 + Hooks） | `--repo <dir>`、`--kit <id>` |
+| `pcos ingest <path>` | Librarian CLI 入口：预提元信息并触发编目 | `--auto`、`--visibility <v>`、`--json` |
+| `pcos search` / `inspect` | 本地检索与 `L2` 切片；`--rebuild` 无损重建 `palace.db` | `--ring`、`--type`、`--rebuild`、`--section`、`--json` |
+| `pcos curate <action>` | 运行 `inbox-triage`、`decay-audit`、`anchor-audit`、`restore` | `--dry-run`、`--apply`、`--json` |
+| `pcos doctor` / `stats` | 宫殿健康度诊断（断链/孤儿/过期锚点）与遥测统计 | `--fix`、`--json` |
+| `pcos undo-pref [id]` | 1 秒回滚最近一次或指定 `undo_id` 偏好写入与宿主同步 | `--json` |
+| `pcos sync` | 同步偏好至 `HostAdapter` 及执行 Ring 3 实体镜像（兼容别名 `sync-hosts`） | `--host <id>`、`--check`、`--json` |
+
+### 5.2 双模输出契约与标准退出码
+
+- **人类模式（默认）**：紧凑等宽表格（列宽自适应终端），状态前缀固定为 `[OK]` / `[WARN]` / `[BLOCK]` / `[DRIFT]`。
+- **机器模式（`--json`）**：`stdout` 仅输出单行合法 JSON 信封，所有进度与调试日志强制走 `stderr`：
+  ```json
+  {
+    "ok": true,
+    "command": "pcos sync --check",
+    "code": "OK",
+    "data": { "checked": 12, "drifted": 0 },
+    "meta": { "duration_ms": 18, "warnings": [] }
+  }
+  ```
+- **确定性退出码**：`0` 成功｜`1` 未预期 I/O 或内部错误｜`2` 参数或 Schema 校验失败｜`3` Gatekeeper 门禁阻断｜`4` `expected_sha256` 冲突或 `--check` 镜像漂移｜`5` 微工具 `--self-test` 失败或沙盒超时。
+
+### 5.3 Windows PowerShell 零报错体验护栏
+
+1. **编码与路径**：CLI 启动自动按 UTF-8 无 BOM 读写标准流；对含空格路径（如 `Personal Cognitive OS`）统一自动加引号并规范化盘符大小写。
+2. **执行策略绕过提示**：文档与诊断输出统一引导使用 `node ...` 或 `npm.cmd ...`，绝不假设用户开启了 `npm.ps1` 执行权限。
+3. **Commit 安全交互**：涉及 `.githooks/` 提交流程时，明确提示使用 `git commit -F <msg-file>`，防止 PowerShell 引号转义破坏 Trailers。
+
+---
+
+## 6. Phase 3+ 独立只读可视化壳边界（Q10-A）
+
+进入 Phase 3+ 后，若确有知识图谱拓扑、180 天衰变热力图或 AST 锚点批量审阅等纯文本不便观测的场景，仅允许在 **独立仓库或独立外部前端/Obsidian 插件** 中以只读方式接入 `pcos stats --json`、`pcos doctor --json` 或 `pcos_search`/`pcos_inspect`。**永久禁止**将任何 HTML 字符串模板、前端构建工具或浏览器运行时回流至 `packages/*` 微内核。

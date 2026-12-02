@@ -1,0 +1,111 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pcos.local/schemas/schema-adapter.schema.json",
+  "title": "PCOS Read-Time Schema Adapter",
+  "description": "Declarative zero-rewrite field projection for external Ring 2 packs under PCOS-YAML-1.0 (depth <= 2).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id_field", "type_field", "ext_namespace"],
+  "properties": {
+    "id_field": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "type_field": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "type_default": {
+      "type": "string",
+      "default": "domain",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "preserve_raw_type_in_ext": {
+      "type": "boolean",
+      "default": true
+    },
+    "title_field": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "title_fallback": {
+      "type": "string",
+      "enum": ["h1_or_filename", "filename", "id"],
+      "default": "h1_or_filename"
+    },
+    "status_field": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "status_default": {
+      "type": "string",
+      "enum": ["inbox", "draft", "active", "superseded", "archived"],
+      "default": "active"
+    },
+    "updated_fields": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1, "maxLength": 64 }
+    },
+    "updated_fallback": {
+      "type": "string",
+      "enum": ["file_mtime", "now_iso"],
+      "default": "file_mtime"
+    },
+    "summary_field": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "summary_fallback": {
+      "type": "string",
+      "enum": ["first_paragraph_120", "title"],
+      "default": "first_paragraph_120"
+    },
+    "tags_field": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "supersedes_field": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "editable_field": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "editable_default": {
+      "type": "string",
+      "enum": ["human-owned", "agent-managed", "generated"],
+      "default": "human-owned"
+    },
+    "asset_ref_fields": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1, "maxLength": 64 }
+    },
+    "value_maps": {
+      "type": "array",
+      "description": "Flat scalar mappings formatted as '<field>:<from>=<to>' to preserve PCOS-YAML-1.0 depth <= 2.",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_]*:[^=]+=.+$"
+      }
+    },
+    "ext_namespace": {
+      "type": "string",
+      "pattern": "^ext\\.[a-z][a-z0-9_]{1,31}$"
+    },
+    "ext_fields": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "type": "string", "minLength": 1, "maxLength": 64 }
+    }
+  }
+}

@@ -1,0 +1,114 @@
+# palace.yaml — Git-Tracked Portable Palace Manifest (PCOS-YAML-1.0)
+# Keep ONLY portable declarations here. NEVER put machine-local absolute paths or secrets.
+# Machine-local path bindings live in .pcos/local.yaml (gitignored).
+# Nesting rule (H6-A): Map depth <= 2 from root; ZERO nested maps inside array items.
+
+schema_version: 1
+palace_id: my-personal-palace
+owner_ring: ring-0
+
+# Multi-backend AssetProvider URI policy (Q7 / H3-A)
+# Local palace.db is ALWAYS the sole primary index; never transmit large binaries over MCP.
+#   - employer: local://${ASSETS_ROOT}/... and feishu://... ONLY (gdrive:// hard-blocked)
+#   - personal/public: adds gdrive://... (out-of-band via Drive Desktop or gwscli; Phase 3 fullText)
+asset_policy:
+  employer_allowed_schemes:
+    - local
+    - feishu
+  personal_allowed_schemes:
+    - local
+    - feishu
+    - gdrive
+  public_allowed_schemes:
+    - local
+    - feishu
+    - gdrive
+  max_git_file_bytes: 2097152
+  federated_search_backends: []
+
+# Logical cold-asset roots (bound to machine paths in .pcos/local.yaml)
+asset_roots:
+  - id: ASSETS_ROOT
+    description: Cold binary assets (PDFs, datasheets, schematics, release zips) outside Git
+    required: false
+
+# Ring 1: Composable Domain Kits enabled for this palace
+kits:
+  - id: software-engineering
+    enabled: true
+  - id: research-learning
+    enabled: true
+  - id: embedded-power-firmware
+    enabled: false
+  - id: deliverable-qa
+    enabled: false
+
+# Ring 2: Pluggable Domain / Employer Packs (logical slots; paths bound in .pcos/local.yaml)
+# Unmounting a pack leaves Ring 0 Personal Core 100% clean with zero data leakage.
+# Supported mount modes (Q9 / H4-A):
+#   - ro        (default, strict read-only)
+#   - gated-rw  (controlled write-back ONLY; requires write_whitelist, write_schema_validator,
+#                @pcos/gatekeeper pass, expected_sha256 optimistic lock, and pre-write snapshot)
+mounts:
+  - id: employer-eng-kb-example
+    ring: ring-2
+    mode: ro
+    # Example for controlled write-back (switch mode to gated-rw only when needed):
+    # mode: gated-rw
+    # write_whitelist:
+    #   - "30-Field-Cases/**"
+    # write_schema_validator: embedded-power-v1
+    enabled: false
+    local_binding_key: jowi_kb_path
+    visibility: employer
+    schema_adapter_ref: jowi-v1
+
+# Read-Time Schema Adapters (Level-1 Map -> Level-2 Adapter Map; flat scalar/array values only)
+schema_adapters:
+  jowi-v1:
+    id_field: id
+    type_field: type
+    type_default: domain
+    preserve_raw_type_in_ext: true
+    title_fallback: h1_or_filename
+    status_field: status
+    status_default: active
+    updated_fields:
+      - synced_at
+      - report_date
+    updated_fallback: file_mtime
+    summary_fallback: first_paragraph_120
+    tags_field: tags
+    supersedes_field: supersedes
+    editable_field: editable
+    editable_default: human-owned
+    asset_ref_fields:
+      - source_uri
+    value_maps:
+      - "editable:auto-generated=generated"
+      - "type:vault-home=atlas"
+      - "type:dashboard=moc"
+      - "type:spec-summary=reference"
+      - "type:field-case=memory"
+    ext_namespace: ext.embedded_power
+    ext_fields:
+      - product
+      - source_type
+      - source_uri
+      - fw_version
+      - customer
+      - aliases
+      - source_hash
+      - branch
+      - report_date
+      - author
+      - feishu_revision
+      - synced_at
+
+# Indexing & anti-entropy policy
+indexing:
+  auto_hydrate_human_notes: true
+  strict_validate_agent_writes: true
+  trash_retention_days: 30
+  decay_audit_days: 180
+  lazy_sync_budget_ms: 5

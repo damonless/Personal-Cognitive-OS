@@ -1,0 +1,60 @@
+# Personal Cognitive OS (PCOS) — Repository Ignore Rules
+
+# Runtime databases, caches & local machine bindings (never commit)
+.pcos/
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+local.yaml
+local.json
+
+# Secrets & environment files
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*credentials*.json
+*secret*.json
+*token*.json
+
+# Node.js / TypeScript dependencies & build artifacts
+node_modules/
+dist/
+build/
+out/
+coverage/
+*.tsbuildinfo
+.turbo/
+.cache/
+npm-debug.log*
+pnpm-debug.log*
+yarn-error.log*
+
+# Python / auxiliary tooling caches
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+
+# Test, benchmark & scratch outputs
+tests/.tmp/
+benchmarks/results/
+*.log
+*.tmp
+*.bak
+
+# OS & editor local artifacts
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+.idea/
+*.swp
+*.swo

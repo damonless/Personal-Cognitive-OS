@@ -1,0 +1,17 @@
+# Memory Palace Instance — Ignore Runtime & Local Machine Artifacts
+
+# Runtime SQLite databases (palace.db / telemetry.db), local path bindings, 30-day CLI trash & caches
+.pcos/
+
+# Obsidian local workspace state (keep plugin configs if desired; ignore volatile session layout)
+.obsidian/workspace.json
+.obsidian/workspace-mobile.json
+
+# Secrets & OS junk
+.env
+.env.*
+.DS_Store
+Thumbs.db
+desktop.ini
+*.tmp
+*.bak

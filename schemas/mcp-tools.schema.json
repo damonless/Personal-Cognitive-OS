@@ -1,0 +1,362 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pcos.local/schemas/mcp-tools.schema.json",
+  "title": "PCOS Meta-MCP 5-Tool Contract",
+  "description": "Strict 5-tool Meta-MCP boundary (pcos_search, pcos_inspect, pcos_run, pcos_propose, pcos_curate) including 5-state evolution & expected_sha256.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["tool_count", "tools"],
+  "properties": {
+    "tool_count": { "type": "integer", "const": 5 },
+    "tools": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["pcos_search", "pcos_inspect", "pcos_run", "pcos_propose", "pcos_curate"],
+      "properties": {
+        "pcos_search": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["input", "output"],
+          "properties": {
+            "input": { "$ref": "#/$defs/SearchInput" },
+            "output": { "$ref": "#/$defs/SearchOutput" }
+          }
+        },
+        "pcos_inspect": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["input", "output"],
+          "properties": {
+            "input": { "$ref": "#/$defs/InspectInput" },
+            "output": { "$ref": "#/$defs/InspectOutput" }
+          }
+        },
+        "pcos_run": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["input", "output"],
+          "properties": {
+            "input": { "$ref": "#/$defs/RunInput" },
+            "output": { "$ref": "#/$defs/RunOutput" }
+          }
+        },
+        "pcos_propose": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["input", "output"],
+          "properties": {
+            "input": { "$ref": "#/$defs/ProposeInput" },
+            "output": { "$ref": "#/$defs/ProposeOutput" }
+          }
+        },
+        "pcos_curate": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["input", "output"],
+          "properties": {
+            "input": { "$ref": "#/$defs/CurateInput" },
+            "output": { "$ref": "#/$defs/CurateOutput" }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "QualifiedId": {
+      "type": "string",
+      "pattern": "^([a-z0-9][a-z0-9-]*:)?[a-z0-9][a-z0-9._-]{1,127}$"
+    },
+    "Sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "ErrorEnvelope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["code", "message"],
+      "properties": {
+        "code": {
+          "type": "string",
+          "enum": [
+            "PCOS_ERR_YAML_UNSUPPORTED",
+            "PCOS_ERR_SCHEMA_INVALID",
+            "PCOS_ERR_CONFLICT_SHA256",
+            "PCOS_ERR_MOUNT_READONLY",
+            "PCOS_ERR_GATED_RW_DENIED",
+            "PCOS_ERR_CONFIDENTIALITY_BLOCK",
+            "PCOS_ERR_INVARIANT_OVERRIDE",
+            "PCOS_ERR_GATE_1_5_ABSTRACTION",
+            "PCOS_ERR_REDOS_REJECTED",
+            "PCOS_ERR_SANDBOX_SELF_TEST_FAILED",
+            "PCOS_ERR_SANDBOX_TIMEOUT",
+            "PCOS_ERR_TOKEN_BUDGET_EXCEEDED",
+            "PCOS_ERR_IO_LOCKED",
+            "PCOS_ERR_NOT_FOUND"
+          ]
+        },
+        "message": { "type": "string", "minLength": 1 },
+        "detail": { "type": "object" }
+      }
+    },
+    "ResolvedAsset": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["uri", "scheme", "status"],
+      "properties": {
+        "uri": { "type": "string" },
+        "scheme": { "type": "string", "enum": ["local", "feishu", "gdrive"] },
+        "status": { "type": "string", "enum": ["resolved", "offline_uri", "blocked"] },
+        "resolved_path": { "type": "string" }
+      }
+    },
+    "AnchorFreshness": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["file", "symbol", "status"],
+      "properties": {
+        "file": { "type": "string" },
+        "symbol": { "type": "string" },
+        "status": { "type": "string", "enum": ["fresh", "moved", "stale", "missing_file", "missing_symbol"] },
+        "line_start": { "type": "integer", "minimum": 1 },
+        "line_end": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "GateVerdict": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["passed", "blocked_by", "warnings"],
+      "properties": {
+        "passed": { "type": "boolean" },
+        "blocked_by": { "type": "array", "items": { "type": "string" } },
+        "warnings": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "CatalogCard4Line": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["target_rel_path", "type_and_tags", "summary", "links_and_dedup"],
+      "properties": {
+        "target_rel_path": { "type": "string" },
+        "type_and_tags": { "type": "string" },
+        "summary": { "type": "string", "maxLength": 120 },
+        "links_and_dedup": { "type": "string" }
+      }
+    },
+    "SearchInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["level"],
+      "properties": {
+        "level": { "type": "string", "enum": ["L0", "L1"] },
+        "query": { "type": "string", "maxLength": 500 },
+        "rings": {
+          "type": "array",
+          "items": { "type": "string", "enum": ["ring-0", "ring-1", "ring-2", "ring-3"] }
+        },
+        "types": { "type": "array", "items": { "type": "string" } },
+        "mounts": { "type": "array", "items": { "type": "string" } },
+        "statuses": {
+          "type": "array",
+          "items": { "type": "string", "enum": ["inbox", "draft", "active", "superseded", "archived"] }
+        },
+        "include_federated": { "type": "boolean", "default": false },
+        "limit": { "type": "integer", "minimum": 1, "maximum": 50, "default": 10 }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "level": { "const": "L1" } } },
+          "then": { "required": ["query"] }
+        }
+      ]
+    },
+    "SearchOutput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["level", "token_estimate", "lazy_sync_ms", "results"],
+      "properties": {
+        "level": { "type": "string", "enum": ["L0", "L1"] },
+        "token_estimate": { "type": "integer", "minimum": 0, "maximum": 2000 },
+        "lazy_sync_ms": { "type": "number", "minimum": 0 },
+        "results": { "type": "array", "items": { "type": "object" } },
+        "federated_results": { "type": "array", "items": { "type": "object" } },
+        "error": { "$ref": "#/$defs/ErrorEnvelope" }
+      }
+    },
+    "InspectInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id"],
+      "properties": {
+        "id": { "$ref": "#/$defs/QualifiedId" },
+        "tier": { "type": "string", "const": "L2", "default": "L2" },
+        "section": { "type": "string", "maxLength": 200 },
+        "line_range": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["start", "end"],
+          "properties": {
+            "start": { "type": "integer", "minimum": 1 },
+            "end": { "type": "integer", "minimum": 1 }
+          }
+        },
+        "verify_anchors": { "type": "boolean", "default": true }
+      }
+    },
+    "InspectOutput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["doc_key", "rel_path", "sha256", "token_estimate", "content"],
+      "properties": {
+        "doc_key": { "$ref": "#/$defs/QualifiedId" },
+        "rel_path": { "type": "string" },
+        "sha256": { "$ref": "#/$defs/Sha256" },
+        "token_estimate": { "type": "integer", "minimum": 0, "maximum": 1500 },
+        "content": { "type": "string" },
+        "sections": { "type": "array", "items": { "type": "string" } },
+        "resolved_assets": { "type": "array", "items": { "$ref": "#/$defs/ResolvedAsset" } },
+        "anchor_freshness": { "type": "array", "items": { "$ref": "#/$defs/AnchorFreshness" } },
+        "error": { "$ref": "#/$defs/ErrorEnvelope" }
+      }
+    },
+    "RunInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tool_id", "args"],
+      "properties": {
+        "tool_id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_/-]{1,95}$" },
+        "args": { "type": "object" },
+        "timeout_ms": { "type": "integer", "minimum": 500, "maximum": 30000, "default": 5000 }
+      }
+    },
+    "RunOutput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tool_id", "exit_code", "self_test_verified", "duration_ms", "stdout", "truncated"],
+      "properties": {
+        "tool_id": { "type": "string" },
+        "exit_code": { "type": "integer" },
+        "self_test_verified": { "type": "boolean" },
+        "duration_ms": { "type": "number", "minimum": 0 },
+        "stdout": { "type": "string" },
+        "stderr": { "type": "string" },
+        "truncated": { "type": "boolean" },
+        "error": { "$ref": "#/$defs/ErrorEnvelope" }
+      }
+    },
+    "ProposeInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["op", "source_channel"],
+      "properties": {
+        "op": { "type": "string", "enum": ["create", "update", "supersede"] },
+        "source_channel": {
+          "type": "string",
+          "enum": ["human_fed", "ai_distilled", "verified_code_memory", "explicit_preference"]
+        },
+        "target_mount": { "type": "string", "default": "ring0" },
+        "target_id": { "$ref": "#/$defs/QualifiedId" },
+        "supersedes_id": { "$ref": "#/$defs/QualifiedId" },
+        "expected_sha256": { "$ref": "#/$defs/Sha256" },
+        "frontmatter": { "type": "object" },
+        "body": { "type": "string" },
+        "auto_confirm": { "type": "boolean", "default": false },
+        "owner_override": { "type": "boolean", "default": false }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "op": { "enum": ["update", "supersede"] } } },
+          "then": { "required": ["target_id", "expected_sha256"] }
+        },
+        {
+          "if": { "properties": { "op": { "const": "supersede" } } },
+          "then": { "required": ["supersedes_id"] }
+        }
+      ]
+    },
+    "ProposeOutput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "gate_verdict"],
+      "properties": {
+        "status": {
+          "type": "string",
+          "enum": ["applied", "pending_confirmation", "quarantined_inbox", "conflict_prompt", "rejected"]
+        },
+        "doc_key": { "$ref": "#/$defs/QualifiedId" },
+        "new_sha256": { "$ref": "#/$defs/Sha256" },
+        "snapshot_id": { "type": "string" },
+        "undo_id": { "type": "string" },
+        "catalog_card": { "$ref": "#/$defs/CatalogCard4Line" },
+        "gate_verdict": { "$ref": "#/$defs/GateVerdict" },
+        "error": { "$ref": "#/$defs/ErrorEnvelope" }
+      }
+    },
+    "CurateInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["action"],
+      "properties": {
+        "action": {
+          "type": "string",
+          "enum": [
+            "move",
+            "retire",
+            "inbox_triage",
+            "decay_audit",
+            "dedup_scan",
+            "anchor_audit",
+            "health_score",
+            "resolve_pref_conflict",
+            "undo_pref",
+            "restore"
+          ]
+        },
+        "target_id": { "$ref": "#/$defs/QualifiedId" },
+        "expected_sha256": { "$ref": "#/$defs/Sha256" },
+        "destination_zone": { "type": "string" },
+        "retire_mode": { "type": "string", "enum": ["archive", "trash"] },
+        "conflict_choice": { "type": "string", "enum": ["overwrite", "keep_old", "coexist_scoped"] },
+        "undo_id": { "type": "string" },
+        "trash_id": { "type": "string" },
+        "dry_run": { "type": "boolean", "default": true },
+        "owner_override": { "type": "boolean", "default": false }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "action": { "enum": ["move", "retire"] } } },
+          "then": { "required": ["target_id", "expected_sha256"] }
+        },
+        {
+          "if": { "properties": { "action": { "const": "move" } } },
+          "then": { "required": ["destination_zone"] }
+        },
+        {
+          "if": { "properties": { "action": { "const": "retire" } } },
+          "then": { "required": ["retire_mode"] }
+        },
+        {
+          "if": { "properties": { "action": { "const": "resolve_pref_conflict" } } },
+          "then": { "required": ["conflict_choice"] }
+        },
+        {
+          "if": { "properties": { "action": { "const": "undo_pref" } } },
+          "then": { "required": ["undo_id"] }
+        }
+      ]
+    },
+    "CurateOutput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["action", "dry_run", "summary"],
+      "properties": {
+        "action": { "type": "string" },
+        "dry_run": { "type": "boolean" },
+        "summary": { "type": "string" },
+        "affected_keys": { "type": "array", "items": { "$ref": "#/$defs/QualifiedId" } },
+        "snapshot_id": { "type": "string" },
+        "findings": { "type": "array", "items": { "type": "object" } },
+        "error": { "$ref": "#/$defs/ErrorEnvelope" }
+      }
+    }
+  }
+}

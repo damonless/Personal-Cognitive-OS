@@ -1,0 +1,179 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pcos.local/schemas/core-frontmatter.schema.json",
+  "title": "PCOS Core 6 + Pack Extension Frontmatter",
+  "description": "Validates Markdown YAML Frontmatter under PCOS-YAML-1.0 (Core 6 + governance/graph + ext.<pack_id> depth-2 namespace).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "type", "title", "status", "updated", "summary"],
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 128,
+      "pattern": "^[a-z0-9][a-z0-9._-]{1,127}$"
+    },
+    "type": {
+      "type": "string",
+      "enum": [
+        "atlas",
+        "inbox",
+        "preference",
+        "principle",
+        "exploration",
+        "prd",
+        "delta-spec",
+        "architecture",
+        "adr",
+        "research",
+        "learning",
+        "project-state",
+        "memory",
+        "domain",
+        "reference",
+        "moc",
+        "rule",
+        "skill",
+        "tool",
+        "template",
+        "plan",
+        "note"
+      ]
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "status": {
+      "type": "string",
+      "enum": ["inbox", "draft", "active", "superseded", "archived"]
+    },
+    "updated": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}(T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?(Z|[+-]\\d{2}:\\d{2}))?$"
+    },
+    "summary": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120
+    },
+    "created": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}(T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?(Z|[+-]\\d{2}:\\d{2}))?$"
+    },
+    "tags": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64
+      }
+    },
+    "links": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "$ref": "#/$defs/QualifiedRef" }
+    },
+    "caused_by": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "$ref": "#/$defs/QualifiedRef" }
+    },
+    "supersedes": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "$ref": "#/$defs/QualifiedRef" }
+    },
+    "visibility": {
+      "type": "string",
+      "enum": ["personal", "employer", "public"],
+      "default": "personal"
+    },
+    "editable": {
+      "type": "string",
+      "enum": ["human-owned", "agent-managed", "generated"],
+      "default": "human-owned"
+    },
+    "policy_level": {
+      "type": "string",
+      "enum": ["hard-invariant", "default-preference"],
+      "default": "default-preference"
+    },
+    "code_anchors": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/CodeAnchor" }
+    },
+    "asset_refs": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "$ref": "#/$defs/AssetUri" }
+    },
+    "ext": {
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[a-z][a-z0-9_]{1,31}$"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": { "$ref": "#/$defs/FlatYamlValue" }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": { "visibility": { "const": "employer" } },
+        "required": ["visibility"]
+      },
+      "then": {
+        "properties": {
+          "asset_refs": {
+            "items": {
+              "type": "string",
+              "pattern": "^(local://\\$\\{[A-Z0-9_]+\\}/[^\\s]+|feishu://[^\\s]+)$"
+            }
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "Scalar": {
+      "type": ["string", "number", "boolean", "null"]
+    },
+    "FlatYamlValue": {
+      "oneOf": [
+        { "$ref": "#/$defs/Scalar" },
+        {
+          "type": "array",
+          "items": { "$ref": "#/$defs/Scalar" }
+        }
+      ]
+    },
+    "QualifiedRef": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 256,
+      "pattern": "^([a-z0-9][a-z0-9_-]*:)?[a-z0-9][a-z0-9._/-]*(#[a-z0-9._-]+)?$"
+    },
+    "AssetUri": {
+      "type": "string",
+      "pattern": "^(local://\\$\\{[A-Z0-9_]+\\}/[^\\s]+|feishu://[^\\s]+|gdrive://[^\\s]+)$"
+    },
+    "CodeAnchor": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["repo_id", "file", "symbol"],
+      "properties": {
+        "repo_id": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "file": { "type": "string", "minLength": 1, "maxLength": 260 },
+        "symbol": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "signature_hash": { "type": "string", "pattern": "^[a-f0-9]{8,64}$" },
+        "line_start": { "type": "integer", "minimum": 1 },
+        "line_end": { "type": "integer", "minimum": 1 }
+      }
+    }
+  }
+}
