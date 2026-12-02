@@ -11,7 +11,7 @@ editable: human-owned
 ---
 # 07 — PCOS 全周期开发总计划与防漂移执行总控盘（S1 ~ S18）
 > **全局防漂移天花板**：单会话代码变更 **≤ 2,800 LOC**｜旧代码精读 **≤ 3,500 行**｜工具步数 **≤ 35 步**｜源码单文件 **≤ 600 物理行**（软目标 ≤ 400 / 单函数 ≤ 50，覆盖 `packages/*/src/**` & `scripts/**`）。
-> **当前进度**：Phase 1 (`3/3 ✅ 已签字冻结`) · Phase 2 (`1/11`) · **S1–S4 ✅ 已完成** · **下一激活阶段：[`S5`](#S5)** · Git 状态：已初始化（`main` · `v0.1.0`）。
+> **当前进度**：Phase 1 (`3/3 ✅ 已签字冻结`) · Phase 2 (`2/11`) · **S1–S5 ✅ 已完成** · **下一激活阶段：[`S6`](#S6)** · Git 状态：已初始化（`main` · `v0.1.0`）。
 
 | Stage | Phase | 核心交付范围 | 状态 | 进度（LOC / 旧码行 / 步数） | Commit / Tag |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -19,8 +19,8 @@ editable: human-owned
 | [`S2`](#S2) | Phase 1 | `02-ARCHITECTURE.md` 详设与 6 份 `schemas/*.schema.json` 冻结 | ✅ Completed | 1,655 / 65L / 26 | pre-git (S4 init) |
 | [`S3`](#S3) | Phase 1 | `03-UX` / `04-Standards` / `05-Migration` / `06-Acceptance` 冻结 | ✅ Completed | 706 / 354L / 33 | pre-git (S4 init) |
 | [`S4`](#S4) | Phase 2 | `git init`、Monorepo 脚手架、门禁脚本/Hooks 与 `@pcos/contracts` | ✅ Completed | 3,081 (incl. tests/CI) / 1,413L / 25 | `v0.1.0` |
-| [`S5`](#S5) | Phase 2 | `@pcos/palace-fs`（受限 YAML/Multi-Mount/AssetProvider）与 `@pcos/telemetry` | 🔜 Next | 0 / 0 / 0 | — |
-| [`S6`](#S6) | Phase 2 | `@pcos/index-engine`（增量 `palace.db`/双 FTS5/`<3` CJK/`<5ms` 惰性） | ⬜ Planned | 0 / 0 / 0 | — |
+| [`S5`](#S5) | Phase 2 | `@pcos/palace-fs`（受限 YAML/Multi-Mount/AssetProvider）与 `@pcos/telemetry` | ✅ Completed | 3,072 (incl. tests) / 65L / 18 | `a18086b`, `0448964` |
+| [`S6`](#S6) | Phase 2 | `@pcos/index-engine`（增量 `palace.db`/双 FTS5/`<3` CJK/`<5ms` 惰性） | 🔜 Next | 0 / 0 / 0 | — |
 | [`S7`](#S7) | Phase 2 | `@pcos/anchor-ast` Part 1（词法掩码与多语言符号提取器） | ⬜ Planned | 0 / 0 / 0 | — |
 | [`S8`](#S8) | Phase 2 | `@pcos/anchor-ast` Part 2（按需验鲜引擎与 Git 变更工具） | ⬜ Planned | 0 / 0 / 0 | — |
 | [`S9`](#S9) | Phase 2 | `@pcos/gatekeeper`（中间件管线/Gate 1.5/安全/ReDoS/密级/快照） | ⬜ Planned | 0 / 0 / 0 | — |
@@ -109,7 +109,7 @@ editable: human-owned
 **`@pcos/palace-fs` 与 `@pcos/telemetry`（Pkg Layer 1）**
 | Phase | Status | Scope | Actual LOC | Old-Code Read | Tool Steps | Commit / Tag |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| Phase 2 | ⬜ Planned | `palace`, `telemetry` | 0 | 0 | 0 | — |
+| Phase 2 | ✅ Completed | `palace`, `telemetry` | 3,072 (incl. tests) | 65L (Jowi schema.yaml) | 18 | `a18086b`, `0448964` |
 
 - **范围与交付**：实现 `packages/palace-fs`（严格受限 YAML 子集解析器 [H6-A]、Core 6 Auto-Hydration、Multi-Mount Registry 含 Ring 2 `ro`/`gated-rw`、Read-Time Schema Adapter 兼容 Jowi 7 字段、多后端 `AssetProvider` URI 吸收 `kb_asset_locate` [H3-A/H8-A]、Windows 原子写 + `expected_sha256` 乐观锁、30 天 `.pcos/trash/`）；实现 `packages/telemetry`（独立 `.pcos/telemetry.db`：召回、门禁审计、写前快照与偏好 1 秒撤销链表）+ 双包单测。
 - **防漂移天花板**：LOC ≤ 2,800｜旧代码精读 ≤ 3,500 行（仅读 `D:\KnowledgeBase\_config\schema.yaml` **65L**；不读旧 `storage.ts`/`telemetry.ts` 巨石）｜工具步数 ≤ 35 步。
