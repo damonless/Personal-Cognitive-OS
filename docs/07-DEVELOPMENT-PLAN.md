@@ -11,15 +11,15 @@ editable: human-owned
 ---
 # 07 — PCOS 全周期开发总计划与防漂移执行总控盘（S1 ~ S18）
 > **全局防漂移天花板**：单会话代码变更 **≤ 2,800 LOC**｜旧代码精读 **≤ 3,500 行**｜工具步数 **≤ 35 步**｜源码单文件 **≤ 600 物理行**（软目标 ≤ 400 / 单函数 ≤ 50，覆盖 `packages/*/src/**` & `scripts/**`）。
-> **当前进度**：Phase 1 (`3/3 ✅ 已签字冻结`) · **S1–S3 ✅ 已完成** · **下一激活阶段：[`S4`](#S4)** · Git 状态：未初始化（按 H10-A 推迟至 S4）。
+> **当前进度**：Phase 1 (`3/3 ✅ 已签字冻结`) · Phase 2 (`1/11`) · **S1–S4 ✅ 已完成** · **下一激活阶段：[`S5`](#S5)** · Git 状态：已初始化（`main` · `v0.1.0`）。
 
 | Stage | Phase | 核心交付范围 | 状态 | 进度（LOC / 旧码行 / 步数） | Commit / Tag |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | [`S1`](#S1) | Phase 1 | PRD v1.2 冻结、Q1–Q10/H1–H12 全仓同步、开发总计划与热交接 | ✅ Completed | docs only / 0 / ≤35 | pre-git (S4 init) |
 | [`S2`](#S2) | Phase 1 | `02-ARCHITECTURE.md` 详设与 6 份 `schemas/*.schema.json` 冻结 | ✅ Completed | 1,655 / 65L / 26 | pre-git (S4 init) |
 | [`S3`](#S3) | Phase 1 | `03-UX` / `04-Standards` / `05-Migration` / `06-Acceptance` 冻结 | ✅ Completed | 706 / 354L / 33 | pre-git (S4 init) |
-| [`S4`](#S4) | Phase 2 | `git init`、Monorepo 脚手架、门禁脚本/Hooks 与 `@pcos/contracts` | 🔜 Next | 0 / 0 / 0 | — |
-| [`S5`](#S5) | Phase 2 | `@pcos/palace-fs`（受限 YAML/Multi-Mount/AssetProvider）与 `@pcos/telemetry` | ⬜ Planned | 0 / 0 / 0 | — |
+| [`S4`](#S4) | Phase 2 | `git init`、Monorepo 脚手架、门禁脚本/Hooks 与 `@pcos/contracts` | ✅ Completed | 3,081 (incl. tests/CI) / 1,413L / 25 | `v0.1.0` |
+| [`S5`](#S5) | Phase 2 | `@pcos/palace-fs`（受限 YAML/Multi-Mount/AssetProvider）与 `@pcos/telemetry` | 🔜 Next | 0 / 0 / 0 | — |
 | [`S6`](#S6) | Phase 2 | `@pcos/index-engine`（增量 `palace.db`/双 FTS5/`<3` CJK/`<5ms` 惰性） | ⬜ Planned | 0 / 0 / 0 | — |
 | [`S7`](#S7) | Phase 2 | `@pcos/anchor-ast` Part 1（词法掩码与多语言符号提取器） | ⬜ Planned | 0 / 0 / 0 | — |
 | [`S8`](#S8) | Phase 2 | `@pcos/anchor-ast` Part 2（按需验鲜引擎与 Git 变更工具） | ⬜ Planned | 0 / 0 / 0 | — |
@@ -95,7 +95,7 @@ editable: human-owned
 **`git init`、Monorepo 脚手架、工程门禁脚本与 `@pcos/contracts`（Layer 0）**
 | Phase | Status | Scope | Actual LOC | Old-Code Read | Tool Steps | Commit / Tag |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| Phase 2 | ⬜ Planned | `tooling`, `contracts` | 0 | 0 | 0 | — |
+| Phase 2 | ✅ Completed | `tooling`, `contracts` | 3,081 (incl. tests/CI) | 1,413L | 25 | `v0.1.0` |
 
 - **范围与交付**：执行 `git init`（H10-A）与 `.githooks/{commit-msg,pre-push}`（纯 LF）；配置根 `package.json` workspaces、`tsconfig.base.json`、`.github/workflows/ci.yml`；实现 5 个零依赖脚本（`validate-commit-msg.mjs`、`git-context.mjs`、`setup-git-hooks.mjs`、`check-file-limits.mjs` [600 物理行 + 11 包 DAG]、`pre-push-guard.mjs`）；编码 **Pkg Layer 0** `packages/contracts` 全部 TS 类型、错误码与 Schema 校验接口 + 单测。
 - **防漂移天花板**：LOC ≤ 2,800｜旧代码精读 ≤ 3,500 行（限定 `feishu-agy-copilot/scripts/{validate-commit-msg.mjs 547L, git-context.mjs 731L}` + `D:\KnowledgeBase\_tools\pre_push_guard.py 135L` = **1,413L**）｜工具步数 ≤ 35 步。
