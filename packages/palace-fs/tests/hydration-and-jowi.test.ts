@@ -122,6 +122,31 @@ test('jowi-v1 SchemaAdapter projects 7 required + 11 optional fields with 0 disk
   assert.equal(fs.readFileSync(cardPath, 'utf8'), rawCard);
 });
 
+test('jowi-v1 SchemaAdapter sanitizes non-ASCII supersedes ref with 0 disk writes', (t) => {
+  const { jowiDir, palace } = setupPalaceWithJowiFixture(t);
+  const cardPath = path.join(jowiDir, '30-Field-Cases', 'panel-a23.md');
+  const rawCard = [
+    '---',
+    'id: feishu-WHJmdMpXMos7D7xwPHgcWsKcnXb',
+    'type: feishu-snapshot',
+    'product: 3KU',
+    'source_type: feishu',
+    'source_uri: https://cvte.feishu.cn/wiki/Frc0wMA2gi1iAskBQHPcowzrnJh',
+    'editable: auto-generated',
+    'tags: [feishu, panel-manual]',
+    'supersedes: INV1-5KVA面板操作说明A22.pdf',
+    'synced_at: 2026-12-01T17:31:45+08:00',
+    '---',
+    '# Panel Manual A23',
+  ].join('\n');
+  fs.writeFileSync(cardPath, rawCard, 'utf8');
+
+  const doc = palace.readDocument('employer-eng-kb-example', '30-Field-Cases/panel-a23.md');
+  assert.ok(doc.frontmatter.supersedes && doc.frontmatter.supersedes.length === 1);
+  assert.match(doc.frontmatter.supersedes[0] ?? '', /^([a-z0-9][a-z0-9_-]*:)?[a-z0-9][a-z0-9._/-]*$/);
+  assert.equal(fs.readFileSync(cardPath, 'utf8'), rawCard);
+});
+
 test('employer Ring 2 pack blocks gdrive:// source_uri with PCOS_ERR_CONFIDENTIALITY_BLOCK', (t) => {
   const { jowiDir, palace } = setupPalaceWithJowiFixture(t);
   const badCardPath = path.join(jowiDir, '30-Field-Cases', 'leak.md');
