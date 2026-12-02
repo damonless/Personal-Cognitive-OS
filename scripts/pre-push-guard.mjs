@@ -78,7 +78,7 @@ function isForbiddenRuntimePath(rel) {
 }
 
 function isCodeOrKitPath(rel) {
-  return (rel.startsWith('packages/') && rel.includes('/src/')) || rel.startsWith('kits/');
+  return (rel.startsWith('packages/') && rel.includes('/src/')) || (rel.startsWith('kits/') && !rel.endsWith('.md'));
 }
 
 export function validateFiles(entries) {
