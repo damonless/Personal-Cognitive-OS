@@ -11,7 +11,7 @@ editable: human-owned
 ---
 # 07 — PCOS 全周期开发总计划与防漂移执行总控盘（S1 ~ S18）
 > **全局防漂移天花板**：单会话代码变更 **≤ 2,800 LOC**｜旧代码精读 **≤ 3,500 行**｜工具步数 **≤ 35 步**｜源码单文件 **≤ 600 物理行**（软目标 ≤ 400 / 单函数 ≤ 50，覆盖 `packages/*/src/**` & `scripts/**`）。
-> **当前进度**：Phase 1 (`3/3 ✅ 已签字冻结`) · Phase 2 (`2/11`) · **S1–S5 ✅ 已完成** · **下一激活阶段：[`S6`](#S6)** · Git 状态：已初始化（`main` · `v0.1.0`）。
+> **当前进度**：Phase 1 (`3/3 ✅ 已签字冻结`) · Phase 2 (`3/11`) · **S1–S6 ✅ 已完成** · **下一激活阶段：[`S7`](#S7)** · Git 状态：已初始化（`main` · `v0.1.0`）。
 
 | Stage | Phase | 核心交付范围 | 状态 | 进度（LOC / 旧码行 / 步数） | Commit / Tag |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -20,8 +20,8 @@ editable: human-owned
 | [`S3`](#S3) | Phase 1 | `03-UX` / `04-Standards` / `05-Migration` / `06-Acceptance` 冻结 | ✅ Completed | 706 / 354L / 33 | pre-git (S4 init) |
 | [`S4`](#S4) | Phase 2 | `git init`、Monorepo 脚手架、门禁脚本/Hooks 与 `@pcos/contracts` | ✅ Completed | 3,081 (incl. tests/CI) / 1,413L / 25 | `v0.1.0` |
 | [`S5`](#S5) | Phase 2 | `@pcos/palace-fs`（受限 YAML/Multi-Mount/AssetProvider）与 `@pcos/telemetry` | ✅ Completed | 3,072 (incl. tests) / 65L / 18 | `a18086b`, `0448964` |
-| [`S6`](#S6) | Phase 2 | `@pcos/index-engine`（增量 `palace.db`/双 FTS5/`<3` CJK/`<5ms` 惰性） | 🔜 Next | 0 / 0 / 0 | — |
-| [`S7`](#S7) | Phase 2 | `@pcos/anchor-ast` Part 1（词法掩码与多语言符号提取器） | ⬜ Planned | 0 / 0 / 0 | — |
+| [`S6`](#S6) | Phase 2 | `@pcos/index-engine`（增量 `palace.db`/双 FTS5/`<3` CJK/`<5ms` 惰性） | ✅ Completed | 2,174 (incl. tests) / 1,664L / 26 | `2d29612`, `32f7632` |
+| [`S7`](#S7) | Phase 2 | `@pcos/anchor-ast` Part 1（词法掩码与多语言符号提取器） | 🔜 Next | 0 / 0 / 0 | — |
 | [`S8`](#S8) | Phase 2 | `@pcos/anchor-ast` Part 2（按需验鲜引擎与 Git 变更工具） | ⬜ Planned | 0 / 0 / 0 | — |
 | [`S9`](#S9) | Phase 2 | `@pcos/gatekeeper`（中间件管线/Gate 1.5/安全/ReDoS/密级/快照） | ⬜ Planned | 0 / 0 / 0 | — |
 | [`S10`](#S10) | Phase 2 | `@pcos/runtime-exec`（微工具沙盒 `--self-test` 与双语纠偏信号） | ⬜ Planned | 0 / 0 / 0 | — |
@@ -123,7 +123,7 @@ editable: human-owned
 **`@pcos/index-engine` 增量双 FTS5 检索引擎（Pkg Layer 2A）**
 | Phase | Status | Scope | Actual LOC | Old-Code Read | Tool Steps | Commit / Tag |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| Phase 2 | ⬜ Planned | `index` | 0 | 0 | 0 | — |
+| Phase 2 | ✅ Completed | `index` | 2,174 (incl. tests) | 1,664L | 26 | `2d29612`, `32f7632` |
 
 - **范围与交付**：实现 `packages/index-engine`（独立可重建 `.pcos/palace.db`、`<5ms` 惰性 `mtime/size` + SHA-256 单文件增量 UPSERT/DELETE [H11-A]、双 FTS5 `unicode61`+`trigram`、`<3` 字 CJK 加权回退、双语词典与驼峰拆分、图谱边表 `links`/`caused_by`/`supersedes`、`L0 ≤ 500` / `L1 ≤ 2,000` Token 预算裁切）+ 单测与 Jowi 只读召回对齐夹具测试。
 - **防漂移天花板**：LOC ≤ 2,800｜旧代码精读 ≤ 3,500 行（限定 `EvoKernel/src/core/lexicon.ts` 707L + `D:\KnowledgeBase\_tools\{build_index.py 227L, mcp_server.py 730L}` = **1,664L**）｜工具步数 ≤ 35 步。

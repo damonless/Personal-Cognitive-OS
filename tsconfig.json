@@ -3,6 +3,7 @@
   "references": [
     { "path": "./packages/contracts" },
     { "path": "./packages/palace-fs" },
-    { "path": "./packages/telemetry" }
+    { "path": "./packages/telemetry" },
+    { "path": "./packages/index-engine" }
   ]
 }
