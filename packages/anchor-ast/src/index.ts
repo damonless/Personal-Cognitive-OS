@@ -7,17 +7,29 @@ export {
   toCodeAnchor,
 } from './types.js';
 export type {
+  AnchorDriftCheck,
+  CardFreshnessInput,
+  CardFreshnessReport,
   ContainerKind,
   ContainerRange,
   DeclarationMatch,
+  DriftKind,
   ExtractedSymbolBlock,
   ExtractionContext,
+  FreshnessCacheStats,
+  GitHeadSnapshot,
+  GitPaths,
+  GitProvenanceMatch,
   LanguageExtractor,
   LanguageId,
   LexicalMaskOptions,
   ParsedSymbolTarget,
+  ReanchorCandidate,
+  RepoRootMap,
+  SignatureDiffResult,
   SymbolFingerprint,
   SymbolKind,
+  VerifyAnchorsOptions,
 } from './types.js';
 
 export {
@@ -79,3 +91,62 @@ export {
   extractSymbolFingerprintAsync,
   extractSymbolFromSource,
 } from './symbol-registry.js';
+
+export {
+  clearGitPathsCache,
+  extractChangedAnchorsFromGitDiff,
+  extractSymbolFingerprintAtCommit,
+  extractSymbolFingerprintAtCommitAsync,
+  extractSymbolsFromGitCommit,
+  readGitHeadSnapshot,
+  readGitHeadSnapshotAsync,
+  resolveCurrentGitBranch,
+  resolveCurrentGitCommit,
+  resolveGitPaths,
+  spawnGitAsync,
+  spawnGitSync,
+} from './git-diff-utils.js';
+export type { GitCommandResult } from './git-diff-utils.js';
+
+export {
+  discoverDescendantBranchRefs,
+  discoverDescendantBranchRefsAsync,
+  isGitAncestorOfHead,
+  isGitAncestorOfHeadAsync,
+  isGitCommitPresent,
+  isGitCommitPresentAsync,
+  probeGitProvenance,
+  probeGitProvenanceAsync,
+  resolveCommitBranchLabel,
+  resolveCommitBranchLabelAsync,
+  resolveGitBranchCommit,
+  resolveGitBranchCommitAsync,
+} from './git-provenance.js';
+
+export {
+  ANCHOR_AST_CACHE_VERSION,
+  FreshnessCache,
+  buildSymbolCacheKey,
+  clearFreshnessCache,
+  defaultFreshnessCache,
+} from './freshness-cache.js';
+
+export {
+  classifySymbolDrift,
+  computeSignatureOnlyHash,
+  diffSymbolSignatures,
+  findSymbolCallers,
+  findSymbolCallersAsync,
+  normalizeSignatureText,
+} from './signature-diff.js';
+export type { DriftClassification } from './signature-diff.js';
+
+export {
+  formatFreshnessWarningBanner,
+  hasVerifiableCodeAnchors,
+  toAnchorFreshness,
+  verifyCardFreshness,
+  verifyCardFreshnessAsync,
+  verifyCodeAnchors,
+  verifyCodeAnchorsAsync,
+} from './freshness-verifier.js';
