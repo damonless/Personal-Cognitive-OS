@@ -1,0 +1,231 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+export const ALLOWED_PACKAGE_DEPS = Object.freeze({
+  contracts: [],
+  'palace-fs': ['contracts'],
+  telemetry: ['contracts'],
+  'index-engine': ['contracts', 'palace-fs'],
+  'anchor-ast': ['contracts'],
+  gatekeeper: ['contracts', 'palace-fs', 'telemetry'],
+  'runtime-exec': ['contracts', 'telemetry'],
+  'host-sync': ['contracts', 'palace-fs', 'telemetry'],
+  curator: ['contracts', 'palace-fs', 'telemetry', 'index-engine', 'anchor-ast', 'gatekeeper', 'host-sync'],
+  'mcp-server': ['contracts', 'palace-fs', 'telemetry', 'index-engine', 'anchor-ast', 'runtime-exec', 'host-sync', 'curator'],
+  cli: ['contracts', 'palace-fs', 'telemetry', 'index-engine', 'gatekeeper', 'host-sync', 'curator'],
+});
+
+const TRASH_BASENAMES = new Set(['utils', 'helpers', 'common', 'misc', 'shared']);
+const EXEMPT_HEADER_RE = /^\/\/\s*pcos-limit-exempt:\s*(docs\/adr\/\d{4}-[a-z0-9-]+\.md)\s+(?:—|--)\s+(.+)$/;
+const IMPORT_SPEC_RE = /(?:import|export)\s+(?:[^'"]*?\s+from\s+)?['"]([^'"]+)['"]|import\(\s*['"]([^'"]+)['"]\s*\)/g;
+
+function walkFiles(dir, exts) {
+  if (!fs.existsSync(dir)) return [];
+  const results = [];
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      results.push(...walkFiles(full, exts));
+    } else if (entry.isFile() && exts.has(path.extname(entry.name))) {
+      results.push(full);
+    }
+  }
+  return results;
+}
+
+export function countPhysicalLines(content) {
+  if (content.length === 0) return 0;
+  return content.replace(/\r?\n$/, '').split(/\r?\n/).length;
+}
+
+function checkSingleFileLimit(absPath, root, warnings, blocks) {
+  const rel = path.relative(root, absPath).replace(/\\/g, '/');
+  const stem = path.basename(absPath, path.extname(absPath)).toLowerCase();
+  if (TRASH_BASENAMES.has(stem)) {
+    blocks.push(`Forbidden trash-can filename: ${rel}`);
+  }
+  const content = fs.readFileSync(absPath, 'utf8');
+  const lines = countPhysicalLines(content);
+  if (lines <= 400) return;
+  if (lines <= 600) {
+    warnings.push(`${rel}: ${lines} physical lines (> 400 soft target)`);
+    return;
+  }
+  const firstLine = (content.split(/\r?\n/, 1)[0] ?? '').trim();
+  const match = firstLine.match(EXEMPT_HEADER_RE);
+  if (!match) {
+    blocks.push(`${rel}: ${lines} physical lines (> 600 hard ceiling without ADR exemption)`);
+    return;
+  }
+  const adrRel = match[1];
+  if (!fs.existsSync(path.join(root, adrRel))) {
+    blocks.push(`${rel}: ADR exemption references missing file "${adrRel}"`);
+  }
+}
+
+function checkPackageManifestDeps(pkgName, pkgDir, allowedSet, blocks, edges) {
+  const pkgJsonPath = path.join(pkgDir, 'package.json');
+  if (!fs.existsSync(pkgJsonPath)) return;
+  const manifest = JSON.parse(fs.readFileSync(pkgJsonPath, 'utf8'));
+  const deps = manifest.dependencies ?? {};
+  for (const depName of Object.keys(deps)) {
+    if (!depName.startsWith('@pcos/')) {
+      blocks.push(`packages/${pkgName}/package.json: forbidden third-party runtime dependency "${depName}"`);
+      continue;
+    }
+    const target = depName.slice('@pcos/'.length);
+    edges.add(target);
+    if (!allowedSet.has(target)) {
+      blocks.push(`packages/${pkgName}/package.json: forbidden DAG dependency "${depName}"`);
+    }
+  }
+}
+
+function inspectImportSpecifier(pkgName, relFile, spec, allowedSet, blocks, edges) {
+  if (spec.startsWith('node:')) return;
+  if (spec.startsWith('.')) {
+    const resolved = path.posix.normalize(path.posix.join(path.posix.dirname(relFile), spec));
+    if (!resolved.startsWith(`packages/${pkgName}/`)) {
+      blocks.push(`${relFile}: cross-package relative import "${spec}"`);
+    }
+    return;
+  }
+  if (spec.startsWith('@pcos/')) {
+    const rest = spec.slice('@pcos/'.length);
+    if (rest.includes('/')) {
+      blocks.push(`${relFile}: deep package import "${spec}" (import package root only)`);
+      return;
+    }
+    edges.add(rest);
+    if (!allowedSet.has(rest)) {
+      blocks.push(`${relFile}: forbidden DAG import "${spec}"`);
+    }
+    return;
+  }
+  blocks.push(`${relFile}: forbidden third-party runtime import "${spec}"`);
+}
+
+function detectCycles(graph, blocks) {
+  const state = new Map();
+  const visit = (node, stack) => {
+    const cur = state.get(node);
+    if (cur === 2) return;
+    if (cur === 1) {
+      blocks.push(`Circular package dependency detected: ${[...stack, node].join(' -> ')}`);
+      return;
+    }
+    state.set(node, 1);
+    for (const next of graph.get(node) ?? []) {
+      visit(next, [...stack, node]);
+    }
+    state.set(node, 2);
+  };
+  for (const node of graph.keys()) visit(node, []);
+}
+
+export function runLimitsAndDagCheck(root) {
+  const warnings = [];
+  const blocks = [];
+  const scriptsDir = path.join(root, 'scripts');
+  for (const file of walkFiles(scriptsDir, new Set(['.mjs', '.ts']))) {
+    checkSingleFileLimit(file, root, warnings, blocks);
+  }
+
+  const packagesDir = path.join(root, 'packages');
+  const graph = new Map();
+  if (fs.existsSync(packagesDir)) {
+    for (const entry of fs.readdirSync(packagesDir, { withFileTypes: true })) {
+      if (!entry.isDirectory()) continue;
+      const pkgName = entry.name;
+      const allowed = ALLOWED_PACKAGE_DEPS[pkgName];
+      if (!allowed) {
+        blocks.push(`Unknown package directory "packages/${pkgName}" not in 11-package DAG`);
+        continue;
+      }
+      const allowedSet = new Set(allowed);
+      const edges = new Set();
+      graph.set(pkgName, edges);
+      const pkgDir = path.join(packagesDir, pkgName);
+      checkPackageManifestDeps(pkgName, pkgDir, allowedSet, blocks, edges);
+
+      for (const file of walkFiles(path.join(pkgDir, 'src'), new Set(['.ts']))) {
+        checkSingleFileLimit(file, root, warnings, blocks);
+        const relFile = path.relative(root, file).replace(/\\/g, '/');
+        const content = fs.readFileSync(file, 'utf8');
+        IMPORT_SPEC_RE.lastIndex = 0;
+        for (const m of content.matchAll(IMPORT_SPEC_RE)) {
+          const spec = m[1] ?? m[2];
+          if (spec) inspectImportSpecifier(pkgName, relFile, spec, allowedSet, blocks, edges);
+        }
+      }
+    }
+  }
+  detectCycles(graph, blocks);
+  return { ok: blocks.length === 0, warnings, blocks };
+}
+
+function runSelfTest() {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'pcos-limits-test-'));
+  try {
+    const makePkg = (name, files) => {
+      const src = path.join(tmp, 'packages', name, 'src');
+      fs.mkdirSync(src, { recursive: true });
+      for (const [f, body] of Object.entries(files)) fs.writeFileSync(path.join(src, f), body, 'utf8');
+    };
+    makePkg('contracts', { 'index.ts': 'export const ok = 1;\n' });
+    if (!runLimitsAndDagCheck(tmp).ok) throw new Error('Expected clean contracts pkg to pass');
+
+    makePkg('contracts', { 'big.ts': `${'export const a = 1;\n'.repeat(601)}` });
+    if (!runLimitsAndDagCheck(tmp).blocks.some((b) => b.includes('hard ceiling'))) {
+      throw new Error('Expected >600L file to block');
+    }
+
+    fs.mkdirSync(path.join(tmp, 'docs', 'adr'), { recursive: true });
+    fs.writeFileSync(path.join(tmp, 'docs', 'adr', '0001-lexicon.md'), '# ADR\n', 'utf8');
+    makePkg('contracts', {
+      'big.ts': `// pcos-limit-exempt: docs/adr/0001-lexicon.md -- static table\n${'export const a = 1;\n'.repeat(601)}`,
+    });
+    if (!runLimitsAndDagCheck(tmp).ok) throw new Error('Expected ADR-exempt >600L file to pass');
+
+    makePkg('contracts', { 'big.ts': 'export const x = 1;\n', 'utils.ts': 'export const u = 1;\n' });
+    if (!runLimitsAndDagCheck(tmp).blocks.some((b) => b.includes('trash-can'))) {
+      throw new Error('Expected utils.ts to block');
+    }
+    fs.rmSync(path.join(tmp, 'packages', 'contracts', 'src', 'utils.ts'));
+
+    makePkg('palace-fs', {
+      'bad.ts': "import { x } from '@pcos/curator';\nimport { y } from '@pcos/contracts/src/errors.js';\nimport z from 'lodash';\n",
+    });
+    const res = runLimitsAndDagCheck(tmp);
+    for (const needle of ['forbidden DAG import', 'deep package import', 'third-party runtime import']) {
+      if (!res.blocks.some((b) => b.includes(needle))) throw new Error(`Expected block containing "${needle}"`);
+    }
+    process.stdout.write('check-file-limits --self-test passed (7/7 vectors).\n');
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+}
+
+function runCli() {
+  const args = process.argv.slice(2);
+  if (args.includes('--self-test')) {
+    runSelfTest();
+    process.exit(0);
+  }
+  const rootIdx = args.indexOf('--root');
+  const root = rootIdx !== -1 && args[rootIdx + 1] ? path.resolve(args[rootIdx + 1]) : process.cwd();
+  const result = runLimitsAndDagCheck(root);
+  if (args.includes('--json')) {
+    process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+    process.exit(result.ok ? 0 : 1);
+  }
+  for (const w of result.warnings) process.stdout.write(`[WARN] ${w}\n`);
+  for (const b of result.blocks) process.stderr.write(`[BLOCK] ${b}\n`);
+  if (!result.ok) process.exit(1);
+  process.stdout.write(`[check-file-limits] OK (${result.warnings.length} warnings, 0 blocks)\n`);
+}
+
+const isMain = Boolean(process.argv[1]) && path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url));
+if (isMain) runCli();
