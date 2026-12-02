@@ -1,0 +1,108 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pcos.local/schemas/kit-manifest.schema.json",
+  "title": "PCOS Ring 1 Domain Kit Manifest (kit.yaml)",
+  "description": "Validates composable Ring 1 kits under kits/*/kit.yaml obeying PCOS-YAML-1.0 (depth <= 2; flat object arrays).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "id", "version", "ring", "title", "description"],
+  "properties": {
+    "schema_version": { "type": "integer", "const": 1 },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{1,63}$"
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+(-[a-z0-9.]+)?$"
+    },
+    "ring": { "type": "string", "const": "ring-1" },
+    "title": { "type": "string", "minLength": 2, "maxLength": 120 },
+    "description": { "type": "string", "minLength": 2, "maxLength": 400 },
+    "min_pcos_version": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$"
+    },
+    "applies_to_tags": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "type": "string", "minLength": 1, "maxLength": 64 }
+    },
+    "rules": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/KitDocAsset" }
+    },
+    "workflows": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/KitDocAsset" }
+    },
+    "templates": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/KitDocAsset" }
+    },
+    "tools": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/KitToolEntry" }
+    },
+    "extractors": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/KitExtractorEntry" }
+    },
+    "write_validators": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/KitValidatorEntry" }
+    }
+  },
+  "$defs": {
+    "KitDocAsset": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "path"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{1,63}$" },
+        "path": { "type": "string", "pattern": "^(?!/)(?!.*\\.\\.).+\\.md$" },
+        "summary": { "type": "string", "maxLength": 120 }
+      }
+    },
+    "KitToolEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "entrypoint", "runtime", "self_test_arg", "timeout_ms"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_-]{1,63}$" },
+        "entrypoint": { "type": "string", "pattern": "^(?!/)(?!.*\\.\\.).+$" },
+        "runtime": { "type": "string", "enum": ["node", "python"] },
+        "self_test_arg": { "type": "string", "const": "--self-test" },
+        "timeout_ms": { "type": "integer", "minimum": 500, "maximum": 30000 },
+        "description": { "type": "string", "maxLength": 200 }
+      }
+    },
+    "KitExtractorEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "entrypoint", "runtime", "self_test_arg", "extensions"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_-]{1,63}$" },
+        "entrypoint": { "type": "string", "pattern": "^(?!/)(?!.*\\.\\.).+$" },
+        "runtime": { "type": "string", "enum": ["node", "python"] },
+        "self_test_arg": { "type": "string", "const": "--self-test" },
+        "extensions": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^\\.[a-z0-9]+$" }
+        },
+        "timeout_ms": { "type": "integer", "minimum": 1000, "maximum": 30000, "default": 30000 }
+      }
+    },
+    "KitValidatorEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "entrypoint"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{1,63}$" },
+        "entrypoint": { "type": "string", "pattern": "^(?!/)(?!.*\\.\\.).+$" }
+      }
+    }
+  }
+}

@@ -1,0 +1,163 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://pcos.local/schemas/palace-manifest.schema.json",
+  "title": "PCOS Palace Manifest (palace.yaml) & Local Binding (.pcos/local.yaml)",
+  "description": "Dual-track configuration contract obeying PCOS-YAML-1.0 (map depth <= 2; zero nested maps inside arrays).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "palace_id", "owner_ring", "asset_policy", "mounts", "indexing"],
+  "properties": {
+    "schema_version": { "type": "integer", "const": 1 },
+    "palace_id": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 64,
+      "pattern": "^[a-z0-9][a-z0-9-]{1,63}$"
+    },
+    "owner_ring": { "type": "string", "const": "ring-0" },
+    "asset_policy": { "$ref": "#/$defs/AssetPolicy" },
+    "asset_roots": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/AssetRoot" }
+    },
+    "kits": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/KitEntry" }
+    },
+    "mounts": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/MountEntry" }
+    },
+    "schema_adapters": {
+      "type": "object",
+      "propertyNames": { "pattern": "^[a-z0-9][a-z0-9-]{1,63}$" },
+      "additionalProperties": { "$ref": "./schema-adapter.schema.json" }
+    },
+    "indexing": { "$ref": "#/$defs/IndexingPolicy" }
+  },
+  "$defs": {
+    "AssetPolicy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["employer_allowed_schemes", "personal_allowed_schemes", "max_git_file_bytes"],
+      "properties": {
+        "employer_allowed_schemes": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "type": "string", "enum": ["local", "feishu"] }
+        },
+        "personal_allowed_schemes": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "type": "string", "enum": ["local", "feishu", "gdrive"] }
+        },
+        "public_allowed_schemes": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "type": "string", "enum": ["local", "feishu", "gdrive"] }
+        },
+        "max_git_file_bytes": {
+          "type": "integer",
+          "minimum": 1024,
+          "maximum": 2097152
+        },
+        "federated_search_backends": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "type": "string", "enum": ["gdrive-fulltext"] }
+        }
+      }
+    },
+    "AssetRoot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "required"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]{1,31}$" },
+        "description": { "type": "string", "maxLength": 240 },
+        "required": { "type": "boolean" }
+      }
+    },
+    "KitEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "enabled"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{1,63}$" },
+        "enabled": { "type": "boolean" }
+      }
+    },
+    "MountEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "ring", "mode", "enabled", "local_binding_key", "visibility"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{1,63}$" },
+        "ring": { "type": "string", "enum": ["ring-1", "ring-2", "ring-3"] },
+        "mode": { "type": "string", "enum": ["ro", "gated-rw"] },
+        "enabled": { "type": "boolean" },
+        "local_binding_key": { "type": "string", "pattern": "^[a-z][a-z0-9_]{1,63}$" },
+        "visibility": { "type": "string", "enum": ["personal", "employer", "public"] },
+        "schema_adapter_ref": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{1,63}$" },
+        "write_whitelist": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "pattern": "^(?!/)(?!.*\\.\\.).+$"
+          }
+        },
+        "write_schema_validator": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{1,63}$"
+        }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "mode": { "const": "gated-rw" } } },
+          "then": { "required": ["write_whitelist", "write_schema_validator"] }
+        }
+      ]
+    },
+    "IndexingPolicy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["auto_hydrate_human_notes", "strict_validate_agent_writes", "trash_retention_days"],
+      "properties": {
+        "auto_hydrate_human_notes": { "type": "boolean" },
+        "strict_validate_agent_writes": { "type": "boolean" },
+        "trash_retention_days": { "type": "integer", "minimum": 1, "maximum": 365 },
+        "decay_audit_days": { "type": "integer", "minimum": 30, "maximum": 3650, "default": 180 },
+        "lazy_sync_budget_ms": { "type": "integer", "minimum": 1, "maximum": 50, "default": 5 }
+      }
+    },
+    "LocalBinding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema_version", "machine_id", "bindings"],
+      "properties": {
+        "schema_version": { "type": "integer", "const": 1 },
+        "machine_id": { "type": "string", "minLength": 2, "maxLength": 64 },
+        "bindings": {
+          "type": "object",
+          "propertyNames": { "pattern": "^[A-Za-z][A-Za-z0-9_]{1,63}$" },
+          "additionalProperties": { "type": "string", "minLength": 1 }
+        },
+        "host_targets": {
+          "type": "object",
+          "propertyNames": {
+            "enum": ["antigravity", "claude-code", "codex", "cursor", "windsurf"]
+          },
+          "additionalProperties": { "type": "string", "minLength": 1 }
+        },
+        "enabled_optional_watchers": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "type": "string" }
+        }
+      }
+    }
+  }
+}
