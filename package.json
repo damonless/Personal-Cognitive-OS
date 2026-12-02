@@ -1,0 +1,26 @@
+{
+  "name": "personal-cognitive-os",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22.5.0"
+  },
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "prepare": "node scripts/setup-git-hooks.mjs",
+    "build": "tsc -b tsconfig.json",
+    "typecheck": "tsc -b tsconfig.json && tsc -p packages/contracts/tsconfig.test.json --noEmit",
+    "test": "node --test packages/contracts/tests/*.test.ts tests/tooling/*.test.mjs",
+    "check:limits": "node scripts/check-file-limits.mjs",
+    "check:commits": "node scripts/git-context.mjs --lint-history",
+    "check:guard": "node scripts/pre-push-guard.mjs",
+    "git:brief": "node scripts/git-context.mjs --brief"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "typescript": "^5.9.3"
+  }
+}
