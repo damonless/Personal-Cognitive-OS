@@ -46,6 +46,7 @@ const ZONE_TO_TYPE: Readonly<Record<string, DocType>> = {
 
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2}))?$/;
 const FEISHU_URL_RE = /^https?:\/\/[^/]*(?:feishu\.cn|larksuite\.com)\/([a-z0-9_-]+)\/([A-Za-z0-9_-]+)/i;
+const QUALIFIED_REF_RE = /^([a-z0-9][a-z0-9_-]*:)?[a-z0-9][a-z0-9._/-]*(#[a-z0-9._-]+)?$/;
 
 export function deriveZone(relPath: string): string {
   const posix = relPath.replace(/\\/g, '/').replace(/^\/+/, '');
@@ -95,6 +96,12 @@ function sanitizeId(rawId: string, fallbackHashSeed: string): string {
     return lower;
   }
   return `auto-${computeSha256(fallbackHashSeed).slice(0, 12)}`;
+}
+
+function sanitizeAdapterRef(rawRef: string, hashSeed: string): string {
+  const trimmed = rawRef.trim();
+  if (QUALIFIED_REF_RE.test(trimmed)) return trimmed;
+  return sanitizeId(trimmed, `${hashSeed}:ref:${trimmed}`);
 }
 
 function normalizeIsoDate(value: unknown): string | undefined {
@@ -273,7 +280,8 @@ export function applySchemaAdapter(
     : (adapter.editable_default ?? 'human-owned');
 
   const tags = toStringArray(raw[adapter.tags_field ?? 'tags']);
-  const supersedes = toStringArray(raw[adapter.supersedes_field ?? 'supersedes']);
+  const rawSupersedes = toStringArray(raw[adapter.supersedes_field ?? 'supersedes']);
+  const supersedes = rawSupersedes?.map((item) => sanitizeAdapterRef(item, hashSeed));
 
   const assetRefs: string[] = [];
   for (const field of adapter.asset_ref_fields ?? []) {
