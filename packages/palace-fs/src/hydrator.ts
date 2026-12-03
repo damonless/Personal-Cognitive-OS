@@ -25,6 +25,7 @@ export interface HydrateContext {
   readonly body: string;
   readonly mtimeMs: number;
   readonly mountVisibility: Visibility;
+  readonly bindings?: Readonly<Record<string, string>>;
 }
 
 const ZONE_TO_TYPE: Readonly<Record<string, DocType>> = {
@@ -205,8 +206,54 @@ function buildValueMap(entries: readonly string[] | undefined): Map<string, Map<
   return result;
 }
 
-function projectAssetUri(rawUri: string, visibility: Visibility): string | null {
-  const trimmed = rawUri.trim();
+function normalizeBindingCandidates(
+  bindings?: Readonly<Record<string, string>>
+): { envKey: string; normRoot: string }[] {
+  const out: { envKey: string; normRoot: string }[] = [];
+  for (const [rawKey, rawRoot] of Object.entries(bindings ?? {})) {
+    if (!rawRoot) continue;
+    const envKey = rawKey.trim().toUpperCase().replace(/[^A-Z0-9_]+/g, '_').replace(/^[^A-Z]+/, '');
+    if (!/^[A-Z][A-Z0-9_]{1,31}$/.test(envKey)) continue;
+    const normRoot = rawRoot.replace(/\\/g, '/').replace(/\/+/g, '/').replace(/\/+$/, '');
+    if (normRoot) out.push({ envKey, normRoot });
+  }
+  return out.sort((a, b) => b.normRoot.length - a.normRoot.length);
+}
+
+function projectFileUrlAsset(rawFileUri: string, bindings?: Readonly<Record<string, string>>): string | null {
+  let rawPath = rawFileUri.replace(/^file:\/\/\/?/i, '');
+  if (/^\/[A-Za-z]:\//.test(rawPath)) rawPath = rawPath.slice(1);
+  else if (!/^[A-Za-z]:\//.test(rawPath)) rawPath = `/${rawPath}`;
+  let decoded: string;
+  try {
+    decoded = decodeURIComponent(rawPath);
+  } catch {
+    return null;
+  }
+  const decodedNorm = decoded.replace(/\\/g, '/').replace(/\/+/g, '/').replace(/\/+$/, '');
+  if (!decodedNorm || decodedNorm.split('/').includes('..')) return null;
+
+  for (const { envKey, normRoot } of normalizeBindingCandidates(bindings)) {
+    const winRoot = /^[A-Za-z]:\//.test(normRoot);
+    const decodedCmp = winRoot ? decodedNorm.toLowerCase() : decodedNorm;
+    const rootCmp = winRoot ? normRoot.toLowerCase() : normRoot;
+    if (decodedCmp.startsWith(`${rootCmp}/`)) {
+      const segs = decodedNorm.slice(normRoot.length + 1).split('/').filter(Boolean);
+      if (segs.length > 0) return `local://\${${envKey}}/${segs.map((s) => encodeURIComponent(s)).join('/')}`;
+    }
+  }
+
+  const stripped = decodedNorm.replace(/^\/+/, '').replace(/^[A-Za-z]:\//, '');
+  const segs = stripped.split('/').filter((s) => s.length > 0 && s !== '.');
+  return segs.length > 0 ? `local://\${UNMAPPED_FILE_ROOT}/${segs.map((s) => encodeURIComponent(s)).join('/')}` : null;
+}
+
+function projectAssetUri(
+  rawUri: string,
+  visibility: Visibility,
+  bindings?: Readonly<Record<string, string>>
+): string | null {
+  const trimmed = rawUri.trim().replace(/^['"]+|['"]+$/g, '').trim();
   if (!trimmed || /^(?:manual|none|n\/a)$/i.test(trimmed)) return null;
   if (/^gdrive:\/\//i.test(trimmed)) {
     if (visibility === 'employer') {
@@ -221,8 +268,13 @@ function projectAssetUri(rawUri: string, visibility: Visibility): string | null 
   if (feishuMatch && feishuMatch[1] && feishuMatch[2]) {
     return `feishu://${feishuMatch[1]}/${feishuMatch[2]}`;
   }
+  if (/^file:\/\//i.test(trimmed)) {
+    return projectFileUrlAsset(trimmed, bindings);
+  }
   const posix = trimmed.replace(/\\/g, '/').replace(/^\.\//, '').replace(/^\/+/, '');
-  return posix && !/\s/.test(posix) ? `local://\${ASSETS_ROOT}/${posix}` : null;
+  const segs = posix.split('/').filter(Boolean);
+  if (segs.length === 0 || segs.includes('..')) return null;
+  return `local://\${ASSETS_ROOT}/${segs.map((s) => encodeURIComponent(s)).join('/')}`;
 }
 
 /**
@@ -287,7 +339,7 @@ export function applySchemaAdapter(
   for (const field of adapter.asset_ref_fields ?? []) {
     const val = raw[field];
     if (typeof val === 'string') {
-      const projected = projectAssetUri(val, ctx.mountVisibility);
+      const projected = projectAssetUri(val, ctx.mountVisibility, ctx.bindings);
       if (projected && !assetRefs.includes(projected)) assetRefs.push(projected);
     }
   }

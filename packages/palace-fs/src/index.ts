@@ -51,6 +51,7 @@ export class PalaceFs {
       body,
       mtimeMs: stat.mtimeMs,
       mountVisibility: mount.visibility,
+      ...(this.config.localBinding?.bindings ? { bindings: this.config.localBinding.bindings } : {}),
     };
 
     let frontmatter: CoreFrontmatter;

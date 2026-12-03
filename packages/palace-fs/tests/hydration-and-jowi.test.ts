@@ -171,3 +171,78 @@ test('employer Ring 2 pack blocks gdrive:// source_uri with PCOS_ERR_CONFIDENTIA
     (err) => isPcosError(err) && err.code === 'PCOS_ERR_CONFIDENTIALITY_BLOCK'
   );
 });
+
+test('jowi-v1 SchemaAdapter projects file:/// URIs with percent-encoding and resolves bound assets', (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'pcos-fileurl-test-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const palaceDir = path.join(root, 'palace');
+  const jowiDir = path.join(root, 'jowi');
+  const assetsDir = path.join(root, 'assets');
+  fs.mkdirSync(path.join(palaceDir, '.pcos'), { recursive: true });
+  fs.mkdirSync(path.join(jowiDir, '60-Assets'), { recursive: true });
+  const targetDir = path.join(assetsDir, 'PCB & Schematic Diagram', '手册[Dev_ZeTa]');
+  fs.mkdirSync(targetDir, { recursive: true });
+
+  const manifestRaw = fs
+    .readFileSync(path.join(REPO_ROOT, 'palace-template', 'palace.yaml'), 'utf8')
+    .replace('enabled: false\n    local_binding_key: jowi_kb_path', 'enabled: true\n    local_binding_key: jowi_kb_path');
+  fs.writeFileSync(path.join(palaceDir, 'palace.yaml'), manifestRaw, 'utf8');
+  fs.writeFileSync(
+    path.join(palaceDir, '.pcos', 'local.yaml'),
+    [
+      'schema_version: 1',
+      'machine_id: test-win',
+      'bindings:',
+      `  ASSETS_ROOT: "${assetsDir.replace(/\\/g, '\\\\')}"`,
+      `  jowi_kb_path: "${jowiDir.replace(/\\/g, '\\\\')}"`,
+    ].join('\n'),
+    'utf8'
+  );
+
+  const encodedTarget = `file:///${targetDir.replace(/\\/g, '/')}`
+    .replace(/&/g, '%26')
+    .replace(/ /g, '%20')
+    .replace(/手册/g, '%E6%89%8B%E5%86%8C')
+    .replace(/\[/g, '%5B')
+    .replace(/\]/g, '%5D');
+  const jowiSelfRef = `file:///${path.join(jowiDir, '60-Assets', 'index.md').replace(/\\/g, '/')}`;
+  fs.writeFileSync(path.join(jowiDir, '60-Assets', 'index.md'), '# Index\n', 'utf8');
+
+  fs.writeFileSync(
+    path.join(jowiDir, '60-Assets', 'pcb.md'),
+    `---\nid: asset-pcb\ntype: asset-catalog\nsource_uri: "${encodedTarget}"\n---\n# PCB\n`,
+    'utf8'
+  );
+  fs.writeFileSync(
+    path.join(jowiDir, '60-Assets', 'self.md'),
+    `---\nid: asset-self\ntype: asset-catalog\nsource_uri: ${jowiSelfRef}\n---\n# Self\n`,
+    'utf8'
+  );
+  fs.writeFileSync(
+    path.join(jowiDir, '60-Assets', 'unmapped.md'),
+    `---\nid: asset-unmapped\ntype: asset-catalog\nsource_uri: file:///Z:/UnboundDrive/Manuals/doc.pdf\n---\n# Unmapped\n`,
+    'utf8'
+  );
+
+  const palace = PalaceFs.open(palaceDir);
+  const pcbDoc = palace.readDocument('employer-eng-kb-example', '60-Assets/pcb.md');
+  assert.ok(pcbDoc.frontmatter.asset_refs?.[0]?.startsWith('local://${ASSETS_ROOT}/'));
+  const pcbAsset = palace.locateAsset(pcbDoc.frontmatter.asset_refs![0]!, 'employer-eng-kb-example');
+  assert.equal(pcbAsset.status, 'resolved');
+  assert.equal(fs.existsSync(pcbAsset.resolved_path!), true);
+
+  const selfDoc = palace.readDocument('employer-eng-kb-example', '60-Assets/self.md');
+  assert.ok(selfDoc.frontmatter.asset_refs?.[0]?.startsWith('local://${JOWI_KB_PATH}/'));
+  const selfAsset = palace.locateAsset(selfDoc.frontmatter.asset_refs![0]!, 'employer-eng-kb-example');
+  assert.equal(selfAsset.status, 'resolved');
+
+  const unmappedDoc = palace.readDocument('employer-eng-kb-example', '60-Assets/unmapped.md');
+  assert.ok(unmappedDoc.frontmatter.asset_refs?.[0]?.startsWith('local://${UNMAPPED_FILE_ROOT}/'));
+  const unmappedAsset = palace.locateAsset(unmappedDoc.frontmatter.asset_refs![0]!, 'employer-eng-kb-example');
+  assert.equal(unmappedAsset.status, 'offline_uri');
+
+  assert.throws(
+    () => palace.locateAsset('local://${ASSETS_ROOT}/%2e%2e/secret.txt', 'employer-eng-kb-example'),
+    (err) => isPcosError(err) && err.code === 'PCOS_ERR_CONFIDENTIALITY_BLOCK'
+  );
+});
