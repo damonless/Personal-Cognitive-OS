@@ -11,7 +11,7 @@ editable: human-owned
 ---
 # 07 — PCOS 全周期开发总计划与防漂移执行总控盘（S1 ~ S18）
 > **全局防漂移天花板**：单会话代码变更 **≤ 2,800 LOC**｜旧代码精读 **≤ 3,500 行**｜工具步数 **≤ 35 步**｜源码单文件 **≤ 600 物理行**（软目标 ≤ 400 / 单函数 ≤ 50，覆盖 `packages/*/src/**` & `scripts/**`）。
-> **当前进度**：Phase 1 (`3/3 ✅ 已签字冻结`) · Phase 2 (`11/11 ✅ 已闭环`) · **S1–S14 ✅ 已完成** · **下一激活阶段：[`S15`](#S15)** · Git 状态：已初始化（`main` · `v0.2.0`）。
+> **当前进度**：Phase 1 (`3/3 ✅ 已签字冻结`) · Phase 2 (`11/11 ✅ 已闭环`) · Phase 3 (`1/4 🔄 进行中`) · **S1–S15 ✅ 已完成** · **下一激活阶段：[`S16`](#S16)** · Git 状态：已初始化（`main` · `v0.2.0`+）。
 
 | Stage | Phase | 核心交付范围 | 状态 | 进度（LOC / 旧码行 / 步数） | Commit / Tag |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -29,8 +29,8 @@ editable: human-owned
 | [`S12`](#S12) | Phase 2 | `@pcos/curator`（双脑 Librarian/5 态演化/Inbox/180d 衰变/偏好三选一） | ✅ Completed | 4,504 (incl. tests) / 0L / ≤35 | `5718bba` |
 | [`S13`](#S13) | Phase 2 | `@pcos/mcp-server`（5 工具 Meta-MCP）与 `@pcos/cli`（薄子命令集） | ✅ Completed | 3,347 (incl. tests) / 232L / ≤35 | `11a0621`, `9e6037c` |
 | [`S14`](#S14) | Phase 2 | 集成/Windows E2E、Ring 0 主宫殿实例化、双跑对照与 5 项一次性切换 | ✅ Completed | 1,361 (incl. tests) / ≤300L / ≤35 | `4701912`, `f7ec2d6`, `c7f560f`, `v0.2.0` |
-| [`S15`](#S15) | Phase 3 | Ring 1 套件：`software-engineering`、`research-learning` 与提取器 | 🔜 Next | 0 / 0 / 0 | — |
-| [`S16`](#S16) | Phase 3 | Ring 1 套件：`embedded-power-firmware`（含 `kb_lookup_customer`）与 `deliverable-qa` | ⬜ Planned | 0 / 0 / 0 | — |
+| [`S15`](#S15) | Phase 3 | Ring 1 套件：`software-engineering`、`research-learning` 与提取器 | ✅ Completed | 2,252 (incl. tests) / 0L / ≤35 | `6ccda28`, `5c3e1bf` |
+| [`S16`](#S16) | Phase 3 | Ring 1 套件：`embedded-power-firmware`（含 `kb_lookup_customer`）与 `deliverable-qa` | 🔜 Next | 0 / 0 / 0 | — |
 | [`S17`](#S17) | Phase 3 | `HostAdapter` 多宿主扩展（Claude/Codex/Cursor/Windsurf）与 `gdrive://` 联邦 | ⬜ Planned | 0 / 0 / 0 | — |
 | [`S18`](#S18) | Phase 3 | 万级文档性能压测、全量 AC 验收、旧版清理与 `v1.0.0` 发布 | ⬜ Planned | 0 / 0 / 0 | — |
 
@@ -251,7 +251,7 @@ editable: human-owned
 **Ring 1 核心套件：`software-engineering`、`research-learning` 与文档提取器**
 | Phase | Status | Scope | Actual LOC | Old-Code Read | Tool Steps | Commit / Tag |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| Phase 3 | 🔜 Next | `kits` | 0 | 0 | 0 | — |
+| Phase 3 | ✅ Completed | `kits` | 2,252 (incl. tests) | 0L | ≤35 | `6ccda28`, `5c3e1bf` |
 
 - **范围与交付**：落地 `kits/software-engineering`（`kit.yaml`、Greenfield PRD / Brownfield Delta Spec 模板、PRD⇄ADR `caused_by` 反向回流检查器、新仓 `pcos bootstrap` 模板）；落地 `kits/research-learning`（模糊探索追问协议、深度调研置信度模板、费曼学习卡模板、Ring 1 PDF/Office 文档 Extractor 受控微工具，带 `--self-test`，严守微内核零三方依赖 [H5-A]）+ 套件测试。
 - **防漂移天花板**：LOC ≤ 2,800｜旧代码精读 ≤ 3,500 行（≤ 300 行）｜工具步数 ≤ 35 步。
