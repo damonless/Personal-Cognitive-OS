@@ -1,10 +1,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
   isPcosError,
   validateKitManifest,
   type ErrorEnvelope,
   type HostTarget,
+  type KitEntry,
   type QualifiedId,
 } from '@pcos/contracts';
 import { CuratorEngine, toPreferenceCards, type CuratorEngineOptions } from '@pcos/curator';
@@ -36,7 +38,17 @@ export interface McpRuntimeContext {
   close(): void;
 }
 
-function registerKitsFromRoots(sandbox: ToolSandbox, kitRoots: readonly string[]): void {
+function resolveBuiltInKitsRoot(): string {
+  return fileURLToPath(new URL('../../../kits', import.meta.url));
+}
+
+function registerKitsFromRoots(
+  sandbox: ToolSandbox,
+  kitRoots: readonly string[],
+  manifestKits: readonly KitEntry[] = [],
+  onlyEnabled = false
+): void {
+  const kitFlagMap = new Map(manifestKits.map((k) => [k.id, k.enabled]));
   for (const rawRoot of kitRoots) {
     const rootDir = path.resolve(rawRoot);
     if (!fs.existsSync(rootDir)) continue;
@@ -51,9 +63,11 @@ function registerKitsFromRoots(sandbox: ToolSandbox, kitRoots: readonly string[]
     for (const kitDir of candidates) {
       const parsed = parsePcosYaml(fs.readFileSync(path.join(kitDir, 'kit.yaml'), 'utf8'));
       const validated = validateKitManifest(parsed);
-      if (validated.ok) {
-        sandbox.registerKitManifest(kitDir, validated.value, { registerBareIds: true });
-      }
+      if (!validated.ok) continue;
+      const flag = kitFlagMap.get(validated.value.id);
+      if (onlyEnabled && flag !== true) continue;
+      if (!onlyEnabled && flag === false) continue;
+      sandbox.registerKitManifest(kitDir, validated.value, { registerBareIds: true });
     }
   }
 }
@@ -72,8 +86,13 @@ export function createMcpRuntimeContext(options: McpServerOptions): McpRuntimeCo
       sandbox.registerTool(spec);
     }
   }
-  if (options.kitRoots && options.kitRoots.length > 0) {
-    registerKitsFromRoots(sandbox, options.kitRoots);
+  const manifestKits = curator.context.index.palace.config.manifest.kits ?? [];
+  if (options.kitRoots !== undefined) {
+    if (options.kitRoots.length > 0) {
+      registerKitsFromRoots(sandbox, options.kitRoots, manifestKits, false);
+    }
+  } else if (manifestKits.some((k) => k.enabled)) {
+    registerKitsFromRoots(sandbox, [resolveBuiltInKitsRoot()], manifestKits, true);
   }
 
   return {
