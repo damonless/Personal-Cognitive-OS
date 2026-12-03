@@ -1,0 +1,118 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { PcosError } from '@pcos/contracts';
+import { checkRing3Workspace, syncRing3Workspace } from '@pcos/host-sync';
+import { getListFlag, getStringFlag, resolvePalaceRoot, type ParsedCliArgs } from '../args.js';
+import { CLI_EXIT_CODES, type CliCommandOutcome } from '../output.js';
+
+function resolveKitDir(kitId: string, explicitRoot?: string): string {
+  const candidates = [
+    ...(explicitRoot ? [path.resolve(explicitRoot, kitId), path.resolve(explicitRoot)] : []),
+    fileURLToPath(new URL(`../../../../kits/${kitId}`, import.meta.url)),
+  ];
+  for (const dir of candidates) {
+    if (fs.existsSync(dir) && fs.statSync(dir).isDirectory()) {
+      return dir;
+    }
+  }
+  throw new PcosError('PCOS_ERR_NOT_FOUND', `Ring 1 kit directory not found for "${kitId}"`);
+}
+
+function ensureRepoHooks(repoDir: string): string[] {
+  const gitDir = path.join(repoDir, '.git');
+  if (!fs.existsSync(gitDir)) return [];
+  const hooksDir = path.join(repoDir, '.githooks');
+  fs.mkdirSync(hooksDir, { recursive: true });
+  const installed: string[] = [];
+  for (const hookName of ['commit-msg', 'pre-push']) {
+    const target = path.join(hooksDir, hookName);
+    if (!fs.existsSync(target)) {
+      fs.writeFileSync(target, '#!/bin/sh\n# PCOS managed hook stub\nexit 0\n', 'utf8');
+      installed.push(hookName);
+    }
+  }
+  return installed;
+}
+
+/**
+ * `pcos bootstrap` — C3 5-step repository onboarding (PROFILE, physical Ring 3 mirror, PROJECT_STATE, hooks).
+ */
+export async function runBootstrapCommand(args: ParsedCliArgs, cwd: string): Promise<CliCommandOutcome> {
+  const repoDir = path.resolve(cwd, getStringFlag(args.flags, 'repo') ?? args.positionals[0] ?? cwd);
+  if (!fs.existsSync(repoDir)) {
+    throw new PcosError('PCOS_ERR_NOT_FOUND', `Target repository not found: ${repoDir}`);
+  }
+  const kits = getListFlag(args.flags, 'kit', 'kits');
+  const kitList = kits.length > 0 ? kits : ['software-engineering'];
+  const kitsRoot = getStringFlag(args.flags, 'kits-root');
+  const slug =
+    getStringFlag(args.flags, 'slug') ??
+    path.basename(repoDir).toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '');
+
+  const agentsDir = path.join(repoDir, '.agents');
+  fs.mkdirSync(agentsDir, { recursive: true });
+  const profilePath = path.join(agentsDir, 'PROFILE.md');
+  fs.writeFileSync(
+    profilePath,
+    `# Project Profile: ${slug}\n\n- Bound Kits: ${kitList.join(', ')}\n- Mirror Mode: physical-copy (--check verified)\n`,
+    'utf8'
+  );
+
+  let mirroredFiles = 0;
+  for (const kitId of kitList) {
+    const kitDir = resolveKitDir(kitId, kitsRoot);
+    const syncRes = await syncRing3Workspace({
+      sourceDir: kitDir,
+      workspaceRoot: repoDir,
+      targetSubdir: `kits/${kitId}`,
+    });
+    mirroredFiles += syncRes.fileCount;
+    const drift = checkRing3Workspace({
+      sourceDir: kitDir,
+      workspaceRoot: repoDir,
+      targetSubdir: `kits/${kitId}`,
+    });
+    if (!drift.clean) {
+      throw new PcosError('PCOS_ERR_PORTABILITY_VIOLATION', `Ring 3 mirror verification failed for ${kitId}`, {
+        issues: drift.issues,
+      });
+    }
+  }
+
+  let projectStatePath: string | undefined;
+  const palaceRoot = resolvePalaceRoot(args.flags, cwd);
+  if (fs.existsSync(path.join(palaceRoot, 'palace.yaml'))) {
+    const projectDir = path.join(palaceRoot, '70-Projects', slug);
+    fs.mkdirSync(projectDir, { recursive: true });
+    projectStatePath = path.join(projectDir, 'PROJECT_STATE.md');
+    if (!fs.existsSync(projectStatePath)) {
+      fs.writeFileSync(
+        projectStatePath,
+        `# ${slug} — PROJECT_STATE\n\n- Repo: ${slug}\n- Kits: ${kitList.join(', ')}\n`,
+        'utf8'
+      );
+    }
+  }
+
+  const hooksInstalled = ensureRepoHooks(repoDir);
+
+  return {
+    ok: true,
+    exitCode: CLI_EXIT_CODES.OK,
+    command: 'pcos bootstrap',
+    code: 'OK',
+    data: {
+      repo_root: repoDir,
+      slug,
+      kits: kitList,
+      profile_path: profilePath,
+      mirrored_files: mirroredFiles,
+      hooks_installed: hooksInstalled,
+      ...(projectStatePath !== undefined ? { project_state_path: projectStatePath } : {}),
+    },
+    humanLines: [
+      `[OK] Bootstrapped "${slug}" (kits=${kitList.join(',')}, mirrored_files=${mirroredFiles}, hooks=${hooksInstalled.length})`,
+    ],
+  };
+}

@@ -1,0 +1,63 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { CuratorEngine } from '@pcos/curator';
+import { resolvePalaceDbPath } from '@pcos/index-engine';
+import { resolveTelemetryDbPath } from '@pcos/telemetry';
+import { getBoolFlag, resolvePalaceRoot, type ParsedCliArgs } from '../args.js';
+import { CLI_EXIT_CODES, formatAsciiTable, type CliCommandOutcome } from '../output.js';
+
+/**
+ * `pcos doctor` — palace health diagnostics (broken links, stale code anchors, 180d decay, DB isolation).
+ */
+export async function runDoctorCommand(args: ParsedCliArgs, cwd: string): Promise<CliCommandOutcome> {
+  const palaceRoot = resolvePalaceRoot(args.flags, cwd);
+  const fix = getBoolFlag(args.flags, 'fix');
+  const curator = CuratorEngine.open(palaceRoot, { enableWatcher: false });
+  try {
+    let purgedTrash = 0;
+    if (fix) {
+      purgedTrash = curator.context.index.palace.purgeExpiredTrash().length;
+      await curator.context.index.sync({ fullScan: true });
+    }
+    const health = await curator.runHealthScore();
+    const palaceDbPath = resolvePalaceDbPath(palaceRoot);
+    const telemetryDbPath = resolveTelemetryDbPath(palaceRoot);
+    const dbIsolated = path.resolve(palaceDbPath) !== path.resolve(telemetryDbPath);
+    const warnings: string[] = [];
+    if (health.broken_links > 0) warnings.push(`${health.broken_links} broken link(s)`);
+    if (health.stale_anchors > 0) warnings.push(`${health.stale_anchors} card(s) with stale code anchors`);
+    if (health.summary_over_120_count > 0) warnings.push(`${health.summary_over_120_count} summary > 120 chars`);
+
+    return {
+      ok: true,
+      exitCode: CLI_EXIT_CODES.OK,
+      command: 'pcos doctor',
+      code: 'OK',
+      data: {
+        ...health,
+        db_isolated: dbIsolated,
+        palace_db_exists: fs.existsSync(palaceDbPath),
+        telemetry_db_exists: fs.existsSync(telemetryDbPath),
+        purged_trash_count: purgedTrash,
+      },
+      warnings,
+      humanLines: [
+        `[${warnings.length > 0 ? 'WARN' : 'OK'}] Palace Health Score: ${health.score}/100`,
+        ...formatAsciiTable(
+          ['Metric', 'Value'],
+          [
+            ['total_docs', String(health.total_docs)],
+            ['active_docs', String(health.active_docs)],
+            ['inbox_backlog', String(health.inbox_backlog)],
+            ['broken_links', String(health.broken_links)],
+            ['stale_anchors', String(health.stale_anchors)],
+            ['decay_candidates', String(health.decay_candidates)],
+            ['db_isolated', String(dbIsolated)],
+          ]
+        ),
+      ],
+    };
+  } finally {
+    curator.close();
+  }
+}

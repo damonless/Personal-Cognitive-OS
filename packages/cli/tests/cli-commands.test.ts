@@ -1,0 +1,270 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { describe, it } from 'node:test';
+import { CLI_EXIT_CODES, mapErrorCodeToExitCode, runCli } from '@pcos/cli';
+import { CuratorEngine } from '@pcos/curator';
+import { parsePcosYaml, stringifyPcosYaml } from '@pcos/palace-fs';
+
+interface CapturedRun {
+  readonly code: number;
+  readonly stdout: string;
+  readonly stderr: string;
+  readonly json: {
+    readonly ok: boolean;
+    readonly command: string;
+    readonly code: string;
+    readonly data: Record<string, unknown>;
+    readonly error?: { readonly code: string; readonly message: string };
+    readonly meta: { readonly duration_ms: number; readonly warnings: readonly string[] };
+  } | null;
+}
+
+async function execCli(argv: readonly string[], cwd: string): Promise<CapturedRun> {
+  const out: string[] = [];
+  const err: string[] = [];
+  const code = await runCli(argv, {
+    stdout: (s) => out.push(s),
+    stderr: (s) => err.push(s),
+    cwd,
+  });
+  const stdout = out.join('');
+  const stderr = err.join('');
+  let json: CapturedRun['json'] = null;
+  if (argv.includes('--json')) {
+    const lines = stdout.trimEnd().split('\n');
+    assert.equal(lines.length, 1, `Expected single-line JSON on stdout, got: ${stdout}`);
+    json = JSON.parse(lines[0]!) as CapturedRun['json'];
+  }
+  return { code, stdout, stderr, json };
+}
+
+describe('@pcos/cli thin subcommands & exit codes', () => {
+  it('supports init, mount, unmount, index, search, inspect, doctor, and stats with --json and table mode', async () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'pcos-cli-flow-'));
+    const palaceDir = path.join(tmp, 'my-palace');
+    const packDir = path.join(tmp, 'employer-pack');
+    fs.mkdirSync(packDir, { recursive: true });
+    fs.writeFileSync(
+      path.join(packDir, 'pack-note.md'),
+      '---\nid: pack-note\ntype: domain\ntitle: Pack Note\nstatus: active\nupdated: 2026-12-03\nsummary: Mounted pack note.\n---\n\n# Pack\n\nContent.\n',
+      'utf8'
+    );
+
+    try {
+      const initRes = await execCli(['init', '--dir', palaceDir, '--palace-id', 'cli-palace', '--json'], tmp);
+      assert.equal(initRes.code, CLI_EXIT_CODES.OK);
+      assert.equal(initRes.json?.ok, true);
+      assert.equal(initRes.json?.data['palace_id'], 'cli-palace');
+
+      const mountRes = await execCli(
+        ['mount', '--palace', palaceDir, '--id', 'emp-pack', '--path', packDir, '--mode', 'ro', '--json'],
+        tmp
+      );
+      assert.equal(mountRes.code, CLI_EXIT_CODES.OK);
+      assert.equal(mountRes.json?.data['indexed_docs'], 1);
+
+      const indexRes = await execCli(['index', '--palace', palaceDir, '--rebuild', '--json'], tmp);
+      assert.equal(indexRes.code, CLI_EXIT_CODES.OK);
+      assert.ok(Number(indexRes.json?.data['total_docs']) >= 1);
+
+      const searchRes = await execCli(['search', 'Pack', '--palace', palaceDir, '--json'], tmp);
+      assert.equal(searchRes.code, CLI_EXIT_CODES.OK);
+      assert.ok((searchRes.json?.data['results'] as unknown[]).length >= 1);
+
+      const inspectRes = await execCli(['inspect', 'emp-pack:pack-note', '--palace', palaceDir, '--json'], tmp);
+      assert.equal(inspectRes.code, CLI_EXIT_CODES.OK);
+      assert.equal(inspectRes.json?.data['doc_key'], 'emp-pack:pack-note');
+
+      const docHuman = await execCli(['doctor', '--palace', palaceDir], tmp);
+      assert.equal(docHuman.code, CLI_EXIT_CODES.OK);
+      assert.match(docHuman.stdout, /Palace Health Score/);
+
+      const statsRes = await execCli(['stats', '--palace', palaceDir, '--json'], tmp);
+      assert.equal(statsRes.code, CLI_EXIT_CODES.OK);
+      assert.ok(Number(statsRes.json?.data['total_docs']) >= 1);
+
+      const unmountRes = await execCli(['unmount', '--palace', palaceDir, '--id', 'emp-pack', '--json'], tmp);
+      assert.equal(unmountRes.code, CLI_EXIT_CODES.OK);
+      assert.equal(unmountRes.json?.data['remaining_docs_for_mount'], 0);
+      assert.equal(unmountRes.json?.data['residual_ring0_refs'], 0);
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+
+  it('supports ingest, curate, bootstrap, sync-hosts --check, undo-pref, and migrate', async () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'pcos-cli-ops-'));
+    const palaceDir = path.join(tmp, 'palace');
+    const repoDir = path.join(tmp, 'repo');
+    const kitsRoot = path.join(tmp, 'kits');
+    const kitDir = path.join(kitsRoot, 'demo-kit');
+    const legacyEvo = path.join(tmp, 'legacy-evo');
+    const geminiPath = path.join(tmp, 'GEMINI.md');
+    fs.mkdirSync(path.join(repoDir, '.git'), { recursive: true });
+    fs.mkdirSync(kitDir, { recursive: true });
+    fs.mkdirSync(path.join(legacyEvo, 'memories'), { recursive: true });
+    fs.mkdirSync(path.join(legacyEvo, 'rules'), { recursive: true });
+    fs.writeFileSync(path.join(kitDir, 'rule-a.md'), '# Demo Kit Rule\n\nKeep modules small.\n', 'utf8');
+    fs.writeFileSync(geminiPath, '# Host\n', 'utf8');
+    fs.writeFileSync(
+      path.join(legacyEvo, 'rules', 'grounded-rule.md'),
+      '---\ntitle: Grounded Rule\n---\n\nAlways validate input schemas before writing files.\n',
+      'utf8'
+    );
+    fs.writeFileSync(
+      path.join(legacyEvo, 'memories', 'ungrounded-mem.md'),
+      '---\ntitle: Legacy Memory\n---\n\nRemember to check bounds.\n',
+      'utf8'
+    );
+
+    try {
+      await execCli(['init', '--dir', palaceDir, '--json'], tmp);
+      const localYamlPath = path.join(palaceDir, '.pcos', 'local.yaml');
+      const localObj = parsePcosYaml(fs.readFileSync(localYamlPath, 'utf8'));
+      localObj['host_targets'] = { antigravity: geminiPath };
+      fs.writeFileSync(localYamlPath, stringifyPcosYaml(localObj), 'utf8');
+
+      // Ingest human_fed file with --auto
+      const feedFile = path.join(tmp, 'feed.md');
+      fs.writeFileSync(
+        feedFile,
+        '---\nid: cli-fed-note\ntype: note\ntitle: CLI Fed Note\nsummary: Ingested from CLI.\n---\n\n# Note\n\nBody.\n',
+        'utf8'
+      );
+      const ingestRes = await execCli(['ingest', feedFile, '--palace', palaceDir, '--auto', '--json'], tmp);
+      assert.equal(ingestRes.code, CLI_EXIT_CODES.OK);
+      assert.equal(ingestRes.json?.data['status'], 'applied');
+
+      // Curate health-score
+      const curateRes = await execCli(['curate', 'health-score', '--palace', palaceDir, '--json'], tmp);
+      assert.equal(curateRes.code, CLI_EXIT_CODES.OK);
+
+      // Bootstrap C3 repo
+      const bootRes = await execCli(
+        ['bootstrap', '--repo', repoDir, '--kit', 'demo-kit', '--kits-root', kitsRoot, '--palace', palaceDir, '--json'],
+        tmp
+      );
+      assert.equal(bootRes.code, CLI_EXIT_CODES.OK);
+      assert.ok(fs.existsSync(path.join(repoDir, '.agents', 'PROFILE.md')));
+      assert.ok(fs.existsSync(path.join(palaceDir, '70-Projects', 'repo', 'PROJECT_STATE.md')));
+
+      // Sync hosts + --check clean + --check drift (exit 4)
+      const curator = CuratorEngine.open(palaceDir, {
+        enableWatcher: false,
+        hostTargets: [{ host_id: 'antigravity', target_path: geminiPath }],
+      });
+      let prefUndoId = '';
+      try {
+        const prefOut = await curator.propose({
+          op: 'create',
+          source_channel: 'explicit_preference',
+          frontmatter: { id: 'pref-cli-test', type: 'preference', title: 'CLI Pref', summary: 'Use strict types.' },
+          body: 'Always enable strict TypeScript.\n',
+        });
+        prefUndoId = prefOut.undo_id ?? '';
+      } finally {
+        curator.close();
+      }
+      assert.ok(prefUndoId);
+
+      const syncRes = await execCli(
+        ['sync-hosts', '--palace', palaceDir, '--target', geminiPath, '--repo', repoDir, '--kit-source', kitDir, '--subdir', 'kits/demo-kit', '--json'],
+        tmp
+      );
+      assert.equal(syncRes.code, CLI_EXIT_CODES.OK);
+
+      const checkClean = await execCli(
+        ['sync', '--check', '--palace', palaceDir, '--target', geminiPath, '--repo', repoDir, '--kit-source', kitDir, '--subdir', 'kits/demo-kit', '--json'],
+        tmp
+      );
+      assert.equal(checkClean.code, CLI_EXIT_CODES.OK);
+
+      // Tamper mirrored file -> exit code 4 (CONFLICT_OR_DRIFT)
+      fs.writeFileSync(path.join(repoDir, '.agents', 'kits', 'demo-kit', 'rule-a.md'), '# Tampered\n', 'utf8');
+      const checkDrift = await execCli(
+        ['sync', '--check', '--palace', palaceDir, '--target', geminiPath, '--repo', repoDir, '--kit-source', kitDir, '--subdir', 'kits/demo-kit', '--json'],
+        tmp
+      );
+      assert.equal(checkDrift.code, CLI_EXIT_CODES.CONFLICT_OR_DRIFT);
+      assert.equal(checkDrift.json?.code, 'DRIFT_DETECTED');
+
+      // Undo preference via CLI (without explicit undo_id)
+      const undoRes = await execCli(['undo-pref', '--palace', palaceDir, '--json'], tmp);
+      assert.equal(undoRes.code, CLI_EXIT_CODES.OK);
+      assert.equal(undoRes.json?.data['undo_id'], prefUndoId);
+      assert.equal(fs.readFileSync(geminiPath, 'utf8').includes('Always enable strict TypeScript.'), false);
+
+      // Migrate read-only dry-run and apply
+      const migDry = await execCli(['migrate', '--source', legacyEvo, '--palace', palaceDir, '--json'], tmp);
+      assert.equal(migDry.code, CLI_EXIT_CODES.OK);
+      assert.equal(migDry.json?.data['source_bytes_written'], 0);
+      assert.equal(migDry.json?.data['scanned'], 2);
+      assert.equal(migDry.json?.data['passed_gate'], 1);
+      assert.equal(migDry.json?.data['blocked_gate'], 1);
+
+      const migApply = await execCli(['migrate', '--source', legacyEvo, '--palace', palaceDir, '--apply', '--json'], tmp);
+      assert.equal(migApply.code, CLI_EXIT_CODES.OK);
+      assert.equal((migApply.json?.data['imported_keys'] as unknown[]).length, 1);
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+
+  it('enforces deterministic exit codes 1, 2, 3, 4, and 5 across error scenarios', async () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'pcos-cli-exit-'));
+    const palaceDir = path.join(tmp, 'palace');
+    try {
+      await execCli(['init', '--dir', palaceDir, '--json'], tmp);
+
+      // Exit 1: not found (nothing to undo)
+      const exit1 = await execCli(['undo-pref', '--palace', palaceDir, '--json'], tmp);
+      assert.equal(exit1.code, CLI_EXIT_CODES.INTERNAL_IO);
+
+      // Exit 2: invalid subcommand / missing required args
+      const exit2a = await execCli(['no-such-cmd', '--json'], tmp);
+      assert.equal(exit2a.code, CLI_EXIT_CODES.INVALID_ARGS);
+      const exit2b = await execCli(['mount', '--palace', palaceDir, '--id', 'x', '--path', palaceDir, '--mode', 'gated-rw', '--json'], tmp);
+      assert.equal(exit2b.code, CLI_EXIT_CODES.INVALID_ARGS);
+
+      // Exit 3: Gatekeeper block (Gate 1.5 concrete product model token in 90-Capabilities rule)
+      const badRule = path.join(tmp, 'bad-rule.md');
+      fs.writeFileSync(
+        badRule,
+        `---\n${stringifyPcosYaml({
+          id: 'bad-rule-1',
+          type: 'rule',
+          title: 'Bad Rule',
+          status: 'active',
+          updated: '2026-12-03',
+          summary: 'Concrete model should be blocked in 90-Capabilities.',
+          visibility: 'personal',
+        })}---\n\nAlways hardcode 3KU threshold.\n`,
+        'utf8'
+      );
+      const exit3 = await execCli(['ingest', badRule, '--palace', palaceDir, '--auto', '--json'], tmp);
+      assert.equal(exit3.code, CLI_EXIT_CODES.GATE_BLOCKED);
+
+      // Exit 4: expected_sha256 conflict on curate move
+      const goodNote = path.join(tmp, 'good-note.md');
+      fs.writeFileSync(
+        goodNote,
+        '---\nid: move-target\ntype: note\ntitle: Move Target\nsummary: Note to test sha256 mismatch.\n---\n\nBody.\n',
+        'utf8'
+      );
+      await execCli(['ingest', goodNote, '--palace', palaceDir, '--auto', '--json'], tmp);
+      const exit4 = await execCli(
+        ['curate', 'move', '--palace', palaceDir, '--target-id', 'ring0:move-target', '--expected-sha256', 'a'.repeat(64), '--zone', '80-Domains', '--apply', '--json'],
+        tmp
+      );
+      assert.equal(exit4.code, CLI_EXIT_CODES.CONFLICT_OR_DRIFT);
+
+      // Exit 5: sandbox self-test / timeout mapping
+      assert.equal(mapErrorCodeToExitCode('PCOS_ERR_SANDBOX_SELF_TEST_FAILED'), CLI_EXIT_CODES.SANDBOX_FAILED);
+      assert.equal(mapErrorCodeToExitCode('PCOS_ERR_SANDBOX_TIMEOUT'), CLI_EXIT_CODES.SANDBOX_FAILED);
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+});
