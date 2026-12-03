@@ -195,5 +195,15 @@ describe('Modular pcos-antigravity-hook', () => {
       encoding: 'utf8',
     });
     assert.deepEqual(JSON.parse(stopOut.trim()), { decision: 'allow' });
+
+    const palaceDir = makeTempDir('pcos-hook-cli-palace-');
+    setupMockPalace(palaceDir);
+    fs.writeFileSync(path.join(palaceDir, '05-Inbox', 'incoming', 'note.md'), '# Note\n', 'utf8');
+    const preOut = execFileSync(process.execPath, [entryJs, 'PreInvocation', '--palace', palaceDir], {
+      input: JSON.stringify({ conversationId: 'cli-pre-palace' }),
+      encoding: 'utf8',
+    });
+    const preJson = JSON.parse(preOut.trim()) as { injectSteps?: { ephemeralMessage: string }[] };
+    assert.ok(preJson.injectSteps && preJson.injectSteps.length === 1);
   });
 });
