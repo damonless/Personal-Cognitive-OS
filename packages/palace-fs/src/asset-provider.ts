@@ -64,21 +64,41 @@ export function parseFeishuUriMeta(uri: string): { kind: string; token: string }
   return { kind: parts[0] ?? 'doc', token: parts.slice(1).join('/') };
 }
 
+function lookupBindingRoot(bindings: Readonly<Record<string, string>>, rootId: string): string | undefined {
+  if (bindings[rootId]) return bindings[rootId];
+  const lower = rootId.toLowerCase();
+  if (bindings[lower]) return bindings[lower];
+  for (const [k, v] of Object.entries(bindings)) {
+    const norm = k.trim().toUpperCase().replace(/[^A-Z0-9_]+/g, '_').replace(/^[^A-Z]+/, '');
+    if (norm === rootId) return v;
+  }
+  return undefined;
+}
+
 function locateLocalAsset(uri: string, bindings: Readonly<Record<string, string>>): ResolvedAsset {
   const match = uri.match(LOCAL_URI_RE);
   if (!match || !match[1] || !match[2]) {
     throw new PcosError('PCOS_ERR_SCHEMA_INVALID', `Invalid local asset URI: "${uri}"`);
   }
   const rootId = match[1];
-  const relPath = match[2];
-  if (relPath.split('/').some((seg) => seg === '..' || seg === '')) {
+  const rawSegs = match[2].split('/');
+  if (rawSegs.some((seg) => seg === '..' || seg === '')) {
     throw new PcosError('PCOS_ERR_CONFIDENTIALITY_BLOCK', `Illegal traversal in asset URI: "${uri}"`);
   }
-  const baseRoot = bindings[rootId];
+  let decodedSegs: string[];
+  try {
+    decodedSegs = rawSegs.map((seg) => decodeURIComponent(seg));
+  } catch {
+    throw new PcosError('PCOS_ERR_SCHEMA_INVALID', `Invalid percent-encoding in asset URI: "${uri}"`);
+  }
+  if (decodedSegs.some((seg) => seg === '..' || seg === '.' || seg === '' || seg.includes('/') || seg.includes('\\'))) {
+    throw new PcosError('PCOS_ERR_CONFIDENTIALITY_BLOCK', `Illegal traversal in asset URI: "${uri}"`);
+  }
+  const baseRoot = lookupBindingRoot(bindings, rootId);
   if (!baseRoot) {
     return { uri, scheme: 'local', status: 'offline_uri' };
   }
-  const { absPath } = resolveContainedPath(baseRoot, relPath);
+  const { absPath } = resolveContainedPath(baseRoot, decodedSegs.join('/'));
   if (fs.existsSync(absPath)) {
     return { uri, scheme: 'local', status: 'resolved', resolved_path: absPath };
   }
