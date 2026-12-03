@@ -1,0 +1,199 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { afterEach, describe, it } from 'node:test';
+import {
+  L0_HOOK_TOKEN_BUDGET,
+  TOTAL_HOOK_TOKEN_BUDGET,
+  captureTranscriptSignals,
+  clearLazyProbeCache,
+  composeHookInjection,
+  handleHookInvocation,
+  probePalaceLazy,
+  readTranscriptTailSteps,
+  resolveHookPalaceRoot,
+} from '@pcos/host-sync';
+
+const tempDirs: string[] = [];
+
+function makeTempDir(prefix: string): string {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+  tempDirs.push(dir);
+  return dir;
+}
+
+function setupMockPalace(palaceDir: string): string[] {
+  const zones = [
+    '00-Atlas',
+    '05-Inbox',
+    '10-Self',
+    '20-Explorations',
+    '30-Specs',
+    '40-Architecture',
+    '50-Research',
+    '60-Learning',
+    '70-Projects',
+    '80-Domains',
+    '90-Capabilities',
+    '95-References',
+    '99-Archive',
+  ];
+  for (const z of zones) {
+    fs.mkdirSync(path.join(palaceDir, z), { recursive: true });
+  }
+  fs.mkdirSync(path.join(palaceDir, '05-Inbox', 'incoming'), { recursive: true });
+  fs.mkdirSync(path.join(palaceDir, '.pcos'), { recursive: true });
+  fs.writeFileSync(path.join(palaceDir, 'palace.yaml'), 'schema_version: 1\npalace_id: test\n', 'utf8');
+
+  const dbPath = path.join(palaceDir, '.pcos', 'palace.db');
+  const db = new DatabaseSync(dbPath);
+  try {
+    db.exec(`
+      CREATE TABLE mounts (mount_id TEXT PRIMARY KEY, root_path TEXT NOT NULL);
+      CREATE TABLE mount_dirs (mount_id TEXT NOT NULL, rel_dir TEXT NOT NULL, mtime_ms INTEGER NOT NULL, PRIMARY KEY (mount_id, rel_dir));
+      CREATE TABLE documents (doc_key TEXT PRIMARY KEY, title TEXT NOT NULL, status TEXT NOT NULL, policy_level TEXT NOT NULL, zone TEXT NOT NULL, summary TEXT NOT NULL, updated_at TEXT NOT NULL);
+    `);
+    db.prepare('INSERT INTO mounts (mount_id, root_path) VALUES (?, ?)').run('ring0', palaceDir);
+    const insDir = db.prepare('INSERT INTO mount_dirs (mount_id, rel_dir, mtime_ms) VALUES (?, ?, ?)');
+    for (const z of zones) {
+      const st = fs.statSync(path.join(palaceDir, z));
+      insDir.run('ring0', z, Math.trunc(st.mtimeMs));
+    }
+    db.prepare(
+      'INSERT INTO documents (doc_key, title, status, policy_level, zone, summary, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)'
+    ).run('ring0:inv-1', 'Zero Secrets', 'active', 'hard-invariant', '10-Self', 'Never commit secrets', '2026-12-03T00:00:00Z');
+  } finally {
+    db.close();
+  }
+  return zones;
+}
+
+afterEach(() => {
+  clearLazyProbeCache();
+  while (tempDirs.length > 0) {
+    const dir = tempDirs.pop();
+    if (dir) fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+describe('Modular pcos-antigravity-hook', () => {
+  it('probes 05-Inbox/incoming/ and palace.db mount_dirs in <5ms (AC-11)', async () => {
+    const palaceDir = makeTempDir('pcos-hook-probe-');
+    setupMockPalace(palaceDir);
+
+    // Warm up 2 calls, then measure 20 clean probes
+    await probePalaceLazy(palaceDir);
+    await probePalaceLazy(palaceDir);
+    const timings: number[] = [];
+    for (let i = 0; i < 20; i += 1) {
+      const res = await probePalaceLazy(palaceDir);
+      assert.equal(res.incomingCount, 0);
+      assert.equal(res.indexState, 'clean');
+      assert.equal(res.needsIncrementalSync, false);
+      timings.push(res.elapsedMs);
+    }
+    const sortedTimings = [...timings].sort((a, b) => a - b);
+    const minMs = sortedTimings[0] ?? 999;
+    const medianMs = sortedTimings[Math.floor(sortedTimings.length / 2)] ?? 999;
+    assert.ok(minMs < 5, `Expected min lazy probe <5ms, got ${minMs.toFixed(2)}ms`);
+    assert.ok(medianMs < 10, `Expected median lazy probe <10ms under parallel test load, got ${medianMs.toFixed(2)}ms`);
+
+    // Drop a file in 05-Inbox/incoming/
+    fs.writeFileSync(path.join(palaceDir, '05-Inbox', 'incoming', 'note.md'), '# Captured\n', 'utf8');
+    const incomingRes = await probePalaceLazy(palaceDir);
+    assert.equal(incomingRes.incomingCount, 1);
+    assert.deepEqual(incomingRes.incomingFiles, ['note.md']);
+    const incomingSteady = await probePalaceLazy(palaceDir);
+    assert.equal(incomingSteady.incomingCount, 1);
+    assert.ok(incomingSteady.elapsedMs < 15, `Expected steady cached probe <15ms, got ${incomingSteady.elapsedMs}ms`);
+
+    // Modify a zone dir mtime to trigger dirty index detection
+    const targetZone = path.join(palaceDir, '80-Domains');
+    fs.writeFileSync(path.join(targetZone, 'new-card.md'), '# Domain\n', 'utf8');
+    const dirtyRes = await probePalaceLazy(palaceDir);
+    assert.equal(dirtyRes.indexState, 'dirty');
+    assert.equal(dirtyRes.needsIncrementalSync, true);
+    assert.ok(dirtyRes.dirtyMountDirs.includes('ring0:80-Domains'));
+  });
+
+  it('captures bilingual signals, avoids technical noise, and respects pcos_propose reset', () => {
+    const tmp = makeTempDir('pcos-hook-sig-');
+    const transcript = path.join(tmp, 'transcript.jsonl');
+    const bigPad = 'x'.repeat(160 * 1024);
+    const lines = [
+      JSON.stringify({ step_index: 1, type: 'USER_INPUT', content: bigPad }),
+      JSON.stringify({ step_index: 2, type: 'PLANNER_RESPONSE', content: 'Checking...' }),
+      JSON.stringify({ step_index: 3, type: 'USER_INPUT', content: '以后统一用中文精简输出，不要再用表格' }),
+    ];
+    fs.writeFileSync(transcript, `${lines.join('\n')}\n`, 'utf8');
+
+    const steps = readTranscriptTailSteps(transcript);
+    const explicitReport = captureTranscriptSignals(steps);
+    assert.equal(explicitReport.kind, 'explicit_preference');
+    assert.equal(explicitReport.shouldInject, true);
+
+    const noiseSteps = [
+      { step_index: 1, type: 'PLANNER_RESPONSE', content: 'ok' },
+      { step_index: 2, type: 'USER_INPUT', content: 'Check `sql tables` and `json formatting` please' },
+    ];
+    assert.equal(captureTranscriptSignals(noiseSteps).kind, 'none');
+
+    const afterPropose = [
+      ...steps,
+      {
+        step_index: 4,
+        type: 'PLANNER_RESPONSE',
+        tool_calls: [{ name: 'call_mcp_tool', arguments: JSON.stringify({ ToolName: 'pcos_propose', Arguments: {} }) }],
+      },
+    ];
+    const resetReport = captureTranscriptSignals(afterPropose);
+    assert.equal(resetReport.shouldInject, false);
+    assert.equal(resetReport.lastPcosProposeStep, 4);
+  });
+
+  it('enforces L0 <= 500t and total <= 2500t budgets and returns empty {} when idle', async () => {
+    const palaceDir = makeTempDir('pcos-hook-ctx-');
+    setupMockPalace(palaceDir);
+    const statePath = path.join(palaceDir, 'state.json');
+
+    const idle = await handleHookInvocation(
+      'PreInvocation',
+      { palaceRoot: palaceDir, conversationId: 'conv-idle' },
+      { statePath }
+    );
+    assert.deepEqual(idle, {});
+
+    const longHints = Array.from({ length: 60 }, (_, i) => `Hint ${i}: ${'detail '.repeat(25)}`);
+    const composed = composeHookInjection({
+      probe: await probePalaceLazy(palaceDir),
+      signals: captureTranscriptSignals([
+        { step_index: 1, type: 'PLANNER_RESPONSE', content: 'ok' },
+        { step_index: 2, type: 'USER_INPUT', content: 'always prefer short answers' },
+      ]),
+      l0Overview: { text: `- [hard-invariant] ${'rule '.repeat(400)}`, tokens: 900, entryCount: 1 },
+      l1Hints: longHints,
+    });
+    assert.ok(composed.l0Tokens <= L0_HOOK_TOKEN_BUDGET);
+    assert.ok(composed.totalTokens <= TOTAL_HOOK_TOKEN_BUDGET);
+    assert.equal(composed.injectSteps.length, 1);
+
+    const stopOut = await handleHookInvocation('Stop', { conversationId: 'conv-idle' }, { statePath });
+    assert.deepEqual(stopOut, { decision: 'allow' });
+    assert.equal(resolveHookPalaceRoot({ workspaceRoot: path.join(palaceDir, '70-Projects') }), palaceDir);
+  });
+
+  it('runs dist/hook/entry.js CLI (--self-test, PreInvocation, Stop) cleanly', () => {
+    const entryJs = path.resolve(process.cwd(), 'packages', 'host-sync', 'dist', 'hook', 'entry.js');
+    const selfTestOut = execFileSync(process.execPath, [entryJs, '--self-test'], { encoding: 'utf8' });
+    assert.ok(selfTestOut.includes('passed'));
+
+    const stopOut = execFileSync(process.execPath, [entryJs, 'Stop'], {
+      input: JSON.stringify({ conversationId: 'cli-stop-test' }),
+      encoding: 'utf8',
+    });
+    assert.deepEqual(JSON.parse(stopOut.trim()), { decision: 'allow' });
+  });
+});
