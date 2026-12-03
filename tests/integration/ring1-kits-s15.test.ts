@@ -260,6 +260,34 @@ test('PcosMcpServer auto-discovers enabled kits and pcos_run extracts PDF/DOCX/X
     });
     assert.notEqual(badOut.exit_code, 0);
 
+    const hugeDocxPath = path.join(tmp, 'huge.docx');
+    const hugePara = '中英混合Payload_0123456789_'.repeat(3500);
+    fs.writeFileSync(
+      hugeDocxPath,
+      buildZipBuffer([
+        {
+          name: 'word/document.xml',
+          data: `<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>${hugePara}</w:t></w:r></w:p></w:body></w:document>`,
+        },
+      ])
+    );
+    const hugeOut = await server.callTool('pcos_run', {
+      tool_id: 'research-learning/document-extractor',
+      args: { file_path: hugeDocxPath, max_chars: 100_000 },
+    });
+    assert.equal(hugeOut.exit_code, 0, hugeOut.stderr);
+    assert.equal(hugeOut.truncated, false);
+    assert.ok(Buffer.byteLength(hugeOut.stdout, 'utf8') < 65_536);
+    const hugePayload = JSON.parse(hugeOut.stdout) as {
+      ok: boolean;
+      truncated: boolean;
+      sections: { title: string; char_count: number }[];
+    };
+    assert.equal(hugePayload.ok, true);
+    assert.equal(hugePayload.truncated, true);
+    assert.equal(Array.isArray(hugePayload.sections), true);
+    assert.ok((hugePayload.sections[0]?.char_count ?? 0) > 60_000);
+
     const seOut = await server.callTool('pcos_run', {
       tool_id: 'software-engineering/adr-backflow-check',
       args: { root_dir: path.join(REPO_ROOT, 'docs', 'adr') },
@@ -316,6 +344,9 @@ test('pcos bootstrap renders software-engineering templates and enforces physica
   assert.match(projectState, /id: project-state-my-service/);
   assert.match(projectState, /# my-service — PROJECT_STATE/);
   assert.equal(projectState.includes('{{slug}}'), false);
+  const { frontmatter: psFm } = splitFrontmatter(projectState);
+  assert.ok(psFm);
+  assert.equal(validateCoreFrontmatter(psFm).ok, true);
 
   const mirrorDir = path.join(repoDir, '.agents', 'kits', 'software-engineering');
   for (const file of walkAllFiles(mirrorDir)) {
