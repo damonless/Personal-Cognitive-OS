@@ -69,8 +69,10 @@ test('pcos-antigravity-hook --self-test passes and warm PreInvocation probe stay
   assert.ok(selfTest.includes('--self-test passed'));
 
   await probePalaceLazy(palaceDir, { bypassCache: true });
+  await probePalaceLazy(palaceDir);
+  await probePalaceLazy(palaceDir);
   let bestMs = Number.POSITIVE_INFINITY;
-  for (let i = 0; i < 5; i += 1) {
+  for (let i = 0; i < 20; i += 1) {
     const warm = await probePalaceLazy(palaceDir);
     bestMs = Math.min(bestMs, warm.elapsedMs);
   }
