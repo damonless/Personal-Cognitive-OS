@@ -29,7 +29,9 @@ function parseToUnicodeCMap(text, cmap) {
       let dst = Number.parseInt(r[3] ?? '0', 16);
       const width = (r[1] ?? '').length;
       for (let code = start; code <= end && code - start < 512; code += 1) {
-        cmap.set(code.toString(16).toUpperCase().padStart(width, '0'), String.fromCodePoint(dst));
+        if (dst >= 0 && dst <= 0x10ffff) {
+          cmap.set(code.toString(16).toUpperCase().padStart(width, '0'), String.fromCodePoint(dst));
+        }
         dst += 1;
       }
     }

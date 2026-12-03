@@ -121,6 +121,12 @@ function hasBackReference(specDoc, adrDoc) {
   return stem.length >= 4 && haystack.includes(stem);
 }
 
+function isUnderDir(targetAbs, dirAbs) {
+  const normTarget = process.platform === 'win32' ? targetAbs.toLowerCase() : targetAbs;
+  const normDir = process.platform === 'win32' ? dirAbs.toLowerCase() : dirAbs;
+  return normTarget === normDir || normTarget.startsWith(`${normDir}${path.sep}`);
+}
+
 function loadDocs(rootDir, adrDir, prdDir) {
   const files = walkMarkdownFiles(rootDir);
   const docs = [];
@@ -131,8 +137,8 @@ function loadDocs(rootDir, adrDir, prdDir) {
     const id = typeof fm.id === 'string' && fm.id ? fm.id : path.basename(absPath, '.md');
     const docType = typeof fm.type === 'string' ? fm.type : '';
     const causedBy = Array.isArray(fm.caused_by) ? fm.caused_by.filter(Boolean) : [];
-    const inAdrDir = adrDir ? absPath.startsWith(adrDir) : true;
-    const inPrdDir = prdDir ? absPath.startsWith(prdDir) : true;
+    const inAdrDir = adrDir ? isUnderDir(absPath, adrDir) : true;
+    const inPrdDir = prdDir ? isUnderDir(absPath, prdDir) : true;
     docs.push({
       id,
       type: docType,

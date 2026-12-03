@@ -36,7 +36,7 @@ function findEocdOffset(buf) {
   return -1;
 }
 
-function decompressEntry(buf, localOff, method, compSize, name) {
+function decompressEntry(buf, localOff, method, compSize, name, maxOutputLength) {
   if (localOff + 30 > buf.length || buf.readUInt32LE(localOff) !== LFH_SIG) {
     throw new Error(`Invalid ZIP local header for "${name}"`);
   }
@@ -46,8 +46,11 @@ function decompressEntry(buf, localOff, method, compSize, name) {
   const dataEnd = dataStart + compSize;
   if (dataEnd > buf.length) throw new Error(`Truncated ZIP entry "${name}"`);
   const slice = buf.subarray(dataStart, dataEnd);
-  if (method === 0) return Buffer.from(slice);
-  if (method === 8) return zlib.inflateRawSync(slice);
+  if (method === 0) {
+    if (slice.length > maxOutputLength) throw new Error(`ZIP uncompressed payload exceeds ${maxOutputLength} bytes`);
+    return Buffer.from(slice);
+  }
+  if (method === 8) return zlib.inflateRawSync(slice, { maxOutputLength });
   throw new Error(`Unsupported ZIP compression method ${method} for "${name}"`);
 }
 
@@ -65,7 +68,7 @@ export function readZipEntries(buf, opts = {}) {
 
   const entries = new Map();
   let cursor = cdOffset;
-  let totalUncompressed = 0;
+  let actualTotal = 0;
 
   for (let i = 0; i < totalEntries; i += 1) {
     if (cursor + 46 > buf.length || buf.readUInt32LE(cursor) !== CD_SIG) {
@@ -73,7 +76,6 @@ export function readZipEntries(buf, opts = {}) {
     }
     const method = buf.readUInt16LE(cursor + 10);
     const compSize = buf.readUInt32LE(cursor + 20);
-    const uncompSize = buf.readUInt32LE(cursor + 24);
     const nameLen = buf.readUInt16LE(cursor + 28);
     const extraLen = buf.readUInt16LE(cursor + 30);
     const commentLen = buf.readUInt16LE(cursor + 32);
@@ -82,11 +84,12 @@ export function readZipEntries(buf, opts = {}) {
     cursor += 46 + nameLen + extraLen + commentLen;
 
     if (name.endsWith('/')) continue;
-    totalUncompressed += uncompSize;
-    if (totalUncompressed > maxUncompressedBytes) {
+    const remaining = Math.max(1, maxUncompressedBytes - actualTotal);
+    const data = decompressEntry(buf, localOff, method, compSize, name, remaining);
+    actualTotal += data.length;
+    if (actualTotal > maxUncompressedBytes) {
       throw new Error(`ZIP uncompressed payload exceeds ${maxUncompressedBytes} bytes`);
     }
-    const data = decompressEntry(buf, localOff, method, compSize, name);
     entries.set(name, data);
   }
   return entries;

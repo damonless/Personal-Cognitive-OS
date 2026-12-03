@@ -68,6 +68,10 @@ export function extractDocument(args) {
   }
 
   const bounded = truncateUtf8Safe(parsed.text ?? '', maxChars);
+  const compactSections = (parsed.sections ?? []).slice(0, 64).map((s) => ({
+    title: String(s.title ?? '').slice(0, 120),
+    char_count: String(s.text ?? '').length,
+  }));
   return {
     ok: parsed.ok !== false,
     format: ext.slice(1),
@@ -75,7 +79,7 @@ export function extractDocument(args) {
     sha256,
     char_count: bounded.text.length,
     truncated: bounded.truncated,
-    sections: parsed.sections ?? [],
+    sections: compactSections,
     text: bounded.text,
     ...(parsed.fallback_hint ? { fallback_hint: parsed.fallback_hint } : {}),
   };
@@ -160,7 +164,16 @@ function runSelfTest() {
       throw new Error('Unsupported/missing rejection self-test failed');
     }
 
-    process.stdout.write('document-extractor --self-test passed (7/7 vectors).\n');
+    const hugeDocx = path.join(tmp, 'huge.docx');
+    const hugeLine = '中英混合PayloadLine_0123456789_'.repeat(3000);
+    fs.writeFileSync(hugeDocx, buildSampleDocx([hugeLine]));
+    const rHuge = extractDocument({ file_path: hugeDocx, max_chars: 100_000 });
+    const serializedBytes = Buffer.byteLength(JSON.stringify(rHuge), 'utf8');
+    if (!rHuge.ok || !rHuge.truncated || serializedBytes >= 65_536) {
+      throw new Error(`Large DOCX 64KB cap self-test failed (bytes=${serializedBytes})`);
+    }
+
+    process.stdout.write('document-extractor --self-test passed (8/8 vectors).\n');
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
