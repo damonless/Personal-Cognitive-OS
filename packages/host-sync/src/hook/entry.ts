@@ -215,17 +215,30 @@ async function runHookSelfTest(): Promise<number> {
   }
 }
 
+function parsePalaceArg(argv: readonly string[]): string | undefined {
+  for (let i = 0; i < argv.length; i += 1) {
+    if (argv[i] === '--palace' && argv[i + 1]) return path.resolve(argv[i + 1]!);
+    if (argv[i]?.startsWith('--palace=')) return path.resolve(argv[i]!.slice('--palace='.length));
+  }
+  return undefined;
+}
+
 export async function runHookCli(argv: readonly string[] = process.argv.slice(2)): Promise<number> {
   if (argv.includes('--help') || argv.includes('-h') || argv[0] === 'help') {
-    process.stdout.write('Usage: pcos-antigravity-hook [PreInvocation|Stop] [--self-test] [--help]\n');
+    process.stdout.write('Usage: pcos-antigravity-hook [PreInvocation|Stop] [--palace <dir>] [--self-test] [--help]\n');
     return 0;
   }
   if (argv.includes('--self-test')) {
     return runHookSelfTest();
   }
-  const event: HookEventName = argv[0] === 'Stop' ? 'Stop' : 'PreInvocation';
+  const event: HookEventName = argv.includes('Stop') ? 'Stop' : 'PreInvocation';
+  const explicitPalace = parsePalaceArg(argv);
   const payload = await readStdinJson();
-  const output = await handleHookInvocation(event, payload);
+  const output = await handleHookInvocation(
+    event,
+    payload,
+    explicitPalace !== undefined ? { palaceRoot: explicitPalace } : undefined
+  );
   process.stdout.write(`${JSON.stringify(output)}\n`);
   return 0;
 }
