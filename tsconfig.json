@@ -9,6 +9,8 @@
     { "path": "./packages/gatekeeper" },
     { "path": "./packages/runtime-exec" },
     { "path": "./packages/host-sync" },
-    { "path": "./packages/curator" }
+    { "path": "./packages/curator" },
+    { "path": "./packages/mcp-server" },
+    { "path": "./packages/cli" }
   ]
 }
