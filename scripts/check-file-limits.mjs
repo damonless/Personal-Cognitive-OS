@@ -132,6 +132,10 @@ export function runLimitsAndDagCheck(root) {
   for (const file of walkFiles(scriptsDir, new Set(['.mjs', '.ts']))) {
     checkSingleFileLimit(file, root, warnings, blocks);
   }
+  const kitsDir = path.join(root, 'kits');
+  for (const file of walkFiles(kitsDir, new Set(['.mjs', '.ts', '.py']))) {
+    checkSingleFileLimit(file, root, warnings, blocks);
+  }
 
   const packagesDir = path.join(root, 'packages');
   const graph = new Map();
@@ -202,7 +206,15 @@ function runSelfTest() {
     for (const needle of ['forbidden DAG import', 'deep package import', 'third-party runtime import']) {
       if (!res.blocks.some((b) => b.includes(needle))) throw new Error(`Expected block containing "${needle}"`);
     }
-    process.stdout.write('check-file-limits --self-test passed (7/7 vectors).\n');
+
+    const kitToolsDir = path.join(tmp, 'kits', 'demo', 'tools');
+    fs.mkdirSync(kitToolsDir, { recursive: true });
+    fs.writeFileSync(path.join(kitToolsDir, 'big.mjs'), `${'export const k = 1;\n'.repeat(601)}`, 'utf8');
+    if (!runLimitsAndDagCheck(tmp).blocks.some((b) => b.includes('kits/demo/tools/big.mjs'))) {
+      throw new Error('Expected >600L kit tool file to block');
+    }
+
+    process.stdout.write('check-file-limits --self-test passed (8/8 vectors).\n');
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }

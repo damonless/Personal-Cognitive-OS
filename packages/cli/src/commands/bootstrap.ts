@@ -3,6 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PcosError } from '@pcos/contracts';
 import { checkRing3Workspace, syncRing3Workspace } from '@pcos/host-sync';
+import { formatMarkdownDocument, splitFrontmatter } from '@pcos/palace-fs';
 import { getListFlag, getStringFlag, resolvePalaceRoot, type ParsedCliArgs } from '../args.js';
 import { CLI_EXIT_CODES, type CliCommandOutcome } from '../output.js';
 
@@ -35,6 +36,24 @@ function ensureRepoHooks(repoDir: string): string[] {
   return installed;
 }
 
+function loadKitTemplateBody(
+  kitDirs: readonly string[],
+  templateRelPath: string,
+  vars: Readonly<Record<string, string>>
+): string | null {
+  for (const dir of kitDirs) {
+    const abs = path.join(dir, templateRelPath);
+    if (!fs.existsSync(abs) || !fs.statSync(abs).isFile()) continue;
+    const { body } = splitFrontmatter(fs.readFileSync(abs, 'utf8'));
+    let rendered = body.trimStart();
+    for (const [key, val] of Object.entries(vars)) {
+      rendered = rendered.replaceAll(`{{${key}}}`, val);
+    }
+    return rendered;
+  }
+  return null;
+}
+
 /**
  * `pcos bootstrap` — C3 5-step repository onboarding (PROFILE, physical Ring 3 mirror, PROJECT_STATE, hooks).
  */
@@ -49,19 +68,22 @@ export async function runBootstrapCommand(args: ParsedCliArgs, cwd: string): Pro
   const slug =
     getStringFlag(args.flags, 'slug') ??
     path.basename(repoDir).toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '');
+  const updated = new Date().toISOString().slice(0, 10);
+  const templateVars = { slug, kits: kitList.join(', '), updated };
+  const kitDirs = kitList.map((kitId) => resolveKitDir(kitId, kitsRoot));
 
   const agentsDir = path.join(repoDir, '.agents');
   fs.mkdirSync(agentsDir, { recursive: true });
   const profilePath = path.join(agentsDir, 'PROFILE.md');
-  fs.writeFileSync(
-    profilePath,
-    `# Project Profile: ${slug}\n\n- Bound Kits: ${kitList.join(', ')}\n- Mirror Mode: physical-copy (--check verified)\n`,
-    'utf8'
-  );
+  const profileBody =
+    loadKitTemplateBody(kitDirs, 'templates/repo-profile.md', templateVars) ??
+    `# Project Profile: ${slug}\n\n- Bound Kits: ${kitList.join(', ')}\n- Mirror Mode: physical-copy (--check verified)\n`;
+  fs.writeFileSync(profilePath, profileBody, 'utf8');
 
   let mirroredFiles = 0;
-  for (const kitId of kitList) {
-    const kitDir = resolveKitDir(kitId, kitsRoot);
+  for (let i = 0; i < kitList.length; i += 1) {
+    const kitId = kitList[i]!;
+    const kitDir = kitDirs[i]!;
     const syncRes = await syncRing3Workspace({
       sourceDir: kitDir,
       workspaceRoot: repoDir,
@@ -87,11 +109,24 @@ export async function runBootstrapCommand(args: ParsedCliArgs, cwd: string): Pro
     fs.mkdirSync(projectDir, { recursive: true });
     projectStatePath = path.join(projectDir, 'PROJECT_STATE.md');
     if (!fs.existsSync(projectStatePath)) {
-      fs.writeFileSync(
-        projectStatePath,
-        `# ${slug} — PROJECT_STATE\n\n- Repo: ${slug}\n- Kits: ${kitList.join(', ')}\n`,
-        'utf8'
-      );
+      const stateBody = loadKitTemplateBody(kitDirs, 'templates/project-state.md', templateVars);
+      const stateContent = stateBody
+        ? formatMarkdownDocument(
+            {
+              id: `project-state-${slug}`,
+              type: 'project-state',
+              title: `${slug} — PROJECT_STATE`,
+              status: 'active',
+              updated,
+              summary: `Live project state hub for ${slug}.`,
+              tags: ['project-state', slug],
+              visibility: 'personal',
+              editable: 'human-owned',
+            },
+            stateBody
+          )
+        : `# ${slug} — PROJECT_STATE\n\n- Repo: ${slug}\n- Kits: ${kitList.join(', ')}\n`;
+      fs.writeFileSync(projectStatePath, stateContent, 'utf8');
     }
   }
 

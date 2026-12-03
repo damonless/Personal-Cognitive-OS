@@ -18,8 +18,25 @@ function resolvePalaceFromArgs(argv: readonly string[]): string {
   return process.cwd();
 }
 
-const palaceRoot = resolvePalaceFromArgs(process.argv.slice(2));
-const server = PcosMcpServer.open({ palaceRoot });
+function resolveKitRootsFromArgs(argv: readonly string[]): string[] {
+  const roots: string[] = [];
+  for (let i = 0; i < argv.length; i += 1) {
+    if (argv[i] === '--kits-root' && argv[i + 1]) {
+      roots.push(path.resolve(argv[i + 1]!));
+    } else if (argv[i]?.startsWith('--kits-root=')) {
+      roots.push(path.resolve(argv[i]!.slice('--kits-root='.length)));
+    }
+  }
+  return roots;
+}
+
+const argv = process.argv.slice(2);
+const palaceRoot = resolvePalaceFromArgs(argv);
+const kitRoots = resolveKitRootsFromArgs(argv);
+const server = PcosMcpServer.open({
+  palaceRoot,
+  ...(kitRoots.length > 0 ? { kitRoots } : {}),
+});
 const transport = server.attachStdio(process.stdin, process.stdout);
 
 const shutdown = () => {
