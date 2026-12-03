@@ -1,0 +1,159 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import {
+  isPcosError,
+  validateKitManifest,
+  type ErrorEnvelope,
+  type HostTarget,
+  type QualifiedId,
+} from '@pcos/contracts';
+import { CuratorEngine, toPreferenceCards, type CuratorEngineOptions } from '@pcos/curator';
+import { type HostSyncUndoResult, type SyncResult } from '@pcos/host-sync';
+import { estimateTokens } from '@pcos/index-engine';
+import { parsePcosYaml } from '@pcos/palace-fs';
+import { ToolSandbox, type RegisteredToolSpec } from '@pcos/runtime-exec';
+
+const QUALIFIED_ID_RE = /^([a-z0-9][a-z0-9-]*:)?[a-z0-9][a-z0-9._-]{1,127}$/;
+
+export interface McpServerOptions {
+  readonly palaceRoot: string;
+  readonly curatorOptions?: CuratorEngineOptions;
+  readonly sandbox?: ToolSandbox;
+  readonly kitRoots?: readonly string[];
+  readonly registeredTools?: readonly RegisteredToolSpec[];
+  readonly serverName?: string;
+  readonly serverVersion?: string;
+}
+
+export interface McpRuntimeContext {
+  readonly palaceRoot: string;
+  readonly curator: CuratorEngine;
+  readonly sandbox: ToolSandbox;
+  readonly serverName: string;
+  readonly serverVersion: string;
+  syncHostPreferences(targets?: readonly HostTarget[]): Promise<readonly SyncResult[]>;
+  rollbackHostPreferences(undoId: string): Promise<HostSyncUndoResult>;
+  close(): void;
+}
+
+function registerKitsFromRoots(sandbox: ToolSandbox, kitRoots: readonly string[]): void {
+  for (const rawRoot of kitRoots) {
+    const rootDir = path.resolve(rawRoot);
+    if (!fs.existsSync(rootDir)) continue;
+    const directManifest = path.join(rootDir, 'kit.yaml');
+    const candidates = fs.existsSync(directManifest)
+      ? [rootDir]
+      : fs
+          .readdirSync(rootDir, { withFileTypes: true })
+          .filter((d) => d.isDirectory())
+          .map((d) => path.join(rootDir, d.name))
+          .filter((dir) => fs.existsSync(path.join(dir, 'kit.yaml')));
+    for (const kitDir of candidates) {
+      const parsed = parsePcosYaml(fs.readFileSync(path.join(kitDir, 'kit.yaml'), 'utf8'));
+      const validated = validateKitManifest(parsed);
+      if (validated.ok) {
+        sandbox.registerKitManifest(kitDir, validated.value, { registerBareIds: true });
+      }
+    }
+  }
+}
+
+export function createMcpRuntimeContext(options: McpServerOptions): McpRuntimeContext {
+  const curator = CuratorEngine.open(options.palaceRoot, options.curatorOptions);
+  const sandbox =
+    options.sandbox ??
+    new ToolSandbox({
+      telemetryDb: curator.context.telemetry,
+      defaultCwd: curator.context.palaceRoot,
+    });
+
+  if (options.registeredTools) {
+    for (const spec of options.registeredTools) {
+      sandbox.registerTool(spec);
+    }
+  }
+  if (options.kitRoots && options.kitRoots.length > 0) {
+    registerKitsFromRoots(sandbox, options.kitRoots);
+  }
+
+  return {
+    palaceRoot: curator.context.palaceRoot,
+    curator,
+    sandbox,
+    serverName: options.serverName ?? 'pcos-mcp-server',
+    serverVersion: options.serverVersion ?? '0.1.0',
+    async syncHostPreferences(targets?: readonly HostTarget[]): Promise<readonly SyncResult[]> {
+      const activeTargets = targets ?? curator.context.hostTargets;
+      if (activeTargets.length === 0) return [];
+      const cards = toPreferenceCards(curator.listActivePreferences());
+      const results: SyncResult[] = [];
+      for (const target of activeTargets) {
+        const adapter = curator.context.hostRegistry.get(target.host_id);
+        if (!adapter) continue;
+        results.push(await adapter.syncPreferences(cards, target));
+      }
+      return results;
+    },
+    async rollbackHostPreferences(undoId: string): Promise<HostSyncUndoResult> {
+      const res = await curator.undoPreference(undoId);
+      return {
+        host_id: 'antigravity',
+        target_path: curator.context.hostTargets[0]?.target_path ?? curator.context.palaceRoot,
+        changed: res.host_sync_count > 0,
+        sha256: res.restored_sha256 ?? '0'.repeat(64),
+        undo_id: res.undo_id,
+      };
+    },
+    close(): void {
+      curator.close();
+    },
+  };
+}
+
+export function toErrorEnvelope(err: unknown): ErrorEnvelope {
+  if (isPcosError(err)) {
+    return err.toErrorEnvelope();
+  }
+  const message = err instanceof Error ? err.message : String(err);
+  return {
+    code: 'PCOS_ERR_SCHEMA_INVALID',
+    message: message || 'Unexpected MCP error',
+  };
+}
+
+export function safeQualifiedFallbackId(raw: unknown): QualifiedId {
+  if (typeof raw === 'string' && QUALIFIED_ID_RE.test(raw)) {
+    return raw as QualifiedId;
+  }
+  return 'ring0:invalid-id' as QualifiedId;
+}
+
+export function truncateToTokenBudget(
+  text: string,
+  maxTokens: number
+): { content: string; tokenEstimate: number; truncated: boolean } {
+  const initialTokens = estimateTokens(text);
+  if (initialTokens <= maxTokens) {
+    return { content: text, tokenEstimate: initialTokens, truncated: false };
+  }
+  const suffix = '\n...[truncated to token budget]';
+  let low = 0;
+  let high = text.length;
+  let best = '';
+  while (low <= high) {
+    const mid = (low + high) >> 1;
+    const candidate = `${text.slice(0, mid)}${suffix}`;
+    if (estimateTokens(candidate) <= maxTokens) {
+      best = candidate;
+      low = mid + 1;
+    } else {
+      high = mid - 1;
+    }
+  }
+  const finalContent = best || suffix.slice(0, Math.max(0, maxTokens * 3));
+  return {
+    content: finalContent,
+    tokenEstimate: Math.min(maxTokens, estimateTokens(finalContent)),
+    truncated: true,
+  };
+}

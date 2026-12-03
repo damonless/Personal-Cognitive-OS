@@ -1,0 +1,226 @@
+import {
+  MCP_TOOL_NAMES,
+  type McpToolContractMap,
+  type McpToolName,
+} from '@pcos/contracts';
+import {
+  createMcpRuntimeContext,
+  type McpRuntimeContext,
+  type McpServerOptions,
+} from './context.js';
+import { handlePcosInspect } from './handle-inspect.js';
+import { handlePcosCurate, handlePcosPropose, handlePcosRun } from './handle-mutations.js';
+import { handlePcosSearch } from './handle-search.js';
+import { PCOS_MCP_TOOLS, type McpToolDescriptor } from './tool-manifest.js';
+
+export type JsonRpcId = string | number | null;
+
+export interface JsonRpcResponse {
+  readonly jsonrpc: '2.0';
+  readonly id: JsonRpcId;
+  readonly result?: unknown;
+  readonly error?: {
+    readonly code: number;
+    readonly message: string;
+    readonly data?: unknown;
+  };
+}
+
+const TOOL_NAME_SET: ReadonlySet<string> = new Set(MCP_TOOL_NAMES);
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function makeRpcError(id: JsonRpcId, code: number, message: string, data?: unknown): JsonRpcResponse {
+  return {
+    jsonrpc: '2.0',
+    id,
+    error: { code, message, ...(data !== undefined ? { data } : {}) },
+  };
+}
+
+function writeFramedMessage(
+  output: NodeJS.WritableStream,
+  response: JsonRpcResponse,
+  mode: 'ndjson' | 'content-length'
+): void {
+  const json = JSON.stringify(response);
+  if (mode === 'content-length') {
+    const byteLen = Buffer.byteLength(json, 'utf8');
+    output.write(`Content-Length: ${byteLen}\r\n\r\n${json}`);
+    return;
+  }
+  output.write(`${json}\n`);
+}
+
+function tryConsumeFrame(buffer: string): {
+  frame: string;
+  rest: string;
+  mode: 'ndjson' | 'content-length';
+} | null {
+  const trimmedStart = buffer.replace(/^(?:\r?\n)+/, '');
+  if (!trimmedStart) return null;
+  if (/^content-length:/i.test(trimmedStart)) {
+    const headerEnd = trimmedStart.indexOf('\r\n\r\n');
+    const altEnd = headerEnd === -1 ? trimmedStart.indexOf('\n\n') : headerEnd;
+    const sepLen = headerEnd !== -1 ? 4 : 2;
+    if (altEnd === -1) return null;
+    const headerBlock = trimmedStart.slice(0, altEnd);
+    const match = /content-length:\s*(\d+)/i.exec(headerBlock);
+    if (!match?.[1]) return null;
+    const len = Number.parseInt(match[1], 10);
+    const bodyStart = altEnd + sepLen;
+    const bodySlice = Buffer.from(trimmedStart.slice(bodyStart), 'utf8');
+    if (bodySlice.length < len) return null;
+    const frame = bodySlice.subarray(0, len).toString('utf8');
+    const rest = bodySlice.subarray(len).toString('utf8');
+    return { frame, rest, mode: 'content-length' };
+  }
+  const nlIdx = trimmedStart.indexOf('\n');
+  if (nlIdx === -1) return null;
+  const frame = trimmedStart.slice(0, nlIdx).replace(/\r$/, '');
+  const rest = trimmedStart.slice(nlIdx + 1);
+  return { frame, rest, mode: 'ndjson' };
+}
+
+/**
+ * Thin Layer 4A Meta-MCP server exposing strictly 5 orthogonal tools over stdio JSON-RPC.
+ */
+export class PcosMcpServer {
+  readonly context: McpRuntimeContext;
+
+  private constructor(context: McpRuntimeContext) {
+    this.context = context;
+  }
+
+  static open(options: McpServerOptions): PcosMcpServer {
+    return new PcosMcpServer(createMcpRuntimeContext(options));
+  }
+
+  listTools(): readonly McpToolDescriptor[] {
+    return PCOS_MCP_TOOLS;
+  }
+
+  callTool<K extends McpToolName>(
+    name: K,
+    args: unknown
+  ): Promise<McpToolContractMap[K]['output']> {
+    switch (name) {
+      case 'pcos_search':
+        return handlePcosSearch(this.context, args) as Promise<McpToolContractMap[K]['output']>;
+      case 'pcos_inspect':
+        return handlePcosInspect(this.context, args) as Promise<McpToolContractMap[K]['output']>;
+      case 'pcos_run':
+        return handlePcosRun(this.context, args) as Promise<McpToolContractMap[K]['output']>;
+      case 'pcos_propose':
+        return handlePcosPropose(this.context, args) as Promise<McpToolContractMap[K]['output']>;
+      case 'pcos_curate':
+        return handlePcosCurate(this.context, args) as Promise<McpToolContractMap[K]['output']>;
+    }
+  }
+
+  async handleJsonRpc(request: unknown): Promise<JsonRpcResponse | null> {
+    if (!isRecord(request) || request['jsonrpc'] !== '2.0' || typeof request['method'] !== 'string') {
+      const id = isRecord(request) && (typeof request['id'] === 'string' || typeof request['id'] === 'number')
+        ? request['id']
+        : null;
+      return makeRpcError(id, -32600, 'Invalid JSON-RPC 2.0 request');
+    }
+
+    const hasId = Object.prototype.hasOwnProperty.call(request, 'id') && request['id'] !== undefined;
+    const id = hasId ? (request['id'] as JsonRpcId) : null;
+    const method = request['method'];
+    const params = isRecord(request['params']) ? request['params'] : {};
+
+    if (!hasId) {
+      return null;
+    }
+
+    if (method === 'initialize') {
+      const clientProto = typeof params['protocolVersion'] === 'string' ? params['protocolVersion'] : '2024-11-05';
+      return {
+        jsonrpc: '2.0',
+        id,
+        result: {
+          protocolVersion: clientProto,
+          capabilities: { tools: { listChanged: false } },
+          serverInfo: { name: this.context.serverName, version: this.context.serverVersion },
+        },
+      };
+    }
+    if (method === 'ping') {
+      return { jsonrpc: '2.0', id, result: {} };
+    }
+    if (method === 'tools/list') {
+      return { jsonrpc: '2.0', id, result: { tools: PCOS_MCP_TOOLS } };
+    }
+    if (method === 'tools/call') {
+      const toolName = params['name'];
+      if (typeof toolName !== 'string' || !TOOL_NAME_SET.has(toolName)) {
+        return makeRpcError(
+          id,
+          -32602,
+          `Unknown MCP tool "${String(toolName)}". PCOS exposes strictly 5 tools.`
+        );
+      }
+      const toolArgs = params['arguments'] ?? {};
+      const out = await this.callTool(toolName as McpToolName, toolArgs);
+      return {
+        jsonrpc: '2.0',
+        id,
+        result: {
+          content: [{ type: 'text', text: JSON.stringify(out) }],
+          structuredContent: out,
+          isError: Boolean(out.error),
+        },
+      };
+    }
+
+    return makeRpcError(id, -32601, `Method not found: ${method}`);
+  }
+
+  attachStdio(input: NodeJS.ReadableStream, output: NodeJS.WritableStream): { close: () => void } {
+    let buffer = '';
+    let chain = Promise.resolve();
+
+    const processBuffer = (chunk: string) => {
+      buffer += chunk;
+      while (true) {
+        const parsed = tryConsumeFrame(buffer);
+        if (!parsed) break;
+        buffer = parsed.rest;
+        const { frame, mode } = parsed;
+        if (!frame.trim()) continue;
+        chain = chain.then(async () => {
+          try {
+            const req = JSON.parse(frame) as unknown;
+            const res = await this.handleJsonRpc(req);
+            if (res) writeFramedMessage(output, res, mode);
+          } catch {
+            writeFramedMessage(output, makeRpcError(null, -32700, 'Parse error'), mode);
+          }
+        });
+      }
+    };
+
+    const onData = (data: Buffer | string) => {
+      processBuffer(typeof data === 'string' ? data : data.toString('utf8'));
+    };
+
+    input.on('data', onData);
+    return {
+      close: () => {
+        input.off('data', onData);
+      },
+    };
+  }
+
+  close(): void {
+    this.context.close();
+  }
+
+  [Symbol.dispose](): void {
+    this.close();
+  }
+}
