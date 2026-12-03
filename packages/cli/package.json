@@ -1,0 +1,31 @@
+{
+  "name": "@pcos/cli",
+  "version": "0.1.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22.5.0"
+  },
+  "bin": {
+    "pcos": "./dist/bin.js"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "dependencies": {
+    "@pcos/contracts": "*",
+    "@pcos/curator": "*",
+    "@pcos/gatekeeper": "*",
+    "@pcos/host-sync": "*",
+    "@pcos/index-engine": "*",
+    "@pcos/palace-fs": "*",
+    "@pcos/telemetry": "*"
+  }
+}
