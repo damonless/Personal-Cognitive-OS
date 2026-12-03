@@ -11,7 +11,7 @@ editable: human-owned
 ---
 # 07 — PCOS 全周期开发总计划与防漂移执行总控盘（S1 ~ S18）
 > **全局防漂移天花板**：单会话代码变更 **≤ 2,800 LOC**｜旧代码精读 **≤ 3,500 行**｜工具步数 **≤ 35 步**｜源码单文件 **≤ 600 物理行**（软目标 ≤ 400 / 单函数 ≤ 50，覆盖 `packages/*/src/**` & `scripts/**`）。
-> **当前进度**：Phase 1 (`3/3 ✅ 已签字冻结`) · Phase 2 (`8/11`) · **S1–S11 ✅ 已完成** · **下一激活阶段：[`S12`](#S12)** · Git 状态：已初始化（`main` · `v0.1.0`）。
+> **当前进度**：Phase 1 (`3/3 ✅ 已签字冻结`) · Phase 2 (`9/11`) · **S1–S12 ✅ 已完成** · **下一激活阶段：[`S13`](#S13)** · Git 状态：已初始化（`main` · `v0.1.0`）。
 
 | Stage | Phase | 核心交付范围 | 状态 | 进度（LOC / 旧码行 / 步数） | Commit / Tag |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -26,8 +26,8 @@ editable: human-owned
 | [`S9`](#S9) | Phase 2 | `@pcos/gatekeeper`（中间件管线/Gate 1.5/安全/ReDoS/密级/快照） | ✅ Completed | 3,225 (incl. tests) / 3,112L / 22 | `ad904ca` |
 | [`S10`](#S10) | Phase 2 | `@pcos/runtime-exec`（微工具沙盒 `--self-test` 与双语纠偏信号） | ✅ Completed | 1,771 (incl. tests) / 1,064L / 22 | `ee24217` |
 | [`S11`](#S11) | Phase 2 | `@pcos/host-sync`（`HostAdapter`/Antigravity/`pcos-antigravity-hook`/镜像） | ✅ Completed | 2,446 (incl. tests) / 3,104L / 28 | `b5743e1` |
-| [`S12`](#S12) | Phase 2 | `@pcos/curator`（双脑 Librarian/5 态演化/Inbox/180d 衰变/偏好三选一） | 🔜 Next | 0 / 0 / 0 | — |
-| [`S13`](#S13) | Phase 2 | `@pcos/mcp-server`（5 工具 Meta-MCP）与 `@pcos/cli`（薄子命令集） | ⬜ Planned | 0 / 0 / 0 | — |
+| [`S12`](#S12) | Phase 2 | `@pcos/curator`（双脑 Librarian/5 态演化/Inbox/180d 衰变/偏好三选一） | ✅ Completed | 4,504 (incl. tests) / 0L / ≤35 | `5718bba` |
+| [`S13`](#S13) | Phase 2 | `@pcos/mcp-server`（5 工具 Meta-MCP）与 `@pcos/cli`（薄子命令集） | 🔜 Next | 0 / 0 / 0 | — |
 | [`S14`](#S14) | Phase 2 | 集成/Windows E2E、Ring 0 主宫殿实例化、双跑对照与 5 项一次性切换 | ⬜ Planned | 0 / 0 / 0 | — |
 | [`S15`](#S15) | Phase 3 | Ring 1 套件：`software-engineering`、`research-learning` 与提取器 | ⬜ Planned | 0 / 0 / 0 | — |
 | [`S16`](#S16) | Phase 3 | Ring 1 套件：`embedded-power-firmware`（含 `kb_lookup_customer`）与 `deliverable-qa` | ⬜ Planned | 0 / 0 / 0 | — |
@@ -207,7 +207,7 @@ editable: human-owned
 **`@pcos/curator` 双脑图书管理员原语与 5 态演化引擎（Pkg Layer 3）**
 | Phase | Status | Scope | Actual LOC | Old-Code Read | Tool Steps | Commit / Tag |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| Phase 2 | 🔜 Next | `curator` | 0 | 0 | 0 | — |
+| Phase 2 | ✅ Completed | `curator` | 4,504 (incl. tests) | 0L | ≤35 | `5718bba` |
 
 - **范围与交付**：全新实现 Executor/Curator 引擎（遵循 H12-A 向下依赖边含 `@pcos/host-sync`）：① 双脑 Librarian 确定性内核原语（去重探针、4 行编目单结构化渲染、按来源 H2-A 路由人类投喂 vs AI 提炼）；② 全生命周期 **5 态动态演化**（`create`/`update`/`supersede`/`move` [含断链自动修复]/`retire`）+ `expected_sha256` 乐观锁 + 写前原子回滚快照 + Ring 2 `mode: gated-rw` 受控回写；③ 明确偏好即时落 `10-Self/` + 宿主同步 + 1 秒撤销、偏好冲突三选一裁决、Ring 0 所有者编辑/退役 `hard-invariant` 流程；④ `05-Inbox/` 批量审阅晋升、180 天衰变审计、重复归并与健康度诊断 + 单测。
 - **防漂移天花板**：LOC ≤ 2,800｜旧代码精读 ≤ 3,500 行（全新架构，≤ 500 行）｜工具步数 ≤ 35 步。
@@ -221,7 +221,7 @@ editable: human-owned
 **`@pcos/mcp-server`（5 工具 Meta-MCP）与 `@pcos/cli`（薄子命令）（Pkg Layer 4）**
 | Phase | Status | Scope | Actual LOC | Old-Code Read | Tool Steps | Commit / Tag |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| Phase 2 | ⬜ Planned | `mcp`, `cli` | 0 | 0 | 0 | — |
+| Phase 2 | 🔜 Next | `mcp`, `cli` | 0 | 0 | 0 | — |
 
 - **范围与交付**：实现薄 `packages/mcp-server`（stdio JSON-RPC 暴露 5 正交工具 `pcos_search`/`pcos_inspect` [含 `section/line` 切片、返回 `sha256`、按需 AST 验鲜与 `AssetProvider` 定位]/`pcos_run`/`pcos_propose`/`pcos_curate`，遵循 H12-A 向下边依赖 `anchor-ast` 与 `host-sync`）；实现薄 `packages/cli`（每子命令独立小文件：`init`/`mount`/`unmount`/`index`/`ingest`/`bootstrap`/`doctor`/`stats`/`curate`/`sync-hosts`/`undo-pref`/`migrate`，重写原 `bootstrap`/`audit`/`score` [H12-A]，支持表格与 `--json`）+ 协议/CLI 单测。
 - **防漂移天花板**：LOC ≤ 2,800｜旧代码精读 ≤ 3,500 行（仅参考 `EvoKernel/src/mcp/handlers.ts:49-280` 232L 协议签名；禁读其余巨石）｜工具步数 ≤ 35 步。

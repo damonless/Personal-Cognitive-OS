@@ -8,6 +8,7 @@
     { "path": "./packages/anchor-ast" },
     { "path": "./packages/gatekeeper" },
     { "path": "./packages/runtime-exec" },
-    { "path": "./packages/host-sync" }
+    { "path": "./packages/host-sync" },
+    { "path": "./packages/curator" }
   ]
 }
