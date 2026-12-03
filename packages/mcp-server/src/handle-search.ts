@@ -1,0 +1,113 @@
+import {
+  PcosError,
+  assertValid,
+  validateMcpToolInput,
+  validateMcpToolOutput,
+  type ResolvedAsset,
+  type SearchInput,
+  type SearchOutput,
+} from '@pcos/contracts';
+import { estimateTokens } from '@pcos/index-engine';
+import { recordRecallEvent } from '@pcos/telemetry';
+import { toErrorEnvelope, type McpRuntimeContext } from './context.js';
+
+const L1_TOKEN_BUDGET = 2000;
+
+function resolveHitAssets(ctx: McpRuntimeContext, docKey: string): readonly ResolvedAsset[] {
+  const row = ctx.curator.context.index.getDocument(docKey);
+  if (!row) return [];
+  let refs: unknown;
+  try {
+    refs = JSON.parse(row.asset_refs_json);
+  } catch {
+    return [];
+  }
+  if (!Array.isArray(refs) || refs.length === 0) return [];
+  return refs
+    .filter((u): u is string => typeof u === 'string' && u.length > 0)
+    .map((uri) => ctx.curator.context.index.palace.locateAsset(uri, row.mount_id, false));
+}
+
+function attachAssetsWithinBudget(ctx: McpRuntimeContext, out: SearchOutput): SearchOutput {
+  if (out.level !== 'L1' || out.results.length === 0) return out;
+  const enriched: Record<string, unknown>[] = [];
+  for (const hit of out.results) {
+    const docKey = typeof hit['doc_key'] === 'string' ? hit['doc_key'] : '';
+    const assets = docKey ? resolveHitAssets(ctx, docKey) : [];
+    const candidateHit = assets.length > 0 ? { ...hit, resolved_assets: assets } : { ...hit };
+    const probe: SearchOutput = { ...out, results: [...enriched, candidateHit] };
+    if (estimateTokens(JSON.stringify(probe)) <= L1_TOKEN_BUDGET) {
+      enriched.push(candidateHit);
+    } else {
+      enriched.push(hit);
+    }
+  }
+  const finalOut: SearchOutput = {
+    ...out,
+    results: enriched,
+    token_estimate: Math.min(L1_TOKEN_BUDGET, estimateTokens(JSON.stringify({ ...out, results: enriched }))),
+  };
+  return finalOut;
+}
+
+function invalidSearchOutput(rawArgs: unknown, issues: readonly { path: string; message: string }[]): SearchOutput {
+  const rawLevel =
+    rawArgs && typeof rawArgs === 'object' && !Array.isArray(rawArgs)
+      ? (rawArgs as Record<string, unknown>)['level']
+      : undefined;
+  const level = rawLevel === 'L0' ? 'L0' : 'L1';
+  const msg = issues[0] ? `Invalid pcos_search input: ${issues[0].path} — ${issues[0].message}` : 'Invalid pcos_search input';
+  return assertValid(
+    validateMcpToolOutput('pcos_search', {
+      level,
+      token_estimate: 0,
+      lazy_sync_ms: 0,
+      results: [],
+      error: new PcosError('PCOS_ERR_SCHEMA_INVALID', msg, { issues }).toErrorEnvelope(),
+    }),
+    'Invalid SearchOutput envelope'
+  );
+}
+
+/**
+ * Execute `pcos_search` with incremental FTS5, asset resolution, token budget, and recall telemetry.
+ */
+export async function handlePcosSearch(ctx: McpRuntimeContext, rawArgs: unknown): Promise<SearchOutput> {
+  const validated = validateMcpToolInput('pcos_search', rawArgs);
+  if (!validated.ok) {
+    return invalidSearchOutput(rawArgs, validated.issues);
+  }
+  const input: SearchInput = validated.value;
+  const started = performance.now();
+  try {
+    const rawOut = await ctx.curator.context.index.search(input);
+    const withAssets = attachAssetsWithinBudget(ctx, rawOut);
+    const out: SearchOutput = input.include_federated
+      ? { ...withAssets, federated_results: [] }
+      : withAssets;
+    const latencyMs = Math.max(0, Math.round(performance.now() - started));
+    const hits = out.results
+      .map((item, idx) => ({
+        doc_key: typeof item['doc_key'] === 'string' ? item['doc_key'] : '',
+        rank: idx + 1,
+      }))
+      .filter((h) => h.doc_key.length > 0);
+    recordRecallEvent(ctx.curator.context.telemetry, {
+      tool_name: 'pcos_search',
+      query_text: input.query ?? `[${input.level}]`,
+      token_cost: out.token_estimate,
+      latency_ms: latencyMs,
+      hits,
+    });
+    return assertValid(validateMcpToolOutput('pcos_search', out), 'Invalid SearchOutput');
+  } catch (err) {
+    const out: SearchOutput = {
+      level: input.level,
+      token_estimate: 0,
+      lazy_sync_ms: 0,
+      results: [],
+      error: toErrorEnvelope(err),
+    };
+    return assertValid(validateMcpToolOutput('pcos_search', out), 'Invalid SearchOutput');
+  }
+}

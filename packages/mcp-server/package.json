@@ -1,0 +1,32 @@
+{
+  "name": "@pcos/mcp-server",
+  "version": "0.1.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22.5.0"
+  },
+  "bin": {
+    "pcos-mcp": "./dist/cli-entry.js"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "dependencies": {
+    "@pcos/anchor-ast": "*",
+    "@pcos/contracts": "*",
+    "@pcos/curator": "*",
+    "@pcos/host-sync": "*",
+    "@pcos/index-engine": "*",
+    "@pcos/palace-fs": "*",
+    "@pcos/runtime-exec": "*",
+    "@pcos/telemetry": "*"
+  }
+}
