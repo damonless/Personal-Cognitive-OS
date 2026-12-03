@@ -1,0 +1,51 @@
+schema_version: 1
+id: research-learning
+version: 0.1.0
+ring: ring-1
+title: Research & Learning Kit
+description: Fuzzy exploration guardrails, deep research evidence grading, Feynman learning workflows, and document extractor.
+min_pcos_version: 0.2.0
+applies_to_tags:
+  - exploration
+  - research
+  - learning
+  - feynman
+  - document-extraction
+rules:
+  - id: exploration-guardrails
+    path: rules/exploration-guardrails.md
+    summary: Block premature code or architecture before problem convergence; enforce Socratic counter-questions.
+  - id: evidence-epistemology
+    path: rules/evidence-epistemology.md
+    summary: Enforce first-hand evidence distinction, confidence grading, and failure boundaries.
+workflows:
+  - id: fuzzy-exploration
+    path: workflows/fuzzy-exploration.md
+    summary: Scenario A fuzzy exploration protocol in 20-Exploration with mandatory three-way exit gate.
+  - id: deep-research
+    path: workflows/deep-research.md
+    summary: Scenario C1 time-boxed deep research protocol in 50-Research with cross-verification.
+  - id: systematic-learning
+    path: workflows/systematic-learning.md
+    summary: Scenario C2 Feynman learning protocol in 60-Learning with promotion to 80-Domains.
+templates:
+  - id: exploration-hypothesis-tree
+    path: templates/exploration-hypothesis-tree.md
+    summary: Hypothesis tree, Socratic Q&A log, falsification reasons, and exit-gate decision template.
+  - id: research-evidence-matrix
+    path: templates/research-evidence-matrix.md
+    summary: Deep research report template with evidence grading, confidence levels, and counter-arguments.
+  - id: feynman-concept-card
+    path: templates/feynman-concept-card.md
+    summary: Feynman concept card template with plain-language essence, analogies, and boundary tests.
+extractors:
+  - id: document-extractor
+    entrypoint: tools/document-extractor.mjs
+    runtime: node
+    self_test_arg: --self-test
+    extensions:
+      - .pdf
+      - .docx
+      - .xlsx
+      - .pptx
+    timeout_ms: 30000
