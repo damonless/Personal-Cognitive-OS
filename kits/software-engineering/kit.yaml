@@ -1,0 +1,51 @@
+schema_version: 1
+id: software-engineering
+version: 0.1.0
+ring: ring-1
+title: Software Engineering Kit
+description: Cross-language software engineering workflows, Greenfield/Brownfield templates, ADR backflow closure, and commit governance.
+min_pcos_version: 0.2.0
+applies_to_tags:
+  - software-engineering
+  - prd
+  - delta-spec
+  - adr
+  - bootstrap
+  - commit-protocol
+rules:
+  - id: agent-native-commit
+    path: rules/agent-native-commit.md
+    summary: Tier 1/2 commit protocol, canonical scopes, trailers, and Windows LF hook discipline.
+  - id: scope-bounded-review
+    path: rules/scope-bounded-review.md
+    summary: Four-step scope-bounded flow and three-tier legacy defect triage protocol.
+workflows:
+  - id: prd-adr-backflow
+    path: workflows/prd-adr-backflow.md
+    summary: Dual-entry Greenfield/Brownfield design workflow with ADR caused-by backflow closure.
+  - id: repo-bootstrap-sop
+    path: workflows/repo-bootstrap-sop.md
+    summary: Five-step repository onboarding SOP for Ring 3 profile, physical mirror, and hooks.
+templates:
+  - id: greenfield-prd
+    path: templates/greenfield-prd.md
+    summary: Greenfield PRD template with explicit non-goals, architecture, SLA, and decision anchors.
+  - id: brownfield-delta-spec
+    path: templates/brownfield-delta-spec.md
+    summary: Brownfield Delta Spec template with blast radius, non-edit boundary, and 3-tier triage.
+  - id: adr-with-backflow
+    path: templates/adr-with-backflow.md
+    summary: ADR template with caused-by backflow anchor, rejected alternatives, and invariants.
+  - id: repo-profile
+    path: templates/repo-profile.md
+    summary: Ring 3 repository .agents/PROFILE.md template isolating workspace-specific constraints.
+  - id: project-state
+    path: templates/project-state.md
+    summary: Compact live PROJECT_STATE.md handoff template under 120 lines.
+tools:
+  - id: adr-backflow-check
+    entrypoint: tools/adr-backflow-check.mjs
+    runtime: node
+    self_test_arg: --self-test
+    timeout_ms: 5000
+    description: Verify bidirectional PRD/Delta-Spec and ADR caused_by backflow closure.
