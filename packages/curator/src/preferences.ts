@@ -1,0 +1,165 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import type {
+  CoreFrontmatter,
+  HydratedDocument,
+  PolicyLevel,
+  PreferenceCard,
+  Sha256,
+} from '@pcos/contracts';
+import { assertGatePassed } from '@pcos/gatekeeper';
+import { resolveContainedPath } from '@pcos/palace-fs';
+import { recordPreferenceChange, undoPreferenceChange } from '@pcos/telemetry';
+import { buildGateContext, toExistingState } from './context.js';
+import { rollbackSnapshotsSafe } from './evolution.js';
+import type { CuratorContext, PreferenceWriteOutcome } from './types.js';
+
+export function listActivePreferenceDocs(ctx: CuratorContext): HydratedDocument[] {
+  const ring0 = ctx.index.palace.config.registry.get('ring0');
+  const selfDir = path.join(ring0.root_path, '10-Self');
+  if (!fs.existsSync(selfDir)) return [];
+  const docs: HydratedDocument[] = [];
+  for (const entry of fs.readdirSync(selfDir, { withFileTypes: true })) {
+    if (!entry.isFile() || !entry.name.endsWith('.md')) continue;
+    try {
+      const doc = ctx.index.palace.readDocument('ring0', `10-Self/${entry.name}`);
+      if (
+        doc.frontmatter.status === 'active' &&
+        (doc.frontmatter.type === 'preference' || doc.frontmatter.type === 'principle')
+      ) {
+        docs.push(doc);
+      }
+    } catch {
+      // skip invalid card
+    }
+  }
+  docs.sort((a, b) => {
+    const rankA = a.frontmatter.policy_level === 'hard-invariant' ? 0 : 1;
+    const rankB = b.frontmatter.policy_level === 'hard-invariant' ? 0 : 1;
+    if (rankA !== rankB) return rankA - rankB;
+    return a.doc_key.localeCompare(b.doc_key);
+  });
+  return docs;
+}
+
+export function toPreferenceCards(docs: readonly HydratedDocument[]): PreferenceCard[] {
+  return docs.map((d) => ({
+    doc_key: d.doc_key,
+    title: d.frontmatter.title,
+    summary: d.frontmatter.summary,
+    body: d.body,
+    policy_level: (d.frontmatter.policy_level ?? 'default-preference') as PolicyLevel,
+    sha256: d.sha256,
+  }));
+}
+
+export async function syncPreferencesToHosts(ctx: CuratorContext): Promise<number> {
+  if (ctx.hostTargets.length === 0) return 0;
+  const cards = toPreferenceCards(listActivePreferenceDocs(ctx));
+  let synced = 0;
+  for (const target of ctx.hostTargets) {
+    if (!ctx.hostRegistry.has(target.host_id)) continue;
+    const adapter = ctx.hostRegistry.get(target.host_id);
+    await adapter.syncPreferences(cards, target);
+    synced += 1;
+  }
+  return synced;
+}
+
+export interface WritePreferenceParams {
+  readonly frontmatter: CoreFrontmatter;
+  readonly rawFrontmatter?: Record<string, unknown>;
+  readonly body: string;
+  readonly relPath?: string;
+  readonly expectedSha256?: Sha256;
+  readonly isUpdate?: boolean;
+  readonly ownerOverride?: boolean;
+  readonly humanConfirmed?: boolean;
+}
+
+export async function writePreferenceCard(
+  ctx: CuratorContext,
+  params: WritePreferenceParams
+): Promise<PreferenceWriteOutcome> {
+  const ring0 = ctx.index.palace.config.registry.get('ring0');
+  const relPath = params.relPath ?? `10-Self/${params.frontmatter.id}.md`;
+  const { absPath } = resolveContainedPath(ring0.root_path, relPath);
+  const existingOnDisk = fs.existsSync(absPath) ? ctx.index.palace.readDocument('ring0', relPath) : undefined;
+
+  const gateRes = await ctx.gatePipeline.run(
+    buildGateContext(ctx, {
+      action: params.isUpdate ? 'update' : 'create',
+      mount: ring0,
+      relPath,
+      frontmatter: params.frontmatter,
+      rawFrontmatter: params.rawFrontmatter ?? params.frontmatter,
+      body: params.body,
+      sourceChannel: 'explicit_preference',
+      ...(params.expectedSha256 !== undefined ? { expectedSha256: params.expectedSha256 } : {}),
+      ...(existingOnDisk !== undefined ? { existingDoc: toExistingState(existingOnDisk) } : {}),
+      humanConfirmed: params.humanConfirmed ?? true,
+      ...(params.ownerOverride !== undefined ? { ownerOverride: params.ownerOverride } : {}),
+    })
+  );
+  assertGatePassed(gateRes);
+  const snapshotId = gateRes.snapshot_id ?? '';
+  const docKey = `ring0:${params.frontmatter.id}`;
+
+  const prefRec = recordPreferenceChange(ctx.telemetry, {
+    pref_key: docKey,
+    target_path: absPath,
+    doc_key: docKey,
+    ...(snapshotId ? { snapshot_id: snapshotId } : {}),
+    ts: ctx.now().toISOString(),
+  });
+
+  try {
+    const writeRes = await ctx.index.palace.writeDocument({
+      mountId: 'ring0',
+      relPath,
+      frontmatter: params.frontmatter,
+      body: params.body,
+      ...(params.expectedSha256 !== undefined ? { expectedSha256: params.expectedSha256 } : { createOnly: !params.isUpdate }),
+    });
+    await ctx.index.sync();
+    const hostSyncCount = await syncPreferencesToHosts(ctx);
+    return {
+      doc_key: writeRes.doc_key,
+      rel_path: relPath,
+      new_sha256: writeRes.sha256,
+      snapshot_id: prefRec.snapshot_id,
+      undo_id: prefRec.undo_id,
+      host_sync_count: hostSyncCount,
+      warnings: gateRes.verdict.warnings,
+    };
+  } catch (err) {
+    if (prefRec.snapshot_id) await rollbackSnapshotsSafe(ctx, [prefRec.snapshot_id]);
+    throw err;
+  }
+}
+
+/**
+ * 1-second atomic preference undo: restores `10-Self/` file from `telemetry.db` snapshot
+ * and immediately re-syncs all configured host adapters (`GEMINI.md`, etc.).
+ */
+export async function undoPreferenceWithSync(
+  ctx: CuratorContext,
+  undoId: string
+): Promise<{
+  readonly undo_id: string;
+  readonly pref_key: string;
+  readonly next_undo_id: string | null;
+  readonly restored_sha256: Sha256 | null;
+  readonly host_sync_count: number;
+}> {
+  const res = await undoPreferenceChange(ctx.telemetry, { undo_id: undoId });
+  await ctx.index.sync();
+  const hostSyncCount = await syncPreferencesToHosts(ctx);
+  return {
+    undo_id: res.undone.undo_id,
+    pref_key: res.undone.pref_key,
+    next_undo_id: res.next_undo_id,
+    restored_sha256: res.restored_sha256,
+    host_sync_count: hostSyncCount,
+  };
+}
