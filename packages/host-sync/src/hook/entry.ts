@@ -1,0 +1,245 @@
+#!/usr/bin/env node
+import { createHash } from 'node:crypto';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { composeHookInjection, loadL0PalaceOverview } from './context-injector.js';
+import { probePalaceLazy } from './lazy-probe.js';
+import {
+  captureTranscriptSignals,
+  createDefaultHookConvState,
+  readTranscriptTailSteps,
+  type HookConversationState,
+} from './signal-capture.js';
+
+export type HookEventName = 'PreInvocation' | 'Stop';
+
+export interface HookRuntimeOptions {
+  readonly statePath?: string;
+  readonly palaceRoot?: string | null;
+  readonly notifyDirtyIndex?: boolean;
+  readonly includeL0Overview?: boolean;
+}
+
+export type HookOutputPayload =
+  | { readonly decision: 'allow' }
+  | { readonly injectSteps?: readonly { readonly ephemeralMessage: string }[] };
+
+function isBoundaryDir(dirPath: string): boolean {
+  const norm = path.resolve(dirPath).toLowerCase();
+  return norm === path.resolve(os.homedir()).toLowerCase() || norm === path.resolve(os.tmpdir()).toLowerCase();
+}
+
+function findNearestPalaceRoot(startDir: string): string | null {
+  let cursor = path.resolve(startDir);
+  try {
+    if (fs.existsSync(cursor) && fs.statSync(cursor).isFile()) cursor = path.dirname(cursor);
+  } catch {
+    return null;
+  }
+  for (let depth = 0; depth < 24; depth += 1) {
+    if (isBoundaryDir(cursor)) return null;
+    if (fs.existsSync(path.join(cursor, 'palace.yaml'))) return cursor;
+    const parent = path.dirname(cursor);
+    if (parent === cursor) return null;
+    cursor = parent;
+  }
+  return null;
+}
+
+/**
+ * Resolve the active PCOS palace root from hook payload, `PCOS_PALACE_ROOT`, or upward `palace.yaml` lookup.
+ */
+export function resolveHookPalaceRoot(
+  payload: Record<string, unknown>,
+  env: NodeJS.ProcessEnv = process.env
+): string | null {
+  const direct = payload['palaceRoot'] ?? payload['palace_root'] ?? env['PCOS_PALACE_ROOT'];
+  if (typeof direct === 'string' && direct.trim()) {
+    const resolved = path.resolve(direct.trim());
+    return fs.existsSync(resolved) ? resolved : null;
+  }
+  const candidates: string[] = [];
+  for (const key of ['workspacePaths', 'workspace_paths']) {
+    const list = payload[key];
+    if (Array.isArray(list)) {
+      for (const item of list) if (typeof item === 'string' && item.trim()) candidates.push(item);
+    }
+  }
+  for (const key of ['workspace', 'workspaceRoot', 'workspace_root', 'cwd']) {
+    const val = payload[key];
+    if (typeof val === 'string' && val.trim()) candidates.push(val);
+  }
+  for (const cand of candidates) {
+    const found = findNearestPalaceRoot(cand);
+    if (found) return found;
+  }
+  return null;
+}
+
+function resolveStatePath(conversationId: string, overridePath?: string): string {
+  if (overridePath) return path.resolve(overridePath);
+  const envPath = process.env['PCOS_HOOK_STATE_PATH'];
+  if (envPath?.trim()) return path.resolve(envPath.trim());
+  const convHash = createHash('sha1').update(conversationId).digest('hex').slice(0, 10);
+  return path.join(os.tmpdir(), `pcos-agy-hook-state-${convHash}.json`);
+}
+
+function loadHookConvState(statePath: string, conversationId: string): HookConversationState {
+  try {
+    if (!fs.existsSync(statePath)) return createDefaultHookConvState();
+    const raw = fs.readFileSync(statePath, 'utf8').replace(/^\uFEFF/, '').trim();
+    if (!raw) return createDefaultHookConvState();
+    const parsed = JSON.parse(raw) as Record<string, Partial<HookConversationState>>;
+    const entry = parsed[conversationId];
+    return { ...createDefaultHookConvState(), ...(entry ?? {}) };
+  } catch {
+    return createDefaultHookConvState();
+  }
+}
+
+function saveHookConvState(statePath: string, conversationId: string, state: HookConversationState): void {
+  try {
+    fs.mkdirSync(path.dirname(statePath), { recursive: true });
+    let disk: Record<string, HookConversationState> = {};
+    if (fs.existsSync(statePath)) {
+      try {
+        const raw = fs.readFileSync(statePath, 'utf8').replace(/^\uFEFF/, '').trim();
+        if (raw) disk = JSON.parse(raw) as Record<string, HookConversationState>;
+      } catch {}
+    }
+    disk[conversationId] = state;
+    const tmp = `${statePath}.${process.pid}.tmp`;
+    fs.writeFileSync(tmp, JSON.stringify(disk), 'utf8');
+    fs.renameSync(tmp, statePath);
+  } catch {}
+}
+
+/**
+ * Execute `PreInvocation` or `Stop` Antigravity hook logic without blocking the host IDE.
+ */
+export async function handleHookInvocation(
+  event: HookEventName,
+  payload: Record<string, unknown>,
+  options?: HookRuntimeOptions
+): Promise<HookOutputPayload> {
+  try {
+    const conversationId = String(payload['conversationId'] ?? payload['conversation_id'] ?? 'default').trim() || 'default';
+    const statePath = resolveStatePath(conversationId, options?.statePath);
+    const convState = loadHookConvState(statePath, conversationId);
+
+    if (event === 'Stop') {
+      convState.turnReminderCount = 0;
+      convState.lastClearedStep = Math.max(convState.lastClearedStep, convState.lastObservedUserStep);
+      saveHookConvState(statePath, conversationId, convState);
+      return { decision: 'allow' };
+    }
+
+    const palaceRoot = options?.palaceRoot !== undefined ? options.palaceRoot : resolveHookPalaceRoot(payload);
+    const probe = await probePalaceLazy(palaceRoot);
+    const transcriptPath = String(payload['transcriptPath'] ?? payload['transcript_path'] ?? '').trim();
+    const steps = readTranscriptTailSteps(transcriptPath);
+    const signals = captureTranscriptSignals(steps, convState);
+    if (signals.latestUserStepIndex > convState.lastObservedUserStep) {
+      convState.lastObservedUserStep = signals.latestUserStepIndex;
+      convState.turnReminderCount = 0;
+    }
+
+    const composed = composeHookInjection({
+      probe,
+      signals,
+      l0Overview: options?.includeL0Overview ? loadL0PalaceOverview(palaceRoot) : null,
+      notifyDirtyIndex: options?.notifyDirtyIndex ?? false,
+    });
+    if (composed.injectSteps.length > 0 && signals.shouldInject) {
+      convState.lastRemindedStep = signals.latestStepIndex;
+      convState.turnReminderCount += 1;
+    }
+    saveHookConvState(statePath, conversationId, convState);
+    return composed.injectSteps.length > 0 ? { injectSteps: composed.injectSteps } : {};
+  } catch {
+    return event === 'Stop' ? { decision: 'allow' } : {};
+  }
+}
+
+async function readStdinJson(timeoutMs = 200): Promise<Record<string, unknown>> {
+  try {
+    if (process.stdin.isTTY) return {};
+  } catch {}
+  return new Promise((resolve) => {
+    let raw = '';
+    let done = false;
+    const finish = (text: string): void => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      try {
+        const cleaned = text.replace(/^\uFEFF/, '').trim();
+        resolve(cleaned ? (JSON.parse(cleaned) as Record<string, unknown>) : {});
+      } catch {
+        resolve({});
+      }
+    };
+    const timer = setTimeout(() => finish(raw), timeoutMs);
+    process.stdin.setEncoding('utf8');
+    process.stdin.on('data', (chunk) => {
+      raw += String(chunk);
+    });
+    process.stdin.on('end', () => finish(raw));
+    process.stdin.on('error', () => finish(''));
+    process.stdin.resume();
+  });
+}
+
+async function runHookSelfTest(): Promise<number> {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pcos-hook-selftest-'));
+  try {
+    const incoming = path.join(tmpDir, '05-Inbox', 'incoming');
+    fs.mkdirSync(incoming, { recursive: true });
+    fs.writeFileSync(path.join(incoming, 'capture.md'), '# Note\n', 'utf8');
+    const probe = await probePalaceLazy(tmpDir, { bypassCache: true });
+    if (probe.incomingCount !== 1 || probe.incomingFiles[0] !== 'capture.md') {
+      throw new Error(`Lazy probe self-test failed: ${JSON.stringify(probe)}`);
+    }
+    const statePath = path.join(tmpDir, 'hook-state.json');
+    const pre = await handleHookInvocation('PreInvocation', { palaceRoot: tmpDir, conversationId: 'self-test' }, { statePath });
+    const stop = await handleHookInvocation('Stop', { conversationId: 'self-test' }, { statePath });
+    if (!('injectSteps' in pre) || !('decision' in stop) || stop.decision !== 'allow') {
+      throw new Error('Hook invocation self-test failed');
+    }
+    process.stdout.write(`pcos-antigravity-hook --self-test passed (${probe.elapsedMs.toFixed(2)}ms).\n`);
+    return 0;
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+}
+
+export async function runHookCli(argv: readonly string[] = process.argv.slice(2)): Promise<number> {
+  if (argv.includes('--help') || argv.includes('-h') || argv[0] === 'help') {
+    process.stdout.write('Usage: pcos-antigravity-hook [PreInvocation|Stop] [--self-test] [--help]\n');
+    return 0;
+  }
+  if (argv.includes('--self-test')) {
+    return runHookSelfTest();
+  }
+  const event: HookEventName = argv[0] === 'Stop' ? 'Stop' : 'PreInvocation';
+  const payload = await readStdinJson();
+  const output = await handleHookInvocation(event, payload);
+  process.stdout.write(`${JSON.stringify(output)}\n`);
+  return 0;
+}
+
+const entryArg = process.argv[1];
+const isMain = Boolean(entryArg) && path.resolve(entryArg as string).toLowerCase() === path.resolve(fileURLToPath(import.meta.url)).toLowerCase();
+if (isMain) {
+  const isSelfTest = process.argv.includes('--self-test');
+  runHookCli().then((code) => process.exit(code)).catch((err) => {
+    if (isSelfTest) {
+      process.stderr.write(`${err instanceof Error ? err.message : String(err)}\n`);
+      process.exit(1);
+    }
+    process.stdout.write('{}\n');
+    process.exit(0);
+  });
+}
