@@ -138,7 +138,14 @@ function buildFullDiffPlan(
   extraExcluded: readonly string[]
 ): MountDiffPlan {
   const { files, dirs } = walkMount(mount.root_path, Boolean(mount.schema_adapter), extraExcluded);
-  const plan: MountDiffPlan = { toUpsert: [], toDelete: [], mtimeOnly: [], dirs, replaceAllDirs: true };
+  const plan: MountDiffPlan = {
+    toUpsert: [],
+    toDelete: [],
+    mtimeOnly: [],
+    dirs,
+    replaceAllDirs: true,
+    isFreshMount: existingDocs.size === 0,
+  };
   for (const [relPath, st] of files.entries()) {
     classifySingleFile(path.join(mount.root_path, relPath), relPath, st, existingDocs.get(relPath), plan);
   }
@@ -247,6 +254,56 @@ function loadExistingDocs(db: PalaceDb, mountId: string): Map<string, ExistingDo
   return new Map(rows.map((r) => [r.rel_path, r]));
 }
 
+function loadExistingDocsForPaths(
+  db: PalaceDb,
+  mountId: string,
+  relPaths: readonly string[]
+): Map<string, ExistingDocMeta> {
+  if (relPaths.length === 0) return new Map();
+  const placeholders = relPaths.map(() => '?').join(',');
+  const rows = db.sqlite
+    .prepare(
+      `SELECT rowid, doc_key, rel_path, mtime_ms, size_bytes, sha256
+       FROM documents WHERE mount_id = ? AND rel_path IN (${placeholders})`
+    )
+    .all(mountId, ...relPaths) as unknown as ExistingDocMeta[];
+  return new Map(rows.map((r) => [r.rel_path, r]));
+}
+
+function loadExistingDocsForDirs(
+  db: PalaceDb,
+  mountId: string,
+  dirtyFiles: Set<string>,
+  dirtyDirs: Set<string>
+): Map<string, ExistingDocMeta> {
+  if (dirtyDirs.size === 0 && dirtyFiles.size <= 200) {
+    return loadExistingDocsForPaths(db, mountId, [...dirtyFiles]);
+  }
+  if (!dirtyDirs.has('') && dirtyDirs.size <= 20) {
+    const clauses: string[] = [];
+    const params: string[] = [mountId];
+    for (const dir of dirtyDirs) {
+      const clean = dir.replace(/\/+$/, '');
+      if (!clean) return loadExistingDocs(db, mountId);
+      clauses.push('rel_path LIKE ?');
+      params.push(`${clean}/%`);
+    }
+    if (dirtyFiles.size > 0 && dirtyFiles.size <= 200) {
+      const ph = [...dirtyFiles].map(() => '?').join(',');
+      clauses.push(`rel_path IN (${ph})`);
+      params.push(...dirtyFiles);
+    }
+    const rows = db.sqlite
+      .prepare(
+        `SELECT rowid, doc_key, rel_path, mtime_ms, size_bytes, sha256
+         FROM documents WHERE mount_id = ? AND (${clauses.join(' OR ')})`
+      )
+      .all(...params) as unknown as ExistingDocMeta[];
+    return new Map(rows.map((r) => [r.rel_path, r]));
+  }
+  return loadExistingDocs(db, mountId);
+}
+
 /**
  * Execute `<5ms` lazy incremental sync across all active mounts.
  */
@@ -293,7 +350,8 @@ export async function runLazySync(
       const dirs = new Set(state.dirtyDirs);
       state.dirtyFiles.clear();
       state.dirtyDirs.clear();
-      plan = buildDirtyDiffPlan(mount, loadExistingDocs(db, mount.id), files, dirs, extraExcluded);
+      const existing = loadExistingDocsForDirs(db, mount.id, files, dirs);
+      plan = buildDirtyDiffPlan(mount, existing, files, dirs, extraExcluded);
     } else {
       const docCount = (db.sqlite.prepare('SELECT COUNT(*) AS c FROM documents WHERE mount_id = ?').get(mount.id) as { c: number }).c;
       const dirRows = db.sqlite

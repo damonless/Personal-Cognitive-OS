@@ -25,20 +25,16 @@ export interface MountDiffPlan {
   readonly mtimeOnly: { readonly doc_key: string; readonly mtime_ms: number; readonly size_bytes: number }[];
   readonly dirs: Map<string, number>;
   readonly replaceAllDirs: boolean;
+  readonly isFreshMount?: boolean;
 }
 
-function upsertHydratedDocument(db: PalaceDb, doc: HydratedDocument): void {
-  const prevAtPath = db.sqlite
-    .prepare('SELECT rowid, doc_key FROM documents WHERE mount_id = ? AND rel_path = ?')
-    .get(doc.mount_id, doc.rel_path) as { rowid: number; doc_key: string } | undefined;
-  if (prevAtPath && prevAtPath.doc_key !== doc.doc_key) {
-    db.sqlite.prepare('DELETE FROM docs_fts_u61 WHERE rowid = ?').run(prevAtPath.rowid);
-    db.sqlite.prepare('DELETE FROM docs_fts_tri WHERE rowid = ?').run(prevAtPath.rowid);
-    db.sqlite.prepare('DELETE FROM documents WHERE rowid = ?').run(prevAtPath.rowid);
-  }
-
-  const row = db.sqlite
-    .prepare(
+function prepareUpsertStatements(db: PalaceDb) {
+  return {
+    selectPrevAtPath: db.sqlite.prepare('SELECT rowid, doc_key FROM documents WHERE mount_id = ? AND rel_path = ?'),
+    delFtsU61: db.sqlite.prepare('DELETE FROM docs_fts_u61 WHERE rowid = ?'),
+    delFtsTri: db.sqlite.prepare('DELETE FROM docs_fts_tri WHERE rowid = ?'),
+    delDoc: db.sqlite.prepare('DELETE FROM documents WHERE rowid = ?'),
+    upsertDoc: db.sqlite.prepare(
       `INSERT INTO documents (
         doc_key, mount_id, doc_id, rel_path, zone, type, title, status,
         visibility, editable, policy_level, summary, tags_json, asset_refs_json,
@@ -56,58 +52,79 @@ function upsertHydratedDocument(db: PalaceDb, doc: HydratedDocument): void {
         size_bytes = excluded.size_bytes, sha256 = excluded.sha256,
         updated_at = excluded.updated_at, hydrated = excluded.hydrated
       RETURNING rowid`
-    )
-    .get(
-      doc.doc_key,
-      doc.mount_id,
-      doc.frontmatter.id,
-      doc.rel_path,
-      doc.zone,
-      doc.frontmatter.type,
-      doc.frontmatter.title,
-      doc.frontmatter.status,
-      doc.frontmatter.visibility ?? 'personal',
-      doc.frontmatter.editable ?? 'human-owned',
-      doc.frontmatter.policy_level ?? 'default-preference',
-      doc.frontmatter.summary,
-      JSON.stringify(doc.frontmatter.tags ?? []),
-      JSON.stringify(doc.frontmatter.asset_refs ?? []),
-      JSON.stringify(doc.frontmatter.ext ?? {}),
-      doc.frontmatter.code_anchors && doc.frontmatter.code_anchors.length > 0 ? 1 : 0,
-      JSON.stringify(doc.frontmatter.code_anchors ?? []),
-      Math.trunc(doc.mtime_ms),
-      doc.size_bytes,
-      doc.sha256,
-      doc.frontmatter.updated,
-      doc.hydrated ? 1 : 0
-    ) as { rowid: number };
+    ),
+    delSections: db.sqlite.prepare('DELETE FROM sections WHERE doc_key = ?'),
+    insertSection: db.sqlite.prepare(
+      'INSERT INTO sections (doc_key, heading, level, line_start, line_end) VALUES (?, ?, ?, ?, ?)'
+    ),
+    delEdges: db.sqlite.prepare('DELETE FROM edges WHERE src_doc_key = ?'),
+    insertEdge: db.sqlite.prepare('INSERT OR IGNORE INTO edges (src_doc_key, edge_type, target_ref) VALUES (?, ?, ?)'),
+    insertFtsU61: db.sqlite.prepare(
+      'INSERT INTO docs_fts_u61 (rowid, doc_key, title, summary, tags_text, body) VALUES (?, ?, ?, ?, ?, ?)'
+    ),
+    insertFtsTri: db.sqlite.prepare(
+      'INSERT INTO docs_fts_tri (rowid, doc_key, title, summary, body) VALUES (?, ?, ?, ?, ?)'
+    ),
+  };
+}
 
-  const rowid = row.rowid;
-  db.sqlite.prepare('DELETE FROM sections WHERE doc_key = ?').run(doc.doc_key);
-  const insertSec = db.sqlite.prepare(
-    'INSERT INTO sections (doc_key, heading, level, line_start, line_end) VALUES (?, ?, ?, ?, ?)'
-  );
-  for (const s of extractMarkdownSections(doc.body)) {
-    insertSec.run(doc.doc_key, s.heading, s.level, s.line_start, s.line_end);
+type UpsertStatements = ReturnType<typeof prepareUpsertStatements>;
+
+function upsertHydratedDocument(stmts: UpsertStatements, doc: HydratedDocument, isFreshMount: boolean): void {
+  if (!isFreshMount) {
+    const prevAtPath = stmts.selectPrevAtPath.get(doc.mount_id, doc.rel_path) as
+      | { rowid: number; doc_key: string }
+      | undefined;
+    if (prevAtPath && prevAtPath.doc_key !== doc.doc_key) {
+      stmts.delFtsU61.run(prevAtPath.rowid);
+      stmts.delFtsTri.run(prevAtPath.rowid);
+      stmts.delDoc.run(prevAtPath.rowid);
+    }
   }
 
-  db.sqlite.prepare('DELETE FROM edges WHERE src_doc_key = ?').run(doc.doc_key);
-  const insertEdge = db.sqlite.prepare(
-    'INSERT OR IGNORE INTO edges (src_doc_key, edge_type, target_ref) VALUES (?, ?, ?)'
-  );
+  const row = stmts.upsertDoc.get(
+    doc.doc_key,
+    doc.mount_id,
+    doc.frontmatter.id,
+    doc.rel_path,
+    doc.zone,
+    doc.frontmatter.type,
+    doc.frontmatter.title,
+    doc.frontmatter.status,
+    doc.frontmatter.visibility ?? 'personal',
+    doc.frontmatter.editable ?? 'human-owned',
+    doc.frontmatter.policy_level ?? 'default-preference',
+    doc.frontmatter.summary,
+    JSON.stringify(doc.frontmatter.tags ?? []),
+    JSON.stringify(doc.frontmatter.asset_refs ?? []),
+    JSON.stringify(doc.frontmatter.ext ?? {}),
+    doc.frontmatter.code_anchors && doc.frontmatter.code_anchors.length > 0 ? 1 : 0,
+    JSON.stringify(doc.frontmatter.code_anchors ?? []),
+    Math.trunc(doc.mtime_ms),
+    doc.size_bytes,
+    doc.sha256,
+    doc.frontmatter.updated,
+    doc.hydrated ? 1 : 0
+  ) as { rowid: number };
+
+  const rowid = row.rowid;
+  if (!isFreshMount) stmts.delSections.run(doc.doc_key);
+  for (const s of extractMarkdownSections(doc.body)) {
+    stmts.insertSection.run(doc.doc_key, s.heading, s.level, s.line_start, s.line_end);
+  }
+
+  if (!isFreshMount) stmts.delEdges.run(doc.doc_key);
   for (const e of extractDocumentEdges(doc)) {
-    insertEdge.run(doc.doc_key, e.edge_type, e.target_ref);
+    stmts.insertEdge.run(doc.doc_key, e.edge_type, e.target_ref);
   }
 
   const tagsText = buildSearchableTagsText(doc);
-  db.sqlite.prepare('DELETE FROM docs_fts_u61 WHERE rowid = ?').run(rowid);
-  db.sqlite.prepare('DELETE FROM docs_fts_tri WHERE rowid = ?').run(rowid);
-  db.sqlite
-    .prepare('INSERT INTO docs_fts_u61 (rowid, doc_key, title, summary, tags_text, body) VALUES (?, ?, ?, ?, ?, ?)')
-    .run(rowid, doc.doc_key, doc.frontmatter.title, doc.frontmatter.summary, tagsText, doc.body);
-  db.sqlite
-    .prepare('INSERT INTO docs_fts_tri (rowid, doc_key, title, summary, body) VALUES (?, ?, ?, ?, ?)')
-    .run(rowid, doc.doc_key, doc.frontmatter.title, doc.frontmatter.summary, `${tagsText}\n${doc.body}`);
+  if (!isFreshMount) {
+    stmts.delFtsU61.run(rowid);
+    stmts.delFtsTri.run(rowid);
+  }
+  stmts.insertFtsU61.run(rowid, doc.doc_key, doc.frontmatter.title, doc.frontmatter.summary, tagsText, doc.body);
+  stmts.insertFtsTri.run(rowid, doc.doc_key, doc.frontmatter.title, doc.frontmatter.summary, `${tagsText}\n${doc.body}`);
 }
 
 export function commitMountPlan(
@@ -150,12 +167,17 @@ export function commitMountPlan(
       db.sqlite.prepare('DELETE FROM docs_fts_tri WHERE rowid = ?').run(del.rowid);
       db.sqlite.prepare('DELETE FROM documents WHERE rowid = ?').run(del.rowid);
     }
-    for (const m of plan.mtimeOnly) {
-      db.sqlite
-        .prepare('UPDATE documents SET mtime_ms = ?, size_bytes = ? WHERE doc_key = ?')
-        .run(m.mtime_ms, m.size_bytes, m.doc_key);
+    if (plan.mtimeOnly.length > 0) {
+      const updateMtime = db.sqlite.prepare('UPDATE documents SET mtime_ms = ?, size_bytes = ? WHERE doc_key = ?');
+      for (const m of plan.mtimeOnly) {
+        updateMtime.run(m.mtime_ms, m.size_bytes, m.doc_key);
+      }
     }
-    for (const doc of hydratedDocs) upsertHydratedDocument(db, doc);
+    if (hydratedDocs.length > 0) {
+      const stmts = prepareUpsertStatements(db);
+      const isFresh = Boolean(plan.isFreshMount);
+      for (const doc of hydratedDocs) upsertHydratedDocument(stmts, doc, isFresh);
+    }
 
     if (plan.replaceAllDirs) db.sqlite.prepare('DELETE FROM mount_dirs WHERE mount_id = ?').run(mount.id);
     const upsertDir = db.sqlite.prepare(

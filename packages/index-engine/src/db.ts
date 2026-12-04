@@ -7,6 +7,8 @@ const PALACE_DDL = `
 PRAGMA journal_mode = WAL;
 PRAGMA synchronous = NORMAL;
 PRAGMA foreign_keys = ON;
+PRAGMA temp_store = MEMORY;
+PRAGMA cache_size = -32000;
 
 CREATE TABLE IF NOT EXISTS meta (
   key TEXT PRIMARY KEY,
@@ -90,6 +92,7 @@ CREATE VIRTUAL TABLE IF NOT EXISTS docs_fts_tri USING fts5(
 
 CREATE INDEX IF NOT EXISTS idx_docs_zone_status ON documents(zone, status);
 CREATE INDEX IF NOT EXISTS idx_docs_mount_mtime ON documents(mount_id, mtime_ms);
+CREATE INDEX IF NOT EXISTS idx_docs_updated_at ON documents(updated_at DESC);
 CREATE INDEX IF NOT EXISTS idx_sections_doc ON sections(doc_key);
 CREATE INDEX IF NOT EXISTS idx_edges_target ON edges(edge_type, target_ref);
 `;

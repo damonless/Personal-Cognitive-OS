@@ -174,6 +174,63 @@ function loadCandidateDocs(db: PalaceDb, docKeys?: readonly string[]): Map<strin
   return new Map(rows.map((r) => [r.doc_key, r]));
 }
 
+function loadSubstringCandidateDocs(db: PalaceDb, terms: readonly string[]): Map<string, CandidateDoc> {
+  const normalized = [...new Set(terms.map((t) => t.trim().toLowerCase()).filter(Boolean))];
+  if (normalized.length === 0) return new Map();
+  const termConds: string[] = [];
+  const params: string[] = [];
+  for (const term of normalized) {
+    termConds.push(
+      `(instr(lower(d.title), ?) > 0 OR instr(lower(d.doc_id), ?) > 0 OR instr(lower(d.summary), ?) > 0 OR instr(lower(d.rel_path), ?) > 0 OR instr(lower(COALESCE(u.tags_text, '')), ?) > 0 OR instr(lower(COALESCE(u.body, '')), ?) > 0)`
+    );
+    params.push(term, term, term, term, term, term);
+  }
+  const sql = `
+    SELECT d.rowid, d.doc_key, d.mount_id, d.doc_id, d.rel_path, d.zone, d.type, d.title,
+           d.status, d.summary, d.tags_json, d.ext_json, d.updated_at, m.ring,
+           COALESCE(u.tags_text, '') AS tags_text, COALESCE(u.body, '') AS body
+    FROM documents d
+    JOIN mounts m ON m.mount_id = d.mount_id
+    LEFT JOIN docs_fts_u61 u ON u.rowid = d.rowid
+    WHERE ${termConds.join(' OR ')}
+  `;
+  const rows = db.sqlite.prepare(sql).all(...params) as unknown as CandidateDoc[];
+  return new Map(rows.map((r) => [r.doc_key, r]));
+}
+
+function loadRecentDocs(db: PalaceDb, opts: SearchOptions, limit: number): CandidateDoc[] {
+  const where: string[] = [];
+  const params: (string | number)[] = [];
+  if (opts.rings && opts.rings.length > 0) {
+    where.push(`m.ring IN (${opts.rings.map(() => '?').join(',')})`);
+    params.push(...opts.rings);
+  }
+  if (opts.mounts && opts.mounts.length > 0) {
+    where.push(`d.mount_id IN (${opts.mounts.map(() => '?').join(',')})`);
+    params.push(...opts.mounts);
+  }
+  if (opts.statuses && opts.statuses.length > 0) {
+    where.push(`d.status IN (${opts.statuses.map(() => '?').join(',')})`);
+    params.push(...opts.statuses);
+  }
+  const needBody = opts.level === 'L1';
+  const hasSecondaryFilter = Boolean((opts.types && opts.types.length > 0) || opts.extFilter);
+  const limitSql = hasSecondaryFilter ? '' : ' LIMIT ?';
+  if (!hasSecondaryFilter) params.push(limit);
+
+  const sql = `
+    SELECT d.rowid, d.doc_key, d.mount_id, d.doc_id, d.rel_path, d.zone, d.type, d.title,
+           d.status, d.summary, d.tags_json, d.ext_json, d.updated_at, m.ring,
+           ${needBody ? "COALESCE(u.tags_text, '') AS tags_text, COALESCE(u.body, '') AS body" : "'' AS tags_text, '' AS body"}
+    FROM documents d
+    JOIN mounts m ON m.mount_id = d.mount_id
+    ${needBody ? 'LEFT JOIN docs_fts_u61 u ON u.rowid = d.rowid' : ''}
+    ${where.length > 0 ? `WHERE ${where.join(' AND ')}` : ''}
+    ORDER BY d.updated_at DESC${limitSql}
+  `;
+  return db.sqlite.prepare(sql).all(...params) as unknown as CandidateDoc[];
+}
+
 function scoreCandidates(
   db: PalaceDb,
   nq: NormalizedQuery,
@@ -197,10 +254,15 @@ function scoreCandidates(
 
   const candidateKeys = new Set<string>([...u61Norm.keys(), ...triNorm.keys(), ...lexNorm.keys()]);
   const needScan = nq.needsShortCjkFallback || candidateKeys.size < limit;
-  const docs = needScan ? loadCandidateDocs(db) : loadCandidateDocs(db, [...candidateKeys]);
+  const cjkTerms = nq.shortCjkTerms.length > 0 ? nq.shortCjkTerms : nq.rawTerms;
+  const docs = candidateKeys.size > 0 ? loadCandidateDocs(db, [...candidateKeys]) : new Map<string, CandidateDoc>();
+  if (needScan) {
+    for (const [k, v] of loadSubstringCandidateDocs(db, cjkTerms)) {
+      if (!docs.has(k)) docs.set(k, v);
+    }
+  }
 
   const scored: { doc: CandidateDoc; score: number }[] = [];
-  const cjkTerms = nq.shortCjkTerms.length > 0 ? nq.shortCjkTerms : nq.rawTerms;
   for (const doc of docs.values()) {
     const sU61 = u61Norm.get(doc.doc_key) ?? 0;
     const sTri = triNorm.get(doc.doc_key) ?? 0;
@@ -249,10 +311,10 @@ export function executeSearch(db: PalaceDb, opts: SearchOptions): SearchOutput {
   let nq: NormalizedQuery | null = null;
 
   if (!query) {
-    const docs = [...loadCandidateDocs(db).values()]
-      .sort((a, b) => b.updated_at.localeCompare(a.updated_at))
-      .map((doc) => ({ doc, score: STATUS_WEIGHT[doc.status] * RING_WEIGHT[doc.ring] }));
-    ranked = docs;
+    ranked = loadRecentDocs(db, opts, limit).map((doc) => ({
+      doc,
+      score: STATUS_WEIGHT[doc.status] * RING_WEIGHT[doc.ring],
+    }));
   } else {
     nq = normalizeQuery(query, opts.lexicon ?? DEFAULT_LEXICON);
     ranked = scoreCandidates(db, nq, limit).ranked;
