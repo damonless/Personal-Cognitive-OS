@@ -20,6 +20,12 @@ import {
   type SyncSkippedError,
 } from './lazy-sync.js';
 import { compileLexiconConfig, DEFAULT_LEXICON, type CompiledLexicon } from './lexicon.js';
+import {
+  assertFederatedSearchAllowed,
+  fitFederatedResultsToBudget,
+  makeOfflineFederatedNotice,
+  type FederatedSearchProvider,
+} from './federated.js';
 import { executeSearch, type SearchOptions } from './search.js';
 
 export interface IndexEngineOptions {
@@ -29,6 +35,7 @@ export interface IndexEngineOptions {
   readonly lexicon?: CompiledLexicon;
   readonly excludedPrefixes?: readonly string[];
   readonly strictConfidentiality?: boolean;
+  readonly federatedProvider?: FederatedSearchProvider;
 }
 
 /**
@@ -42,6 +49,7 @@ export class IndexEngine {
   private readonly lexicon: CompiledLexicon;
   private readonly excludedPrefixes: readonly string[];
   private readonly strictConfidentiality: boolean;
+  private readonly federatedProvider: FederatedSearchProvider | undefined;
 
   private constructor(palace: PalaceFs, db: PalaceDb, opts: IndexEngineOptions) {
     this.palace = palace;
@@ -50,6 +58,7 @@ export class IndexEngine {
     this.lexicon = opts.lexicon ?? DEFAULT_LEXICON;
     this.excludedPrefixes = opts.excludedPrefixes ?? [];
     this.strictConfidentiality = opts.strictConfidentiality !== false;
+    this.federatedProvider = opts.federatedProvider;
   }
 
   static open(palaceRoot: string, opts: IndexEngineOptions = {}): IndexEngine {
@@ -80,12 +89,45 @@ export class IndexEngine {
   }
 
   async search(opts: SearchOptions): Promise<SearchOutput> {
+    let federatedPolicy: 'allowed' | 'disabled' | null = null;
+    if (opts.include_federated) {
+      federatedPolicy = assertFederatedSearchAllowed(this.palace, {
+        ...(opts.visibility !== undefined ? { visibility: opts.visibility } : {}),
+        ...(opts.mounts !== undefined ? { mounts: opts.mounts } : {}),
+        ...(opts.rings !== undefined ? { rings: opts.rings } : {}),
+      });
+    }
+
     const syncRes = await this.sync();
-    return executeSearch(this.db, {
+    const localOut = executeSearch(this.db, {
       ...opts,
       lexicon: opts.lexicon ?? this.lexicon,
       lazySyncMs: syncRes.lazy_sync_ms,
     });
+
+    if (!opts.include_federated) {
+      return localOut;
+    }
+    if (federatedPolicy !== 'allowed' || opts.level !== 'L1' || !opts.query?.trim()) {
+      return fitFederatedResultsToBudget(localOut, []);
+    }
+
+    const provider = opts.federatedProvider ?? this.federatedProvider;
+    if (!provider) {
+      return fitFederatedResultsToBudget(localOut, [
+        makeOfflineFederatedNotice('No federated gdrive:// provider configured (offline_uri)'),
+      ] as unknown as Record<string, unknown>[]);
+    }
+
+    const outcome = await provider.search({
+      query: opts.query.trim(),
+      limit: Math.max(1, Math.min(opts.limit ?? 10, 20)),
+    });
+    const fedItems =
+      outcome.status === 'offline_uri'
+        ? ([makeOfflineFederatedNotice(outcome.warning)] as unknown as Record<string, unknown>[])
+        : (outcome.hits as unknown as Record<string, unknown>[]);
+    return fitFederatedResultsToBudget(localOut, fedItems);
   }
 
   getDocument(docKeyOrId: string): IndexedDocumentRow | null {
@@ -139,6 +181,23 @@ export {
   type SectionRecord,
 } from './markdown-extract.js';
 export { estimateTokens, executeSearch, type SearchOptions } from './search.js';
+export {
+  GdriveFederatedProvider,
+  assertFederatedSearchAllowed,
+  buildDriveFullTextQuery,
+  fitFederatedResultsToBudget,
+  makeOfflineFederatedNotice,
+  parseGdriveFullTextOutput,
+  type FederatedBackendTool,
+  type FederatedL1Hit,
+  type FederatedProcessExecutor,
+  type FederatedProcessRequest,
+  type FederatedProcessResult,
+  type FederatedSearchOutcome,
+  type FederatedSearchProvider,
+  type FederatedSearchRequest,
+  type GdriveFederatedProviderOptions,
+} from './federated.js';
 export {
   getDocument,
   getInboundEdges,

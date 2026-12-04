@@ -1,11 +1,14 @@
-import type { DocStatus, Ring, SearchInput, SearchOutput } from '@pcos/contracts';
+import type { DocStatus, Ring, SearchInput, SearchOutput, Visibility } from '@pcos/contracts';
 import type { PalaceDb } from './db.js';
+import type { FederatedSearchProvider } from './federated.js';
 import { DEFAULT_LEXICON, normalizeQuery, type CompiledLexicon, type NormalizedQuery } from './lexicon.js';
 
 export interface SearchOptions extends SearchInput {
   readonly extFilter?: Readonly<Record<string, string>>;
   readonly lexicon?: CompiledLexicon;
   readonly lazySyncMs?: number;
+  readonly visibility?: Visibility;
+  readonly federatedProvider?: FederatedSearchProvider;
 }
 
 interface CandidateDoc {

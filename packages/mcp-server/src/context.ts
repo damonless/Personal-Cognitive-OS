@@ -11,9 +11,18 @@ import {
 } from '@pcos/contracts';
 import { CuratorEngine, toPreferenceCards, type CuratorEngineOptions } from '@pcos/curator';
 import { type HostSyncUndoResult, type SyncResult } from '@pcos/host-sync';
-import { estimateTokens } from '@pcos/index-engine';
+import {
+  GdriveFederatedProvider,
+  estimateTokens,
+  type FederatedSearchProvider,
+} from '@pcos/index-engine';
 import { parsePcosYaml } from '@pcos/palace-fs';
-import { ToolSandbox, type RegisteredToolSpec } from '@pcos/runtime-exec';
+import {
+  ToolSandbox,
+  createFederatedCommandExecutor,
+  type FederatedExecutorOptions,
+  type RegisteredToolSpec,
+} from '@pcos/runtime-exec';
 
 const QUALIFIED_ID_RE = /^([a-z0-9][a-z0-9-]*:)?[a-z0-9][a-z0-9._-]{1,127}$/;
 
@@ -23,6 +32,8 @@ export interface McpServerOptions {
   readonly sandbox?: ToolSandbox;
   readonly kitRoots?: readonly string[];
   readonly registeredTools?: readonly RegisteredToolSpec[];
+  readonly federatedProvider?: FederatedSearchProvider;
+  readonly federatedExecutorOptions?: FederatedExecutorOptions;
   readonly serverName?: string;
   readonly serverVersion?: string;
 }
@@ -31,6 +42,7 @@ export interface McpRuntimeContext {
   readonly palaceRoot: string;
   readonly curator: CuratorEngine;
   readonly sandbox: ToolSandbox;
+  readonly federatedProvider: FederatedSearchProvider;
   readonly serverName: string;
   readonly serverVersion: string;
   syncHostPreferences(targets?: readonly HostTarget[]): Promise<readonly SyncResult[]>;
@@ -95,10 +107,18 @@ export function createMcpRuntimeContext(options: McpServerOptions): McpRuntimeCo
     registerKitsFromRoots(sandbox, [resolveBuiltInKitsRoot()], manifestKits, true);
   }
 
+  const federatedProvider =
+    options.federatedProvider ??
+    new GdriveFederatedProvider({
+      palace: curator.context.index.palace,
+      executor: createFederatedCommandExecutor(options.federatedExecutorOptions),
+    });
+
   return {
     palaceRoot: curator.context.palaceRoot,
     curator,
     sandbox,
+    federatedProvider,
     serverName: options.serverName ?? 'pcos-mcp-server',
     serverVersion: options.serverVersion ?? '0.1.0',
     async syncHostPreferences(targets?: readonly HostTarget[]): Promise<readonly SyncResult[]> {

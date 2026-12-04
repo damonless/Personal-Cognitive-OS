@@ -50,3 +50,13 @@ export {
   detectCorrectionSignals,
   stripCodeAndTechnicalNoise,
 } from './correction-detector.js';
+
+export {
+  DEFAULT_FEDERATED_ALLOWED_BINS,
+  createFederatedCommandExecutor,
+} from './federated-runner.js';
+export type {
+  FederatedCommandRequest,
+  FederatedCommandResult,
+  FederatedExecutorOptions,
+} from './federated-runner.js';

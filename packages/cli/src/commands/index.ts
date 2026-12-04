@@ -46,6 +46,8 @@ export async function runSearchCommand(args: ParsedCliArgs, cwd: string): Promis
   const level = levelRaw === 'L0' ? 'L0' : 'L1';
   const rings = getListFlag(args.flags, 'ring', 'rings') as Ring[];
   const types = getListFlag(args.flags, 'type', 'types');
+  const mounts = getListFlag(args.flags, 'mount', 'mounts');
+  const includeFederated = getBoolFlag(args.flags, 'federated', 'include-federated');
   const limitRaw = Number.parseInt(getStringFlag(args.flags, 'limit') ?? '10', 10);
   const limit = Number.isFinite(limitRaw) && limitRaw >= 1 && limitRaw <= 50 ? limitRaw : 10;
   const rebuild = getBoolFlag(args.flags, 'rebuild');
@@ -58,6 +60,8 @@ export async function runSearchCommand(args: ParsedCliArgs, cwd: string): Promis
       ...(query ? { query } : {}),
       ...(rings.length > 0 ? { rings } : {}),
       ...(types.length > 0 ? { types } : {}),
+      ...(mounts.length > 0 ? { mounts } : {}),
+      ...(includeFederated ? { include_federated: true } : {}),
       limit,
     });
     const rows = out.results.map((r) => [
