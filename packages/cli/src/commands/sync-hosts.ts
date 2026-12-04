@@ -1,8 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { PcosError, type HostId, type HostTarget } from '@pcos/contracts';
+import { HOST_IDS, PcosError, type HostId, type HostTarget } from '@pcos/contracts';
 import { CuratorEngine, toPreferenceCards } from '@pcos/curator';
 import {
+  MarkerFileHostAdapter,
   PCOS_MARKER_END,
   checkRing3Workspace,
   findManagedMarkerBlock,
@@ -12,6 +13,8 @@ import {
 import { getBoolFlag, getStringFlag, resolvePalaceRoot, type ParsedCliArgs } from '../args.js';
 import { CLI_EXIT_CODES, type CliCommandOutcome } from '../output.js';
 
+const HOST_ID_SET: ReadonlySet<string> = new Set(HOST_IDS);
+
 async function checkHostPreferenceDrift(
   curator: CuratorEngine,
   targets: readonly HostTarget[]
@@ -20,6 +23,15 @@ async function checkHostPreferenceDrift(
   const expectedBlock = renderPreferenceBlock(cards);
   const driftedPaths: string[] = [];
   for (const target of targets) {
+    const adapter = curator.context.hostRegistry.has(target.host_id)
+      ? curator.context.hostRegistry.get(target.host_id)
+      : null;
+    if (adapter instanceof MarkerFileHostAdapter) {
+      if (await adapter.checkPreferenceDrift(cards, target)) {
+        driftedPaths.push(target.target_path);
+      }
+      continue;
+    }
     if (!fs.existsSync(target.target_path)) {
       driftedPaths.push(target.target_path);
       continue;
@@ -44,7 +56,14 @@ async function checkHostPreferenceDrift(
 export async function runSyncHostsCommand(args: ParsedCliArgs, cwd: string): Promise<CliCommandOutcome> {
   const palaceRoot = resolvePalaceRoot(args.flags, cwd);
   const checkOnly = getBoolFlag(args.flags, 'check');
-  const hostId = (getStringFlag(args.flags, 'host') ?? 'antigravity') as HostId;
+  const rawHostFlag = getStringFlag(args.flags, 'host');
+  if (rawHostFlag !== undefined && !HOST_ID_SET.has(rawHostFlag)) {
+    throw new PcosError(
+      'PCOS_ERR_SCHEMA_INVALID',
+      `Unknown host "${rawHostFlag}". Valid hosts: ${HOST_IDS.join(', ')}`
+    );
+  }
+  const hostId = (rawHostFlag ?? 'antigravity') as HostId;
   const explicitTarget = getStringFlag(args.flags, 'target');
   const repoDir = getStringFlag(args.flags, 'repo');
   const kitSource = getStringFlag(args.flags, 'kit-source');
@@ -60,7 +79,11 @@ export async function runSyncHostsCommand(args: ParsedCliArgs, cwd: string): Pro
   });
 
   try {
-    const hostTargets = explicitTargets ?? curator.context.hostTargets;
+    const hostTargets =
+      explicitTargets ??
+      (rawHostFlag !== undefined
+        ? curator.context.hostTargets.filter((t) => t.host_id === hostId)
+        : curator.context.hostTargets);
 
     if (checkOnly) {
       const driftedPaths: string[] = [];

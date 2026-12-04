@@ -25,6 +25,24 @@ export interface TruncateManagedResult {
   readonly truncated: boolean;
 }
 
+export interface PreferenceBudgetOptions {
+  readonly maxChars?: number;
+  readonly maxTokens?: number;
+}
+
+export interface RenderedBudgetBlock {
+  readonly block: string;
+  readonly truncated: boolean;
+  readonly tokenEstimate: number;
+  readonly charCount: number;
+  readonly droppedCount: number;
+  readonly compactedCount: number;
+}
+
+export function estimatePreferenceTokens(text: string): number {
+  return Math.ceil(Buffer.byteLength(text, 'utf8') / 3);
+}
+
 function normalizeLf(text: string): string {
   return text.replace(/\r\n/g, '\n');
 }
@@ -72,30 +90,35 @@ function sortPreferenceCards(cards: readonly PreferenceCard[]): PreferenceCard[]
   });
 }
 
+function renderCardSection(card: PreferenceCard, compactBody = false): string {
+  const lines = [
+    `### [${card.policy_level}] ${card.title} (\`${card.doc_key}\`)`,
+    `- Summary: ${card.summary.trim()}`,
+  ];
+  const body = compactBody ? '' : normalizeLf(card.body).trim();
+  if (body) {
+    lines.push(body);
+  }
+  return lines.join('\n');
+}
+
+function wrapManagedSections(sections: readonly string[], notice?: string): string {
+  const parts = [PCOS_MARKER_BEGIN, '## PCOS Managed Preferences', '', sections.join('\n\n')];
+  if (notice) {
+    parts.push('', notice);
+  }
+  parts.push(PCOS_MARKER_END);
+  return parts.join('\n');
+}
+
 /**
  * Deterministically render preference cards into a PCOS-managed Markdown block.
  */
 export function renderPreferenceBlock(cards: readonly PreferenceCard[]): string {
   if (cards.length === 0) return '';
   const sorted = sortPreferenceCards(cards);
-  const sections = sorted.map((card) => {
-    const lines = [
-      `### [${card.policy_level}] ${card.title} (\`${card.doc_key}\`)`,
-      `- Summary: ${card.summary.trim()}`,
-    ];
-    const body = normalizeLf(card.body).trim();
-    if (body) {
-      lines.push(body);
-    }
-    return lines.join('\n');
-  });
-  return [
-    PCOS_MARKER_BEGIN,
-    '## PCOS Managed Preferences',
-    '',
-    sections.join('\n\n'),
-    PCOS_MARKER_END,
-  ].join('\n');
+  const sections = sorted.map((card) => renderCardSection(card, false));
+  return wrapManagedSections(sections);
 }
 
 /**
@@ -177,4 +200,164 @@ export function truncateManagedBlockToChars(
     head = head.slice(0, lastNewline);
   }
   return { block: `${head.trimEnd()}${suffix}`, truncated: true };
+}
+
+function fitsBudget(text: string, opts?: PreferenceBudgetOptions): boolean {
+  const trimmedLen = text.trim().length;
+  if (opts?.maxChars !== undefined && trimmedLen > opts.maxChars) {
+    return false;
+  }
+  if (opts?.maxTokens !== undefined && estimatePreferenceTokens(text) > opts.maxTokens) {
+    return false;
+  }
+  return true;
+}
+
+function truncateBlockToTokenBudget(managedBlock: string, maxTokens: number): string {
+  const normalized = normalizeLf(managedBlock).trim();
+  if (!normalized || estimatePreferenceTokens(normalized) <= maxTokens) {
+    return normalized;
+  }
+  const minWrapper = `${PCOS_MARKER_BEGIN}\n${PCOS_MARKER_END}`;
+  if (estimatePreferenceTokens(`${minWrapper}\n`) > maxTokens) {
+    return '';
+  }
+  const suffix = `\n...(truncated to fit ${maxTokens}-token limit)\n${PCOS_MARKER_END}`;
+  let low = PCOS_MARKER_BEGIN.length;
+  let high = normalized.length;
+  let best = minWrapper;
+  while (low <= high) {
+    const mid = (low + high) >> 1;
+    let head = normalized.slice(0, mid);
+    const lastNewline = head.lastIndexOf('\n');
+    if (lastNewline > PCOS_MARKER_BEGIN.length + 10) {
+      head = head.slice(0, lastNewline);
+    }
+    const candidate = `${head.trimEnd()}${suffix}`;
+    if (estimatePreferenceTokens(candidate) <= maxTokens) {
+      best = candidate;
+      low = mid + 1;
+    } else {
+      high = mid - 1;
+    }
+  }
+  return best;
+}
+
+/**
+ * Render preference cards with priority-preserving budget trimming:
+ * 1) compact trailing `default-preference` bodies,
+ * 2) drop trailing `default-preference` cards,
+ * 3) compact `hard-invariant` bodies and truncate on clean line boundaries.
+ */
+export function renderPreferenceBlockWithBudget(
+  cards: readonly PreferenceCard[],
+  options?: PreferenceBudgetOptions
+): RenderedBudgetBlock {
+  if (cards.length === 0) {
+    return { block: '', truncated: false, tokenEstimate: 0, charCount: 0, droppedCount: 0, compactedCount: 0 };
+  }
+  const sorted = sortPreferenceCards(cards);
+  const full = wrapManagedSections(sorted.map((c) => renderCardSection(c, false)));
+  if (fitsBudget(full, options)) {
+    return {
+      block: full,
+      truncated: false,
+      tokenEstimate: estimatePreferenceTokens(full),
+      charCount: full.length,
+      droppedCount: 0,
+      compactedCount: 0,
+    };
+  }
+
+  const compacted = new Array<boolean>(sorted.length).fill(false);
+  let compactedCount = 0;
+
+  // Cascade 1: compact default-preference cards from lowest priority backward
+  for (let i = sorted.length - 1; i >= 0; i -= 1) {
+    const card = sorted[i]!;
+    if (card.policy_level !== 'default-preference' || !normalizeLf(card.body).trim()) continue;
+    compacted[i] = true;
+    compactedCount += 1;
+    const candidate = wrapManagedSections(sorted.map((c, idx) => renderCardSection(c, compacted[idx])));
+    if (fitsBudget(candidate, options)) {
+      return {
+        block: candidate,
+        truncated: true,
+        tokenEstimate: estimatePreferenceTokens(candidate),
+        charCount: candidate.length,
+        droppedCount: 0,
+        compactedCount,
+      };
+    }
+  }
+
+  // Cascade 2: drop trailing default-preference cards
+  let keptCount = sorted.length;
+  let droppedCount = 0;
+  while (keptCount > 0 && sorted[keptCount - 1]!.policy_level === 'default-preference') {
+    keptCount -= 1;
+    droppedCount += 1;
+    const notice = `_... (trimmed ${droppedCount} lower-priority card(s) to fit host budget)_`;
+    const keptSections = sorted.slice(0, keptCount).map((c, idx) => renderCardSection(c, compacted[idx]));
+    const candidate =
+      keptSections.length > 0
+        ? wrapManagedSections(keptSections, notice)
+        : [PCOS_MARKER_BEGIN, '## PCOS Managed Preferences', '', notice, PCOS_MARKER_END].join('\n');
+    if (fitsBudget(candidate, options)) {
+      return {
+        block: candidate,
+        truncated: true,
+        tokenEstimate: estimatePreferenceTokens(candidate),
+        charCount: candidate.length,
+        droppedCount,
+        compactedCount,
+      };
+    }
+  }
+
+  // Cascade 3: compact hard-invariant cards from the end, then line-truncate
+  for (let i = keptCount - 1; i >= 0; i -= 1) {
+    const card = sorted[i]!;
+    if (compacted[i] || !normalizeLf(card.body).trim()) continue;
+    compacted[i] = true;
+    compactedCount += 1;
+    const notice =
+      droppedCount > 0 ? `_... (trimmed ${droppedCount} lower-priority card(s) to fit host budget)_` : undefined;
+    const candidate = wrapManagedSections(
+      sorted.slice(0, keptCount).map((c, idx) => renderCardSection(c, compacted[idx])),
+      notice
+    );
+    if (fitsBudget(candidate, options)) {
+      return {
+        block: candidate,
+        truncated: true,
+        tokenEstimate: estimatePreferenceTokens(candidate),
+        charCount: candidate.length,
+        droppedCount,
+        compactedCount,
+      };
+    }
+  }
+
+  const notice =
+    droppedCount > 0 ? `_... (trimmed ${droppedCount} lower-priority card(s) to fit host budget)_` : undefined;
+  let block = wrapManagedSections(
+    sorted.slice(0, keptCount).map((c, idx) => renderCardSection(c, compacted[idx])),
+    notice
+  );
+  if (options?.maxChars !== undefined && block.length > options.maxChars) {
+    block = truncateManagedBlockToChars(block, options.maxChars).block.trim();
+  }
+  if (options?.maxTokens !== undefined && block && estimatePreferenceTokens(block) > options.maxTokens) {
+    block = truncateBlockToTokenBudget(block, options.maxTokens);
+  }
+  return {
+    block,
+    truncated: true,
+    tokenEstimate: block ? estimatePreferenceTokens(block) : 0,
+    charCount: block.length,
+    droppedCount,
+    compactedCount,
+  };
 }
