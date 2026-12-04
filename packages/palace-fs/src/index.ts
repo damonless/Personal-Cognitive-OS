@@ -35,19 +35,32 @@ export class PalaceFs {
     return new PalaceFs(loadPalaceConfig(palaceRoot, options));
   }
 
-  readDocument(mountId: string, relPath: string): HydratedDocument {
+  readDocument(
+    mountId: string,
+    relPath: string,
+    preloaded?: { readonly rawBuf: Buffer; readonly mtimeMs: number; readonly size: number }
+  ): HydratedDocument {
     const mount = this.config.registry.get(mountId);
     const { absPath, posixRelPath } = resolveContainedPath(mount.root_path, relPath);
     let rawBuf: Buffer;
-    let stat: fs.Stats;
-    try {
-      rawBuf = fs.readFileSync(absPath);
-      stat = fs.statSync(absPath);
-    } catch (err) {
-      if ((err as NodeJS.ErrnoException)?.code === 'ENOENT') {
-        throw new PcosError('PCOS_ERR_NOT_FOUND', `Document not found: ${mountId}:${posixRelPath}`);
+    let mtimeMs: number;
+    let sizeBytes: number;
+    if (preloaded) {
+      rawBuf = preloaded.rawBuf;
+      mtimeMs = preloaded.mtimeMs;
+      sizeBytes = preloaded.size;
+    } else {
+      try {
+        rawBuf = fs.readFileSync(absPath);
+        const stat = fs.statSync(absPath);
+        mtimeMs = stat.mtimeMs;
+        sizeBytes = stat.size;
+      } catch (err) {
+        if ((err as NodeJS.ErrnoException)?.code === 'ENOENT') {
+          throw new PcosError('PCOS_ERR_NOT_FOUND', `Document not found: ${mountId}:${posixRelPath}`);
+        }
+        throw err;
       }
-      throw err;
     }
     const sha256 = computeSha256(rawBuf);
     const { frontmatter: parsedFm, body } = splitFrontmatter(rawBuf.toString('utf8'));
@@ -55,7 +68,7 @@ export class PalaceFs {
       mountId: mount.id,
       relPath: posixRelPath,
       body,
-      mtimeMs: stat.mtimeMs,
+      mtimeMs,
       mountVisibility: mount.visibility,
       ...(this.config.localBinding?.bindings ? { bindings: this.config.localBinding.bindings } : {}),
     };
@@ -83,8 +96,8 @@ export class PalaceFs {
       frontmatter,
       body,
       sha256,
-      mtime_ms: stat.mtimeMs,
-      size_bytes: stat.size,
+      mtime_ms: mtimeMs,
+      size_bytes: sizeBytes,
       hydrated,
     };
   }

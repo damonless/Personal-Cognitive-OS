@@ -334,7 +334,7 @@ export async function runLazySync(
     }
 
     if (plan && (plan.toUpsert.length > 0 || plan.toDelete.length > 0 || plan.mtimeOnly.length > 0 || isInitial)) {
-      const stats = commitMountPlan(db, palace, mount, plan, strictConfidentiality, skipped);
+      const stats = await commitMountPlan(db, palace, mount, plan, strictConfidentiality, skipped);
       totalUpserted += stats.upserted;
       totalDeleted += stats.deleted;
       totalHashNoop += stats.hashNoop;
@@ -347,7 +347,7 @@ export async function runLazySync(
   if (coldMounts.length > 0) {
     for (const { mount, plan } of await checkColdMountsBatch(db, coldMounts, extraExcluded)) {
       if (plan && (plan.toUpsert.length > 0 || plan.toDelete.length > 0 || plan.mtimeOnly.length > 0)) {
-        const stats = commitMountPlan(db, palace, mount, plan, strictConfidentiality, skipped);
+        const stats = await commitMountPlan(db, palace, mount, plan, strictConfidentiality, skipped);
         totalUpserted += stats.upserted;
         totalDeleted += stats.deleted;
         totalHashNoop += stats.hashNoop;
