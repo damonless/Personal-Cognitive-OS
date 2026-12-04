@@ -17,7 +17,8 @@
     "check:limits": "node scripts/check-file-limits.mjs",
     "check:commits": "node scripts/git-context.mjs --lint-history",
     "check:guard": "node scripts/pre-push-guard.mjs",
-    "git:brief": "node scripts/git-context.mjs --brief"
+    "git:brief": "node scripts/git-context.mjs --brief",
+    "bench": "node benchmarks/run-sla-benchmarks.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.20.7",

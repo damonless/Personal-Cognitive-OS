@@ -73,6 +73,7 @@ jobs:
           node-version: '22'
           cache: 'npm'
       - run: npm ci
+      - run: npm run build
       - name: Run benchmarks if present
         run: |
           if ls benchmarks/*.mjs >/dev/null 2>&1; then

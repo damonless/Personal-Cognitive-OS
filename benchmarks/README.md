@@ -4,7 +4,18 @@
 - **测试分层定位**: **Test Layer 4**（与 `docs/01-PRD.md` 第 8.2 节 North Star SLA 100% 同口径）。
 - **定位**: 用可复现的量化基准防止系统在 10,000+ 篇知识规模下重演 EvoKernel `syncFromDisk()` 全量卡顿或上下文膨胀。
 
-## 目标性能基线（已对齐 PRD 第 8.2 节，架构定稿后锁定为 CI 回归阈值）
+## 运行方式
+
+```powershell
+npm.cmd run build
+npm.cmd run bench                                   # 10,000 篇全量压测（seed=20261202，每项热身 3 轮 + 50 次采样）
+node benchmarks/run-sla-benchmarks.mjs --self-test  # 200 篇快速自检
+node benchmarks/run-sla-benchmarks.mjs --json       # 输出 JSON 报告
+```
+
+- 全部合成宫殿与 305-commit 测试 Git 仓均在 `os.tmpdir()` 动态生成并在 `finally` 清理，零污染引擎仓。
+
+## 目标性能基线（已对齐 PRD 第 8.2 节，锁定为 CI 回归阈值）
 
 | 基准项 | 规模假设 | 目标 SLA（硬指标） |
 | :--- | :--- | :--- |
