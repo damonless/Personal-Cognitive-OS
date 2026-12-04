@@ -9,6 +9,12 @@ import type {
   SyncResult,
 } from '@pcos/contracts';
 
+import type { TelemetryDb } from '@pcos/telemetry';
+import { AntigravityAdapter } from './antigravity.js';
+import { ClaudeCodeAdapter, CodexAdapter } from './claude-codex.js';
+import { CursorAdapter } from './cursor.js';
+import { WindsurfAdapter } from './windsurf.js';
+
 export type {
   DriftReport,
   HostAdapter,
@@ -22,6 +28,15 @@ export type {
 export interface HostSyncUndoResult extends SyncResult {
   readonly undo_id?: string;
   readonly snapshot_id?: string;
+  readonly truncated?: boolean;
+  readonly token_estimate?: number;
+  readonly char_count?: number;
+  readonly warning?: string;
+}
+
+export interface DefaultHostRegistryOptions {
+  readonly homeDir?: string;
+  readonly telemetryDb?: TelemetryDb;
 }
 
 /**
@@ -62,4 +77,37 @@ export class HostAdapterRegistry {
     }
     return available;
   }
+}
+
+/**
+ * Register any missing built-in HostAdapters across all 5 supported hosts.
+ */
+export function registerDefaultHostAdapters(
+  registry: HostAdapterRegistry,
+  options?: DefaultHostRegistryOptions
+): HostAdapterRegistry {
+  const baseOpts = {
+    ...(options?.homeDir !== undefined ? { homeDir: options.homeDir } : {}),
+    ...(options?.telemetryDb !== undefined ? { telemetryDb: options.telemetryDb } : {}),
+  };
+  const factories: readonly (readonly [HostId, () => HostAdapter])[] = [
+    ['antigravity', () => new AntigravityAdapter(baseOpts)],
+    ['claude-code', () => new ClaudeCodeAdapter(baseOpts)],
+    ['codex', () => new CodexAdapter(baseOpts)],
+    ['cursor', () => new CursorAdapter(baseOpts)],
+    ['windsurf', () => new WindsurfAdapter(baseOpts)],
+  ];
+  for (const [hostId, create] of factories) {
+    if (!registry.has(hostId)) {
+      registry.register(create());
+    }
+  }
+  return registry;
+}
+
+/**
+ * Create a HostAdapterRegistry pre-populated with all 5 built-in HostAdapters.
+ */
+export function createDefaultHostRegistry(options?: DefaultHostRegistryOptions): HostAdapterRegistry {
+  return registerDefaultHostAdapters(new HostAdapterRegistry(), options);
 }

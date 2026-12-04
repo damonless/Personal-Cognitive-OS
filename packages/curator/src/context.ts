@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {
+  HOST_IDS,
   PcosError,
   assertValid,
   isDocStatus,
@@ -10,6 +11,8 @@ import {
   type DocStatus,
   type DocType,
   type EditableMode,
+  type HostId,
+  type HostTarget,
   type HydratedDocument,
   type PolicyLevel,
   type QualifiedId,
@@ -23,7 +26,7 @@ import {
   type GateAction,
   type GateExecutionContext,
 } from '@pcos/gatekeeper';
-import { AntigravityAdapter, HostAdapterRegistry } from '@pcos/host-sync';
+import { HostAdapterRegistry, registerDefaultHostAdapters } from '@pcos/host-sync';
 import { IndexEngine } from '@pcos/index-engine';
 import {
   computeSha256,
@@ -76,9 +79,7 @@ export function createCuratorContext(palaceRoot: string, options: CuratorEngineO
   }
 
   const hostRegistry = options.hostRegistry ?? new HostAdapterRegistry();
-  if (!hostRegistry.has('antigravity')) {
-    hostRegistry.register(new AntigravityAdapter({ telemetryDb: telemetry }));
-  }
+  registerDefaultHostAdapters(hostRegistry, { telemetryDb: telemetry });
 
   const gatePipeline =
     options.gatePipeline ??
@@ -108,10 +109,17 @@ export function createCuratorContext(palaceRoot: string, options: CuratorEngineO
   };
 }
 
-function buildDefaultHostTargets(index: IndexEngine): readonly { host_id: 'antigravity'; target_path: string }[] {
-  const raw = index.palace.config.localBinding?.host_targets?.['antigravity'];
-  if (!raw) return [];
-  return [{ host_id: 'antigravity', target_path: path.resolve(raw) }];
+function buildDefaultHostTargets(index: IndexEngine): readonly HostTarget[] {
+  const configured = index.palace.config.localBinding?.host_targets;
+  if (!configured) return [];
+  const targets: HostTarget[] = [];
+  for (const hostId of HOST_IDS) {
+    const raw = configured[hostId as HostId];
+    if (typeof raw === 'string' && raw.trim().length > 0) {
+      targets.push({ host_id: hostId, target_path: path.resolve(raw) });
+    }
+  }
+  return targets;
 }
 
 export async function resolveTargetDocument(
