@@ -151,40 +151,46 @@ export function commitMountPlan(
   }
 
   const nowMs = Date.now();
-  db.inTransaction(() => {
-    db.sqlite
-      .prepare(
-        `INSERT INTO mounts (mount_id, ring, mode, visibility, root_path, last_scan_ms)
-         VALUES (?, ?, ?, ?, ?, ?)
-         ON CONFLICT(mount_id) DO UPDATE SET
-           ring = excluded.ring, mode = excluded.mode, visibility = excluded.visibility,
-           root_path = excluded.root_path, last_scan_ms = excluded.last_scan_ms`
-      )
-      .run(mount.id, mount.ring, mount.mode, mount.visibility, mount.root_path, nowMs);
+  const useFastFreshSync = Boolean(plan.isFreshMount);
+  if (useFastFreshSync) db.sqlite.exec('PRAGMA synchronous = OFF');
+  try {
+    db.inTransaction(() => {
+      db.sqlite
+        .prepare(
+          `INSERT INTO mounts (mount_id, ring, mode, visibility, root_path, last_scan_ms)
+           VALUES (?, ?, ?, ?, ?, ?)
+           ON CONFLICT(mount_id) DO UPDATE SET
+             ring = excluded.ring, mode = excluded.mode, visibility = excluded.visibility,
+             root_path = excluded.root_path, last_scan_ms = excluded.last_scan_ms`
+        )
+        .run(mount.id, mount.ring, mount.mode, mount.visibility, mount.root_path, nowMs);
 
-    for (const del of plan.toDelete) {
-      db.sqlite.prepare('DELETE FROM docs_fts_u61 WHERE rowid = ?').run(del.rowid);
-      db.sqlite.prepare('DELETE FROM docs_fts_tri WHERE rowid = ?').run(del.rowid);
-      db.sqlite.prepare('DELETE FROM documents WHERE rowid = ?').run(del.rowid);
-    }
-    if (plan.mtimeOnly.length > 0) {
-      const updateMtime = db.sqlite.prepare('UPDATE documents SET mtime_ms = ?, size_bytes = ? WHERE doc_key = ?');
-      for (const m of plan.mtimeOnly) {
-        updateMtime.run(m.mtime_ms, m.size_bytes, m.doc_key);
+      for (const del of plan.toDelete) {
+        db.sqlite.prepare('DELETE FROM docs_fts_u61 WHERE rowid = ?').run(del.rowid);
+        db.sqlite.prepare('DELETE FROM docs_fts_tri WHERE rowid = ?').run(del.rowid);
+        db.sqlite.prepare('DELETE FROM documents WHERE rowid = ?').run(del.rowid);
       }
-    }
-    if (hydratedDocs.length > 0) {
-      const stmts = prepareUpsertStatements(db);
-      const isFresh = Boolean(plan.isFreshMount);
-      for (const doc of hydratedDocs) upsertHydratedDocument(stmts, doc, isFresh);
-    }
+      if (plan.mtimeOnly.length > 0) {
+        const updateMtime = db.sqlite.prepare('UPDATE documents SET mtime_ms = ?, size_bytes = ? WHERE doc_key = ?');
+        for (const m of plan.mtimeOnly) {
+          updateMtime.run(m.mtime_ms, m.size_bytes, m.doc_key);
+        }
+      }
+      if (hydratedDocs.length > 0) {
+        const stmts = prepareUpsertStatements(db);
+        const isFresh = Boolean(plan.isFreshMount);
+        for (const doc of hydratedDocs) upsertHydratedDocument(stmts, doc, isFresh);
+      }
 
-    if (plan.replaceAllDirs) db.sqlite.prepare('DELETE FROM mount_dirs WHERE mount_id = ?').run(mount.id);
-    const upsertDir = db.sqlite.prepare(
-      'INSERT INTO mount_dirs (mount_id, rel_dir, mtime_ms) VALUES (?, ?, ?) ON CONFLICT(mount_id, rel_dir) DO UPDATE SET mtime_ms = excluded.mtime_ms'
-    );
-    for (const [relDir, mtimeMs] of plan.dirs.entries()) upsertDir.run(mount.id, relDir, mtimeMs);
-  });
+      if (plan.replaceAllDirs) db.sqlite.prepare('DELETE FROM mount_dirs WHERE mount_id = ?').run(mount.id);
+      const upsertDir = db.sqlite.prepare(
+        'INSERT INTO mount_dirs (mount_id, rel_dir, mtime_ms) VALUES (?, ?, ?) ON CONFLICT(mount_id, rel_dir) DO UPDATE SET mtime_ms = excluded.mtime_ms'
+      );
+      for (const [relDir, mtimeMs] of plan.dirs.entries()) upsertDir.run(mount.id, relDir, mtimeMs);
+    });
+  } finally {
+    if (useFastFreshSync) db.sqlite.exec('PRAGMA synchronous = NORMAL');
+  }
 
   return { upserted: hydratedDocs.length, deleted: plan.toDelete.length, hashNoop: plan.mtimeOnly.length };
 }

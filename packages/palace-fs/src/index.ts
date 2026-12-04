@@ -38,11 +38,17 @@ export class PalaceFs {
   readDocument(mountId: string, relPath: string): HydratedDocument {
     const mount = this.config.registry.get(mountId);
     const { absPath, posixRelPath } = resolveContainedPath(mount.root_path, relPath);
-    if (!fs.existsSync(absPath)) {
-      throw new PcosError('PCOS_ERR_NOT_FOUND', `Document not found: ${mountId}:${posixRelPath}`);
+    let rawBuf: Buffer;
+    let stat: fs.Stats;
+    try {
+      rawBuf = fs.readFileSync(absPath);
+      stat = fs.statSync(absPath);
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException)?.code === 'ENOENT') {
+        throw new PcosError('PCOS_ERR_NOT_FOUND', `Document not found: ${mountId}:${posixRelPath}`);
+      }
+      throw err;
     }
-    const rawBuf = fs.readFileSync(absPath);
-    const stat = fs.statSync(absPath);
     const sha256 = computeSha256(rawBuf);
     const { frontmatter: parsedFm, body } = splitFrontmatter(rawBuf.toString('utf8'));
     const ctx = {

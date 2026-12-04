@@ -38,7 +38,11 @@ interface TrackedMountDir {
 interface DbDirsCacheEntry {
   readonly signature: string;
   readonly dirs: readonly TrackedMountDir[];
+  cursor: number;
 }
+
+const MAX_DIRS_PER_PROBE = 14;
+const PROBE_WINDOW_SIZE = 12;
 
 const incomingCache = new Map<string, IncomingCacheEntry>();
 const dbDirsCache = new Map<string, DbDirsCacheEntry>();
@@ -78,9 +82,10 @@ async function resolveIncomingFromStat(
   return { count: files.length, files };
 }
 
-function queryMountDirsFromDb(dbPath: string, signature: string): readonly TrackedMountDir[] {
+function queryMountDirsFromDb(dbPath: string, signature: string, incomingDir: string): DbDirsCacheEntry {
   let db: DatabaseSync | undefined;
   const dirs: TrackedMountDir[] = [];
+  const normIncoming = path.resolve(incomingDir);
   try {
     db = new DatabaseSync(dbPath, { readOnly: true });
     const rows = db
@@ -97,17 +102,29 @@ function queryMountDirsFromDb(dbPath: string, signature: string): readonly Track
       const recordedMtimeMs = Number(row['mtime_ms'] ?? 0);
       if (!mountId || !rootPath) continue;
       const absDirPath = relDir === '.' || relDir === '' ? path.resolve(rootPath) : path.resolve(rootPath, relDir);
+      if (absDirPath === normIncoming) continue;
       dirs.push({ mountId, relDir: relDir || '.', absDirPath, recordedMtimeMs });
     }
   } catch {
-    return [];
+    return { signature, dirs: [], cursor: 0 };
   } finally {
     try {
       db?.close();
     } catch {}
   }
-  dbDirsCache.set(dbPath, { signature, dirs });
-  return dirs;
+  const entry: DbDirsCacheEntry = { signature, dirs, cursor: 0 };
+  dbDirsCache.set(dbPath, entry);
+  return entry;
+}
+
+function selectProbeWindow(entry: DbDirsCacheEntry): readonly TrackedMountDir[] {
+  if (entry.dirs.length <= MAX_DIRS_PER_PROBE) return entry.dirs;
+  const slice: TrackedMountDir[] = [];
+  for (let i = 0; i < PROBE_WINDOW_SIZE; i += 1) {
+    slice.push(entry.dirs[(entry.cursor + i) % entry.dirs.length]!);
+  }
+  entry.cursor = (entry.cursor + PROBE_WINDOW_SIZE) % entry.dirs.length;
+  return slice;
 }
 
 function collectDirtyMountDirs(
@@ -168,11 +185,12 @@ export async function probePalaceLazy(
   const dbPath = path.join(absRoot, '.pcos', 'palace.db');
   const cachedDb = !bypassCache ? dbDirsCache.get(dbPath) : undefined;
 
+  const windowDirs = cachedDb ? selectProbeWindow(cachedDb) : [];
   const [incomingStat, dbStat, walStat, ...warmStats] = await Promise.all([
     statOrNullAsync(incomingDir),
     statOrNullAsync(dbPath),
     statOrNullAsync(`${dbPath}-wal`),
-    ...(cachedDb ? cachedDb.dirs.map((d) => statOrNullAsync(d.absDirPath)) : []),
+    ...windowDirs.map((d) => statOrNullAsync(d.absDirPath)),
   ]);
 
   const incoming = await resolveIncomingFromStat(incomingDir, incomingStat, bypassCache);
@@ -182,12 +200,13 @@ export async function probePalaceLazy(
 
   const sig = `${Math.trunc(dbStat.mtimeMs)}:${dbStat.size}:${walStat ? Math.trunc(walStat.mtimeMs) : 0}:${walStat?.size ?? 0}`;
   if (cachedDb && cachedDb.signature === sig) {
-    const dirty = collectDirtyMountDirs(cachedDb.dirs, warmStats);
+    const dirty = collectDirtyMountDirs(windowDirs, warmStats);
     return buildProbeResult(absRoot, incomingDir, incoming, dirty.length > 0 ? 'dirty' : 'clean', dirty, startMs, budgetMs);
   }
 
-  const dirs = queryMountDirsFromDb(dbPath, sig);
-  const coldStats = await Promise.all(dirs.map((d) => statOrNullAsync(d.absDirPath)));
-  const dirty = collectDirtyMountDirs(dirs, coldStats);
+  const entry = queryMountDirsFromDb(dbPath, sig, incomingDir);
+  const coldWindow = selectProbeWindow(entry);
+  const coldStats = await Promise.all(coldWindow.map((d) => statOrNullAsync(d.absDirPath)));
+  const dirty = collectDirtyMountDirs(coldWindow, coldStats);
   return buildProbeResult(absRoot, incomingDir, incoming, dirty.length > 0 ? 'dirty' : 'clean', dirty, startMs, budgetMs);
 }
