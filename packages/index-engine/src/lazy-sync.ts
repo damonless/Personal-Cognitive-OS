@@ -6,6 +6,8 @@ import { computeSha256, type PalaceFs, type ResolvedMount } from '@pcos/palace-f
 import type { PalaceDb } from './db.js';
 import {
   commitMountPlan,
+  loadExistingDocs,
+  loadExistingDocsForDirs,
   purgeRemovedMounts,
   type ExistingDocMeta,
   type MountDiffPlan,
@@ -276,63 +278,6 @@ async function checkColdMountsBatch(
       return { mount, plan: buildDirtyDiffPlan(mount, existing, dirtyFiles, dirtyDirs, extraExcluded) };
     })
   );
-}
-
-function loadExistingDocs(db: PalaceDb, mountId: string): Map<string, ExistingDocMeta> {
-  const rows = db.sqlite
-    .prepare('SELECT rowid, doc_key, rel_path, mtime_ms, size_bytes, sha256 FROM documents WHERE mount_id = ?')
-    .all(mountId) as unknown as ExistingDocMeta[];
-  return new Map(rows.map((r) => [r.rel_path, r]));
-}
-
-function loadExistingDocsForPaths(
-  db: PalaceDb,
-  mountId: string,
-  relPaths: readonly string[]
-): Map<string, ExistingDocMeta> {
-  if (relPaths.length === 0) return new Map();
-  const placeholders = relPaths.map(() => '?').join(',');
-  const rows = db.sqlite
-    .prepare(
-      `SELECT rowid, doc_key, rel_path, mtime_ms, size_bytes, sha256
-       FROM documents WHERE mount_id = ? AND rel_path IN (${placeholders})`
-    )
-    .all(mountId, ...relPaths) as unknown as ExistingDocMeta[];
-  return new Map(rows.map((r) => [r.rel_path, r]));
-}
-
-function loadExistingDocsForDirs(
-  db: PalaceDb,
-  mountId: string,
-  dirtyFiles: Set<string>,
-  dirtyDirs: Set<string>
-): Map<string, ExistingDocMeta> {
-  if (dirtyDirs.size === 0 && dirtyFiles.size <= 200) {
-    return loadExistingDocsForPaths(db, mountId, [...dirtyFiles]);
-  }
-  if (!dirtyDirs.has('') && dirtyDirs.size <= 20) {
-    const clauses: string[] = [];
-    const params: string[] = [mountId];
-    for (const dir of dirtyDirs) {
-      const clean = dir.replace(/\/+$/, '');
-      if (!clean) return loadExistingDocs(db, mountId);
-      clauses.push('rel_path LIKE ?');
-      params.push(`${clean}/%`);
-    }
-    if (dirtyFiles.size > 0 && dirtyFiles.size <= 200) {
-      const ph = [...dirtyFiles].map(() => '?').join(',');
-      clauses.push(`rel_path IN (${ph})`);
-      params.push(...dirtyFiles);
-    }
-    const rows = db.sqlite
-      .prepare(
-        `SELECT rowid, doc_key, rel_path, mtime_ms, size_bytes, sha256
-         FROM documents WHERE mount_id = ? AND (${clauses.join(' OR ')})`
-      )
-      .all(...params) as unknown as ExistingDocMeta[];
-    return new Map(rows.map((r) => [r.rel_path, r]));
-  }
-  return loadExistingDocs(db, mountId);
 }
 
 /**
