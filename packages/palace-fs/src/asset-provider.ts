@@ -110,20 +110,37 @@ function locateGdriveAsset(
   ctx: AssetLocateContext,
   strict: boolean
 ): ResolvedAsset {
-  if (ctx.visibility === 'employer' || !ctx.assetPolicy.personal_allowed_schemes.includes('gdrive')) {
+  const allowedSchemes: readonly string[] =
+    ctx.visibility === 'employer'
+      ? ctx.assetPolicy.employer_allowed_schemes
+      : ctx.visibility === 'public'
+        ? (ctx.assetPolicy.public_allowed_schemes ?? ctx.assetPolicy.personal_allowed_schemes)
+        : ctx.assetPolicy.personal_allowed_schemes;
+
+  if (ctx.visibility === 'employer' || !allowedSchemes.includes('gdrive')) {
     if (strict) {
       throw new PcosError('PCOS_ERR_CONFIDENTIALITY_BLOCK', `Blocked gdrive:// URI under ${ctx.visibility}`);
     }
     return { uri, scheme: 'gdrive', status: 'blocked' };
   }
   const match = uri.match(GDRIVE_URI_RE);
-  const relPath = match?.[1] ?? '';
-  if (relPath.split('/').some((seg) => seg === '..')) {
+  const rawRelPath = match?.[1] ?? '';
+  const rawSegs = rawRelPath.split('/');
+  if (rawSegs.some((seg) => seg === '..' || seg === '')) {
     throw new PcosError('PCOS_ERR_CONFIDENTIALITY_BLOCK', `Illegal traversal in gdrive URI: "${uri}"`);
   }
-  const driveRoot = ctx.bindings['GDRIVE_ROOT'];
-  if (driveRoot && relPath) {
-    const { absPath } = resolveContainedPath(driveRoot, relPath);
+  let decodedSegs: string[];
+  try {
+    decodedSegs = rawSegs.map((seg) => decodeURIComponent(seg));
+  } catch {
+    throw new PcosError('PCOS_ERR_SCHEMA_INVALID', `Invalid percent-encoding in gdrive URI: "${uri}"`);
+  }
+  if (decodedSegs.some((seg) => seg === '..' || seg === '.' || seg === '' || seg.includes('/') || seg.includes('\\'))) {
+    throw new PcosError('PCOS_ERR_CONFIDENTIALITY_BLOCK', `Illegal traversal in gdrive URI: "${uri}"`);
+  }
+  const driveRoot = lookupBindingRoot(ctx.bindings, 'GDRIVE_ROOT');
+  if (driveRoot && decodedSegs.length > 0) {
+    const { absPath } = resolveContainedPath(driveRoot, decodedSegs.join('/'));
     if (fs.existsSync(absPath)) {
       return { uri, scheme: 'gdrive', status: 'resolved', resolved_path: absPath };
     }

@@ -7,8 +7,8 @@ import {
   type SearchInput,
   type SearchOutput,
 } from '@pcos/contracts';
-import { estimateTokens } from '@pcos/index-engine';
-import { recordRecallEvent } from '@pcos/telemetry';
+import { estimateTokens, fitFederatedResultsToBudget } from '@pcos/index-engine';
+import { recordGateEvent, recordRecallEvent } from '@pcos/telemetry';
 import { toErrorEnvelope, type McpRuntimeContext } from './context.js';
 
 const L1_TOKEN_BUDGET = 2000;
@@ -29,25 +29,36 @@ function resolveHitAssets(ctx: McpRuntimeContext, docKey: string): readonly Reso
 }
 
 function attachAssetsWithinBudget(ctx: McpRuntimeContext, out: SearchOutput): SearchOutput {
-  if (out.level !== 'L1' || out.results.length === 0) return out;
+  if (out.level !== 'L1') return out;
+  if (out.results.length === 0) {
+    return out.federated_results !== undefined
+      ? fitFederatedResultsToBudget(out, out.federated_results, L1_TOKEN_BUDGET)
+      : out;
+  }
   const enriched: Record<string, unknown>[] = [];
   for (const hit of out.results) {
     const docKey = typeof hit['doc_key'] === 'string' ? hit['doc_key'] : '';
     const assets = docKey ? resolveHitAssets(ctx, docKey) : [];
     const candidateHit = assets.length > 0 ? { ...hit, resolved_assets: assets } : { ...hit };
-    const probe: SearchOutput = { ...out, results: [...enriched, candidateHit] };
+    const probe: SearchOutput = {
+      ...out,
+      results: [...enriched, candidateHit],
+      ...(out.federated_results !== undefined ? { federated_results: out.federated_results } : {}),
+    };
     if (estimateTokens(JSON.stringify(probe)) <= L1_TOKEN_BUDGET) {
       enriched.push(candidateHit);
     } else {
       enriched.push(hit);
     }
   }
-  const finalOut: SearchOutput = {
+  const baseWithAssets: SearchOutput = {
     ...out,
     results: enriched,
     token_estimate: Math.min(L1_TOKEN_BUDGET, estimateTokens(JSON.stringify({ ...out, results: enriched }))),
   };
-  return finalOut;
+  return out.federated_results !== undefined
+    ? fitFederatedResultsToBudget(baseWithAssets, out.federated_results, L1_TOKEN_BUDGET)
+    : baseWithAssets;
 }
 
 function invalidSearchOutput(rawArgs: unknown, issues: readonly { path: string; message: string }[]): SearchOutput {
@@ -80,11 +91,11 @@ export async function handlePcosSearch(ctx: McpRuntimeContext, rawArgs: unknown)
   const input: SearchInput = validated.value;
   const started = performance.now();
   try {
-    const rawOut = await ctx.curator.context.index.search(input);
-    const withAssets = attachAssetsWithinBudget(ctx, rawOut);
-    const out: SearchOutput = input.include_federated
-      ? { ...withAssets, federated_results: [] }
-      : withAssets;
+    const rawOut = await ctx.curator.context.index.search({
+      ...input,
+      federatedProvider: ctx.federatedProvider,
+    });
+    const out = attachAssetsWithinBudget(ctx, rawOut);
     const latencyMs = Math.max(0, Math.round(performance.now() - started));
     const hits = out.results
       .map((item, idx) => ({
@@ -101,6 +112,15 @@ export async function handlePcosSearch(ctx: McpRuntimeContext, rawArgs: unknown)
     });
     return assertValid(validateMcpToolOutput('pcos_search', out), 'Invalid SearchOutput');
   } catch (err) {
+    if (err instanceof PcosError && err.code === 'PCOS_ERR_CONFIDENTIALITY_BLOCK') {
+      recordGateEvent(ctx.curator.context.telemetry, {
+        action: 'search',
+        verdict: 'block',
+        gate_name: 'federated-confidentiality',
+        reason_code: err.code,
+        detail: err.detail ?? { message: err.message },
+      });
+    }
     const out: SearchOutput = {
       level: input.level,
       token_estimate: 0,
