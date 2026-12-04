@@ -3,7 +3,7 @@ id: pcos-doc-07-development-plan
 type: plan
 title: Personal Cognitive OS（PCOS）全周期开发总计划（S1 ~ S18）
 status: active
-updated: 2026-12-03
+updated: 2026-12-04
 summary: 定义 PCOS S1–S18 分阶段执行卡、防漂移硬上限、启动读白名单、退出门禁与全局进度总控盘。
 tags: [plan, roadmap, pcos, anti-drift]
 visibility: personal
@@ -11,7 +11,7 @@ editable: human-owned
 ---
 # 07 — PCOS 全周期开发总计划与防漂移执行总控盘（S1 ~ S18）
 > **全局防漂移天花板**：单会话代码变更 **≤ 2,800 LOC**｜旧代码精读 **≤ 3,500 行**｜工具步数 **≤ 35 步**｜源码单文件 **≤ 600 物理行**（软目标 ≤ 400 / 单函数 ≤ 50，覆盖 `packages/*/src/**` & `scripts/**`）。
-> **当前进度**：Phase 1 (`3/3 ✅ 已签字冻结`) · Phase 2 (`11/11 ✅ 已闭环`) · Phase 3 (`3/4 🔄 进行中`) · **S1–S17 ✅ 已完成** · **下一激活阶段：[`S18`](#S18)** · Git 状态：已初始化（`main` · `v0.2.0`+）。
+> **当前进度**：Phase 1 (`3/3 ✅ 已签字冻结`) · Phase 2 (`11/11 ✅ 已闭环`) · Phase 3 (`4/4 ✅ 已闭环`) · **S1–S18 ✅ 全部完成** · **已发布：`v1.0.0`** · Git 状态：`main`（Annotated Tags `v0.1.0`、`v0.2.0`、`v1.0.0`）。
 
 | Stage | Phase | 核心交付范围 | 状态 | 进度（LOC / 旧码行 / 步数） | Commit / Tag |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -32,7 +32,7 @@ editable: human-owned
 | [`S15`](#S15) | Phase 3 | Ring 1 套件：`software-engineering`、`research-learning` 与提取器 | ✅ Completed | 2,320 (incl. tests) / 0L / ≤35 | `6ccda28`, `5c3e1bf`, `5123397`, `d678a2d` |
 | [`S16`](#S16) | Phase 3 | Ring 1 套件：`embedded-power-firmware`（含 `kb_lookup_customer`）与 `deliverable-qa` | ✅ Completed | 2,240 (incl. tests) / 2,272L / ≤35 | `836ddb7`, `b317d73` |
 | [`S17`](#S17) | Phase 3 | `HostAdapter` 多宿主扩展（Claude/Codex/Cursor/Windsurf）与 `gdrive://` 联邦 | ✅ Completed | 2,525 (incl. tests) / 1,198L / ≤35 | `f92b780`, `cce073d`, `8d93c7f` |
-| [`S18`](#S18) | Phase 3 | 万级文档性能压测、全量 AC 验收、旧版清理与 `v1.0.0` 发布 | 🔜 Next | 0 / 0 / 0 | — |
+| [`S18`](#S18) | Phase 3 | 万级文档性能压测、全量 AC 验收、旧版清理与 `v1.0.0` 发布 | ✅ Completed | 1,568 (incl. bench/e2e/docs) / 0L / ≤35 | `cd87be1`, `b1bf1cf`, `e5ad42a`, `6159b2c`, `80c6fc3`, `6ec7f50`, `v1.0.0` |
 
 ---
 
@@ -293,7 +293,7 @@ editable: human-owned
 **万级文档压测、全量 AC 验收、旧版清理与 `v1.0.0` 发布**
 | Phase | Status | Scope | Actual LOC | Old-Code Read | Tool Steps | Commit / Tag |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| Phase 3 | ⬜ Planned | `tooling`, `docs` | 0 | 0 | 0 | — |
+| Phase 3 | ✅ Completed | `tooling`, `docs` | 1,568 (incl. bench/e2e/docs) | 0L | ≤35 | `cd87be1`, `b1bf1cf`, `e5ad42a`, `6159b2c`, `80c6fc3`, `6ec7f50`, `v1.0.0` |
 
 - **范围与交付**：实现 `benchmarks/` 10,000 篇合成宫殿生成与全套 North Star SLA 自动化压测（单文件增量 P95 ≤ 50ms、零守护惰性检测 `< 5ms`、双 FTS5+CJK P95 ≤ 100ms、冷启动全量重建 `< 15s`、`L0+L1 ≤ 2,500 tokens`、`git-context --brief ≤ 1,000ms & ≤ 8,000 chars`）；逐条核验 `docs/06-TEST-AND-ACCEPTANCE.md` 全量 AC；完成 1 个真实项目全周期端到端闭环演练；评估是否立项 Phase 3+ 独立只读外部 UI（Q10-A）；打 `v1.0.0` Annotated Milestone Tag。
 - **防漂移天花板**：LOC ≤ 2,800｜旧代码精读 ≤ 3,500 行（≤ 300 行）｜工具步数 ≤ 35 步。

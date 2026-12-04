@@ -26,7 +26,8 @@ flowchart LR
 | **04** | [`04-ENGINEERING-STANDARDS.md`](04-ENGINEERING-STANDARDS.md) | **已冻结（v1.0）** | 工程与代码红线：Agent-Native Commit 协议、15 个 Scopes、`tsconfig.base.json` 严格选项、**600 物理行与 11 包 DAG 门禁**、四层测试金字塔与 CI 流水线 |
 | **05** | [`05-EVOKERNEL-MIGRATION-PLAN.md`](05-EVOKERNEL-MIGRATION-PLAN.md) | **已冻结（v1.0）** | EvoKernel v0.5（60,474L）与 `eng-kb` 模块级逐一拆解映射、S14 短期双跑对照验证与 5 项一次性切换 SOP 及 60 秒回滚预案 |
 | **06** | [`06-TEST-AND-ACCEPTANCE.md`](06-TEST-AND-ACCEPTANCE.md) | **已冻结（v1.0）** | 全量量化验收标准（`AC-01`~`AC-24`）、Jowi 267 篇 6 组黄金回归基准、10,000 篇性能 SLA 压测规程与 Windows/POSIX 测试矩阵 |
-| **07** | [`07-DEVELOPMENT-PLAN.md`](07-DEVELOPMENT-PLAN.md) | **Phase 1 (3/3) 已闭环 · 下一站 S4** | S1–S18 全周期开发总控盘与单卡执行计划（防漂移硬上限、启动读白名单与退出门禁） |
+| **07** | [`07-DEVELOPMENT-PLAN.md`](07-DEVELOPMENT-PLAN.md) | **Phase 1–3 全部闭环（S1–S18 · `v1.0.0`）** | S1–S18 全周期开发总控盘与单卡执行计划（防漂移硬上限、启动读白名单与退出门禁） |
+| **08** | [`08-RELEASE-V1-ACCEPTANCE.md`](08-RELEASE-V1-ACCEPTANCE.md) | **已发布（`v1.0.0` · S18）** | 万级文档 North Star SLA 压测结果、AC-01~AC-24 验收矩阵、真实项目闭环演练、Q10-A 评估与旧版清理清单 |
 | **ADR** | [`adr/README.md`](adr/README.md) | **已初始化** | 架构决策记录库（含 `0000-template.md` 与 `caused_by` 反向回流产品设计协议） |
 
 ---
