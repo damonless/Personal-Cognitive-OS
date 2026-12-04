@@ -45,6 +45,7 @@ function isExcludedPath(relPosix: string, hasAdapter: boolean, extra: readonly s
   const parts = norm.split('/');
   if (parts.some((p) => p.startsWith('.') || p === 'node_modules' || p === '_tools' || p === '_config')) return true;
   if (parts[parts.length - 1]?.includes('.pcos-tmp-')) return true;
+  if (norm === '05-Inbox/incoming' || norm.startsWith('05-Inbox/incoming/')) return true;
   if (hasAdapter && (norm === '90-Templates' || norm.startsWith('90-Templates/'))) return true;
   return extra.some((prefix) => norm === prefix || norm.startsWith(`${prefix.replace(/\/+$/, '')}/`));
 }
@@ -85,7 +86,8 @@ export function attachMountWatcher(mount: ResolvedMount, extraExcluded: readonly
 function walkMount(
   rootPath: string,
   hasAdapter: boolean,
-  extraExcluded: readonly string[]
+  extraExcluded: readonly string[],
+  skipFileStat = false
 ): { files: Map<string, { mtimeMs: number; size: number }>; dirs: Map<string, number> } {
   const files = new Map<string, { mtimeMs: number; size: number }>();
   const dirs = new Map<string, number>();
@@ -102,8 +104,12 @@ function walkMount(
       if (ent.isDirectory()) {
         visit(full, rel);
       } else if (ent.isFile() && ent.name.toLowerCase().endsWith('.md')) {
-        const st = fs.statSync(full);
-        files.set(rel, { mtimeMs: Math.trunc(st.mtimeMs), size: st.size });
+        if (skipFileStat) {
+          files.set(rel, { mtimeMs: 0, size: 0 });
+        } else {
+          const st = fs.statSync(full);
+          files.set(rel, { mtimeMs: Math.trunc(st.mtimeMs), size: st.size });
+        }
       }
     }
   };
@@ -137,14 +143,15 @@ function buildFullDiffPlan(
   existingDocs: Map<string, ExistingDocMeta>,
   extraExcluded: readonly string[]
 ): MountDiffPlan {
-  const { files, dirs } = walkMount(mount.root_path, Boolean(mount.schema_adapter), extraExcluded);
+  const isFresh = existingDocs.size === 0;
+  const { files, dirs } = walkMount(mount.root_path, Boolean(mount.schema_adapter), extraExcluded, isFresh);
   const plan: MountDiffPlan = {
     toUpsert: [],
     toDelete: [],
     mtimeOnly: [],
     dirs,
     replaceAllDirs: true,
-    isFreshMount: existingDocs.size === 0,
+    isFreshMount: isFresh,
   };
   for (const [relPath, st] of files.entries()) {
     classifySingleFile(path.join(mount.root_path, relPath), relPath, st, existingDocs.get(relPath), plan);
@@ -202,49 +209,73 @@ function buildDirtyDiffPlan(
   return plan;
 }
 
-async function detectColdMountChanges(
+async function checkColdMountsBatch(
   db: PalaceDb,
-  mount: ResolvedMount,
-  docCount: number,
-  trackedDirs: Map<string, number>,
+  coldMounts: readonly ResolvedMount[],
   extraExcluded: readonly string[]
-): Promise<MountDiffPlan | null> {
-  const dirtyFiles = new Set<string>();
-  const dirtyDirs = new Set<string>();
-  const dirStats = await Promise.all(
-    [...trackedDirs.entries()].map(async ([relDir, prevMtime]) => {
-      const absDir = relDir ? path.join(mount.root_path, relDir) : mount.root_path;
+): Promise<{ mount: ResolvedMount; plan: MountDiffPlan | null }[]> {
+  const byMount = new Map<string, ResolvedMount>(coldMounts.map((m) => [m.id, m]));
+  const placeholders = coldMounts.map(() => '?').join(',');
+  const dirRows = db.sqlite
+    .prepare(`SELECT mount_id, rel_dir, mtime_ms FROM mount_dirs WHERE mount_id IN (${placeholders})`)
+    .all(...coldMounts.map((m) => m.id)) as { mount_id: string; rel_dir: string; mtime_ms: number }[];
+
+  const dirChecks = await Promise.all(
+    dirRows.map(async (row) => {
+      const mount = byMount.get(row.mount_id)!;
+      const absDir = row.rel_dir ? path.join(mount.root_path, row.rel_dir) : mount.root_path;
       try {
         const st = await fsp.stat(absDir);
-        return { relDir, changed: Math.trunc(st.mtimeMs) !== prevMtime };
+        return { mount_id: row.mount_id, rel_dir: row.rel_dir, changed: Math.trunc(st.mtimeMs) !== row.mtime_ms };
       } catch {
-        return { relDir, changed: true };
+        return { mount_id: row.mount_id, rel_dir: row.rel_dir, changed: true };
       }
     })
   );
-  for (const item of dirStats) {
-    if (item.changed) dirtyDirs.add(item.relDir);
-  }
-  let existingDocs: Map<string, ExistingDocMeta> | null = null;
-  if (docCount <= 25) {
-    existingDocs = loadExistingDocs(db, mount.id);
-    const docStats = await Promise.all(
-      [...existingDocs.values()].map(async (meta) => {
-        try {
-          const st = await fsp.stat(path.join(mount.root_path, meta.rel_path));
-          const changed = Math.trunc(st.mtimeMs) !== meta.mtime_ms || st.size !== meta.size_bytes;
-          return { relPath: meta.rel_path, changed };
-        } catch {
-          return { relPath: meta.rel_path, changed: true };
-        }
-      })
-    );
-    for (const d of docStats) {
-      if (d.changed) dirtyFiles.add(d.relPath);
+
+  const dirtyDirsByMount = new Map<string, Set<string>>();
+  for (const item of dirChecks) {
+    if (!item.changed) continue;
+    let set = dirtyDirsByMount.get(item.mount_id);
+    if (!set) {
+      set = new Set();
+      dirtyDirsByMount.set(item.mount_id, set);
     }
+    set.add(item.rel_dir);
   }
-  if (dirtyFiles.size === 0 && dirtyDirs.size === 0) return null;
-  return buildDirtyDiffPlan(mount, existingDocs ?? loadExistingDocs(db, mount.id), dirtyFiles, dirtyDirs, extraExcluded);
+
+  return Promise.all(
+    coldMounts.map(async (mount) => {
+      const dirtyDirs = dirtyDirsByMount.get(mount.id) ?? new Set<string>();
+      const dirtyFiles = new Set<string>();
+      const hasMoreThan25 = Boolean(
+        db.sqlite.prepare('SELECT 1 FROM documents WHERE mount_id = ? LIMIT 1 OFFSET 25').get(mount.id)
+      );
+      let existingDocs: Map<string, ExistingDocMeta> | null = null;
+      if (!hasMoreThan25) {
+        existingDocs = loadExistingDocs(db, mount.id);
+        const docStats = await Promise.all(
+          [...existingDocs.values()].map(async (meta) => {
+            try {
+              const st = await fsp.stat(path.join(mount.root_path, meta.rel_path));
+              return {
+                relPath: meta.rel_path,
+                changed: Math.trunc(st.mtimeMs) !== meta.mtime_ms || st.size !== meta.size_bytes,
+              };
+            } catch {
+              return { relPath: meta.rel_path, changed: true };
+            }
+          })
+        );
+        for (const d of docStats) {
+          if (d.changed) dirtyFiles.add(d.relPath);
+        }
+      }
+      if (dirtyFiles.size === 0 && dirtyDirs.size === 0) return { mount, plan: null };
+      const existing = existingDocs ?? loadExistingDocsForDirs(db, mount.id, dirtyFiles, dirtyDirs);
+      return { mount, plan: buildDirtyDiffPlan(mount, existing, dirtyFiles, dirtyDirs, extraExcluded) };
+    })
+  );
 }
 
 function loadExistingDocs(db: PalaceDb, mountId: string): Map<string, ExistingDocMeta> {
@@ -329,6 +360,7 @@ export async function runLazySync(
   }
   if (hasWatchers) await new Promise<void>((resolve) => setImmediate(resolve));
 
+  const coldMounts: ResolvedMount[] = [];
   for (const mount of mounts) {
     const state = watchers.get(mount.id);
     const mountRow = db.sqlite.prepare('SELECT last_scan_ms FROM mounts WHERE mount_id = ?').get(mount.id) as
@@ -350,14 +382,10 @@ export async function runLazySync(
       const dirs = new Set(state.dirtyDirs);
       state.dirtyFiles.clear();
       state.dirtyDirs.clear();
-      const existing = loadExistingDocsForDirs(db, mount.id, files, dirs);
-      plan = buildDirtyDiffPlan(mount, existing, files, dirs, extraExcluded);
+      plan = buildDirtyDiffPlan(mount, loadExistingDocsForDirs(db, mount.id, files, dirs), files, dirs, extraExcluded);
     } else {
-      const docCount = (db.sqlite.prepare('SELECT COUNT(*) AS c FROM documents WHERE mount_id = ?').get(mount.id) as { c: number }).c;
-      const dirRows = db.sqlite
-        .prepare('SELECT rel_dir, mtime_ms FROM mount_dirs WHERE mount_id = ?')
-        .all(mount.id) as { rel_dir: string; mtime_ms: number }[];
-      plan = await detectColdMountChanges(db, mount, docCount, new Map(dirRows.map((d) => [d.rel_dir, d.mtime_ms])), extraExcluded);
+      coldMounts.push(mount);
+      continue;
     }
 
     if (plan && (plan.toUpsert.length > 0 || plan.toDelete.length > 0 || plan.mtimeOnly.length > 0 || isInitial)) {
@@ -368,6 +396,20 @@ export async function runLazySync(
     }
     if (enableWatcher && !watchers.has(mount.id)) {
       watchers.set(mount.id, attachMountWatcher(mount, extraExcluded));
+    }
+  }
+
+  if (coldMounts.length > 0) {
+    for (const { mount, plan } of await checkColdMountsBatch(db, coldMounts, extraExcluded)) {
+      if (plan && (plan.toUpsert.length > 0 || plan.toDelete.length > 0 || plan.mtimeOnly.length > 0)) {
+        const stats = commitMountPlan(db, palace, mount, plan, strictConfidentiality, skipped);
+        totalUpserted += stats.upserted;
+        totalDeleted += stats.deleted;
+        totalHashNoop += stats.hashNoop;
+      }
+      if (enableWatcher && !watchers.has(mount.id)) {
+        watchers.set(mount.id, attachMountWatcher(mount, extraExcluded));
+      }
     }
   }
 
