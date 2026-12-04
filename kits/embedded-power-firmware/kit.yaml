@@ -1,0 +1,44 @@
+schema_version: 1
+id: embedded-power-firmware
+version: 0.1.0
+ring: ring-1
+title: Embedded Power Firmware Kit
+description: Cross-architecture embedded power firmware rules, Ring 3 bootstrap templates, and customer release lookup.
+min_pcos_version: 0.2.0
+applies_to_tags:
+  - embedded-firmware
+  - power-electronics
+  - dsp
+  - mcu
+  - customer-release
+rules:
+  - id: cross-arch-firmware-safety
+    path: rules/cross-arch-firmware-safety.md
+    summary: Cross-architecture integer width, ISR/DMA atomicity, and fixed-point safety discipline.
+  - id: ring-isolation-and-adapter
+    path: rules/ring-isolation-and-adapter.md
+    summary: Enforce Ring 1/2/3 separation, read-only Ring 2 adapter mounting, and employer asset isolation.
+workflows:
+  - id: new-model-bootstrap-sop
+    path: workflows/new-model-bootstrap-sop.md
+    summary: Five-step onboarding pipeline for new firmware repositories with physical mirror verification.
+  - id: customer-release-lookup
+    path: workflows/customer-release-lookup.md
+    summary: Read-only customer customization and firmware release lookup workflow via pcos_run.
+templates:
+  - id: repo-profile
+    path: templates/repo-profile.md
+    summary: Ring 3 firmware repository .agents/PROFILE.md template isolating target hardware constraints.
+  - id: project-state
+    path: templates/project-state.md
+    summary: Compact live firmware PROJECT_STATE.md handoff template under 120 lines.
+  - id: schema-adapter-preset
+    path: templates/schema-adapter-preset.md
+    summary: Employer-agnostic read-time schema adapter preset for external embedded knowledge packs.
+tools:
+  - id: kb_lookup_customer
+    entrypoint: tools/kb_lookup_customer.mjs
+    runtime: node
+    self_test_arg: --self-test
+    timeout_ms: 5000
+    description: Query customer release cards, change summaries, and linked assets read-only.
