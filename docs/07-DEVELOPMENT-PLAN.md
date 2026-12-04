@@ -11,7 +11,7 @@ editable: human-owned
 ---
 # 07 — PCOS 全周期开发总计划与防漂移执行总控盘（S1 ~ S18）
 > **全局防漂移天花板**：单会话代码变更 **≤ 2,800 LOC**｜旧代码精读 **≤ 3,500 行**｜工具步数 **≤ 35 步**｜源码单文件 **≤ 600 物理行**（软目标 ≤ 400 / 单函数 ≤ 50，覆盖 `packages/*/src/**` & `scripts/**`）。
-> **当前进度**：Phase 1 (`3/3 ✅ 已签字冻结`) · Phase 2 (`11/11 ✅ 已闭环`) · Phase 3 (`1/4 🔄 进行中`) · **S1–S15 ✅ 已完成** · **下一激活阶段：[`S16`](#S16)** · Git 状态：已初始化（`main` · `v0.2.0`+）。
+> **当前进度**：Phase 1 (`3/3 ✅ 已签字冻结`) · Phase 2 (`11/11 ✅ 已闭环`) · Phase 3 (`2/4 🔄 进行中`) · **S1–S16 ✅ 已完成** · **下一激活阶段：[`S17`](#S17)** · Git 状态：已初始化（`main` · `v0.2.0`+）。
 
 | Stage | Phase | 核心交付范围 | 状态 | 进度（LOC / 旧码行 / 步数） | Commit / Tag |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -30,8 +30,8 @@ editable: human-owned
 | [`S13`](#S13) | Phase 2 | `@pcos/mcp-server`（5 工具 Meta-MCP）与 `@pcos/cli`（薄子命令集） | ✅ Completed | 3,347 (incl. tests) / 232L / ≤35 | `11a0621`, `9e6037c` |
 | [`S14`](#S14) | Phase 2 | 集成/Windows E2E、Ring 0 主宫殿实例化、双跑对照与 5 项一次性切换 | ✅ Completed | 1,361 (incl. tests) / ≤300L / ≤35 | `4701912`, `f7ec2d6`, `c7f560f`, `v0.2.0` |
 | [`S15`](#S15) | Phase 3 | Ring 1 套件：`software-engineering`、`research-learning` 与提取器 | ✅ Completed | 2,320 (incl. tests) / 0L / ≤35 | `6ccda28`, `5c3e1bf`, `5123397`, `d678a2d` |
-| [`S16`](#S16) | Phase 3 | Ring 1 套件：`embedded-power-firmware`（含 `kb_lookup_customer`）与 `deliverable-qa` | 🔜 Next | 0 / 0 / 0 | — |
-| [`S17`](#S17) | Phase 3 | `HostAdapter` 多宿主扩展（Claude/Codex/Cursor/Windsurf）与 `gdrive://` 联邦 | ⬜ Planned | 0 / 0 / 0 | — |
+| [`S16`](#S16) | Phase 3 | Ring 1 套件：`embedded-power-firmware`（含 `kb_lookup_customer`）与 `deliverable-qa` | ✅ Completed | 2,240 (incl. tests) / 2,272L / ≤35 | `836ddb7`, `b317d73` |
+| [`S17`](#S17) | Phase 3 | `HostAdapter` 多宿主扩展（Claude/Codex/Cursor/Windsurf）与 `gdrive://` 联邦 | 🔜 Next | 0 / 0 / 0 | — |
 | [`S18`](#S18) | Phase 3 | 万级文档性能压测、全量 AC 验收、旧版清理与 `v1.0.0` 发布 | ⬜ Planned | 0 / 0 / 0 | — |
 
 ---
@@ -265,7 +265,7 @@ editable: human-owned
 **Ring 1 专业套件：`embedded-power-firmware` 与 `deliverable-qa`**
 | Phase | Status | Scope | Actual LOC | Old-Code Read | Tool Steps | Commit / Tag |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| Phase 3 | ⬜ Planned | `kits` | 0 | 0 | 0 | — |
+| Phase 3 | ✅ Completed | `kits` | 2,240 (incl. tests) | 2,272L | ≤35 | `836ddb7`, `b317d73` |
 
 - **范围与交付**：落地 `kits/embedded-power-firmware`（`kit.yaml`、Jowi Read-Time Schema Adapter 预设、新机型 `.agents/PROFILE.md` Bootstrap 模板、**`kb_lookup_customer` 受控 `pcos_run` 微工具 [H8-A]**，零硬编码雇主密级）；将原 EvoKernel `tools/deliverable.ts` 拆解剥离落地至 `kits/deliverable-qa`（独立 `.xlsx/.docx` 交付件校验微工具，带 `--self-test`）+ 套件回归测试。
 - **防漂移天花板**：LOC ≤ 2,800｜旧代码精读 ≤ 3,500 行（限定 `EvoKernel/src/tools/deliverable.ts` 2,096L + `eng-kb` `kb_lookup_customer` 片段 ~150L = **~2,246L**）｜工具步数 ≤ 35 步。
