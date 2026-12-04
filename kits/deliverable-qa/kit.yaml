@@ -1,0 +1,33 @@
+schema_version: 1
+id: deliverable-qa
+version: 0.1.0
+ring: ring-1
+title: Deliverable QA Kit
+description: Standalone quality gate and structural inspector for .xlsx, .docx, .pptx, .csv, .tsv, .json, .jsonl, and .md deliverables.
+min_pcos_version: 0.2.0
+applies_to_tags:
+  - deliverable-qa
+  - xlsx
+  - docx
+  - pptx
+  - csv
+  - quality-gate
+rules:
+  - id: deliverable-gate-policy
+    path: rules/deliverable-gate-policy.md
+    summary: Enforce zero uncached formulas, zero formula errors, zero placeholder leaks, and shape checks.
+workflows:
+  - id: deliverable-qa-sop
+    path: workflows/deliverable-qa-sop.md
+    summary: Four-step pre-delivery QA inspection workflow using deliverable-inspector via pcos_run.
+templates:
+  - id: deliverable-qa-report
+    path: templates/deliverable-qa-report.md
+    summary: Structured deliverable QA inspection report template with stats, defects, and verdict.
+tools:
+  - id: deliverable-inspector
+    entrypoint: tools/deliverable-inspector.mjs
+    runtime: node
+    self_test_arg: --self-test
+    timeout_ms: 15000
+    description: Inspect .xlsx/.docx/.pptx/.csv/.tsv/.json/.jsonl/.md deliverables for defects.
