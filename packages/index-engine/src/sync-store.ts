@@ -1,3 +1,5 @@
+import fsp from 'node:fs/promises';
+import path from 'node:path';
 import { isPcosError, type HydratedDocument } from '@pcos/contracts';
 import type { PalaceFs, ResolvedMount } from '@pcos/palace-fs';
 import type { PalaceDb } from './db.js';
@@ -127,26 +129,58 @@ function upsertHydratedDocument(stmts: UpsertStatements, doc: HydratedDocument, 
   stmts.insertFtsTri.run(rowid, doc.doc_key, doc.frontmatter.title, doc.frontmatter.summary, `${tagsText}\n${doc.body}`);
 }
 
-export function commitMountPlan(
+export async function commitMountPlan(
   db: PalaceDb,
   palace: PalaceFs,
   mount: ResolvedMount,
   plan: MountDiffPlan,
   strictConfidentiality: boolean,
   skipped: SyncSkippedError[]
-): { upserted: number; deleted: number; hashNoop: number } {
+): Promise<{ upserted: number; deleted: number; hashNoop: number }> {
   const hydratedDocs: HydratedDocument[] = [];
-  for (const relPath of plan.toUpsert) {
-    try {
-      hydratedDocs.push(palace.readDocument(mount.id, relPath));
-    } catch (err) {
-      if (strictConfidentiality && isPcosError(err) && err.code === 'PCOS_ERR_CONFIDENTIALITY_BLOCK') throw err;
-      skipped.push({
-        mount_id: mount.id,
-        rel_path: relPath,
-        code: isPcosError(err) ? err.code : 'PCOS_ERR_SCHEMA_INVALID',
-        message: err instanceof Error ? err.message : String(err),
-      });
+  if (plan.toUpsert.length > 32) {
+    const BATCH = 32;
+    for (let i = 0; i < plan.toUpsert.length; i += BATCH) {
+      const chunk = plan.toUpsert.slice(i, i + BATCH);
+      const loaded = await Promise.all(
+        chunk.map(async (relPath) => {
+          const absPath = path.join(mount.root_path, relPath);
+          try {
+            const [rawBuf, st] = await Promise.all([fsp.readFile(absPath), fsp.stat(absPath)]);
+            return { relPath, preloaded: { rawBuf, mtimeMs: st.mtimeMs, size: st.size }, err: null };
+          } catch (err) {
+            return { relPath, preloaded: null, err };
+          }
+        })
+      );
+      for (const item of loaded) {
+        try {
+          if (item.err) throw item.err;
+          hydratedDocs.push(palace.readDocument(mount.id, item.relPath, item.preloaded!));
+        } catch (err) {
+          if (strictConfidentiality && isPcosError(err) && err.code === 'PCOS_ERR_CONFIDENTIALITY_BLOCK') throw err;
+          skipped.push({
+            mount_id: mount.id,
+            rel_path: item.relPath,
+            code: isPcosError(err) ? err.code : 'PCOS_ERR_SCHEMA_INVALID',
+            message: err instanceof Error ? err.message : String(err),
+          });
+        }
+      }
+    }
+  } else {
+    for (const relPath of plan.toUpsert) {
+      try {
+        hydratedDocs.push(palace.readDocument(mount.id, relPath));
+      } catch (err) {
+        if (strictConfidentiality && isPcosError(err) && err.code === 'PCOS_ERR_CONFIDENTIALITY_BLOCK') throw err;
+        skipped.push({
+          mount_id: mount.id,
+          rel_path: relPath,
+          code: isPcosError(err) ? err.code : 'PCOS_ERR_SCHEMA_INVALID',
+          message: err instanceof Error ? err.message : String(err),
+        });
+      }
     }
   }
 
