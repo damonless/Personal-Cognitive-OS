@@ -15,7 +15,7 @@ function parseArgs(argv) {
     else if (arg === '--self-test') {
       opts.docs = 300;
       opts.warmup = 3;
-      opts.iterations = 10;
+      opts.iterations = 20;
     } else if (arg === '--seed' && argv[i + 1]) opts.seed = Number(argv[++i]);
     else if (arg === '--docs' && argv[i + 1]) opts.docs = Number(argv[++i]);
     else if (arg === '--warmup' && argv[i + 1]) opts.warmup = Number(argv[++i]);
