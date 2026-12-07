@@ -30,3 +30,4 @@ export { runCurateCommand } from './commands/curate.js';
 export { runSyncHostsCommand } from './commands/sync-hosts.js';
 export { runUndoPrefCommand } from './commands/undo-pref.js';
 export { runMigrateCommand } from './commands/migrate.js';
+export { parseLegacyFrontmatterBlock } from './commands/legacy-evo-parser.js';

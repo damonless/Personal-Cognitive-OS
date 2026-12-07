@@ -60,29 +60,76 @@ function parseLegacyScalar(raw: string): unknown {
   return trimmed;
 }
 
+function findClosingFenceLine(lines: readonly string[]): number {
+  for (let i = 1; i < lines.length; i += 1) {
+    if (/^---[ \t]*$/.test(lines[i] ?? '')) return i;
+  }
+  return -1;
+}
+
+function finalizeBlockScalar(mode: '|' | '>', chomp: '' | '-' | '+', rawLines: readonly string[]): string {
+  const nonEmptyIndents = rawLines
+    .filter((l) => l.trim().length > 0)
+    .map((l) => (/^([ \t]*)/.exec(l)?.[1]?.length ?? 0));
+  const minIndent = nonEmptyIndents.length > 0 ? Math.min(...nonEmptyIndents) : 0;
+  const dedented = rawLines.map((l) => (l.length >= minIndent ? l.slice(minIndent) : l.trimStart()));
+  while (chomp === '-' && dedented.length > 0 && dedented[dedented.length - 1] === '') {
+    dedented.pop();
+  }
+  if (mode === '|') return dedented.join('\n').trim();
+  const paragraphs: string[] = [];
+  let buf: string[] = [];
+  for (const line of dedented) {
+    if (line.trim() === '') {
+      if (buf.length > 0) {
+        paragraphs.push(buf.join(' '));
+        buf = [];
+      }
+    } else {
+      buf.push(line.trim());
+    }
+  }
+  if (buf.length > 0) paragraphs.push(buf.join(' '));
+  return paragraphs.join('\n').trim();
+}
+
 /**
- * Isolated read-only frontmatter parser for legacy `.evo/` files (supports flow JSON without relaxing PCOS-YAML-1.0).
+ * Isolated read-only frontmatter parser for legacy `.evo/` files (supports flow JSON & block scalars without relaxing PCOS-YAML-1.0).
  */
 export function parseLegacyFrontmatterBlock(rawContent: string): {
   readonly fields: Record<string, unknown>;
   readonly body: string;
 } {
   const norm = rawContent.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n');
-  if (!norm.startsWith('---\n')) {
+  const lines = norm.split('\n');
+  if (!/^---[ \t]*$/.test(lines[0] ?? '')) {
     return { fields: {}, body: norm };
   }
-  const endIdx = norm.indexOf('\n---', 4);
-  if (endIdx === -1) {
+  const closeLine = findClosingFenceLine(lines);
+  if (closeLine === -1) {
     return { fields: {}, body: norm };
   }
-  const afterEnd = endIdx + 4;
-  const bodyStart = norm[afterEnd] === '\n' ? afterEnd + 1 : afterEnd;
-  const fmText = norm.slice(4, endIdx);
-  const body = norm.slice(bodyStart);
+  const fmLines = lines.slice(1, closeLine);
+  const body = lines.slice(closeLine + 1).join('\n');
 
   const fields: Record<string, unknown> = {};
   let activeListKey: string | null = null;
-  for (const line of fmText.split('\n')) {
+  let activeBlock: { key: string; mode: '|' | '>'; chomp: '' | '-' | '+'; lines: string[] } | null = null;
+
+  const flushBlock = (): void => {
+    if (!activeBlock) return;
+    fields[activeBlock.key] = finalizeBlockScalar(activeBlock.mode, activeBlock.chomp, activeBlock.lines);
+    activeBlock = null;
+  };
+
+  for (const line of fmLines) {
+    if (activeBlock) {
+      if (line.trim() === '' || /^[ \t]+/.test(line)) {
+        activeBlock.lines.push(line);
+        continue;
+      }
+      flushBlock();
+    }
     const trimmed = line.trim();
     if (!trimmed || trimmed.startsWith('#')) continue;
     const listMatch = /^\s*-\s+(.*)$/.exec(line);
@@ -99,7 +146,16 @@ export function parseLegacyFrontmatterBlock(rawContent: string): {
     }
     const key = kvMatch[1];
     const valStr = (kvMatch[2] ?? '').trim();
-    if (valStr === '' || valStr === '|' || valStr === '>') {
+    const blockMatch = /^([|>])([-+])?$/.exec(valStr);
+    if (blockMatch && blockMatch[1]) {
+      activeListKey = null;
+      activeBlock = {
+        key,
+        mode: blockMatch[1] as '|' | '>',
+        chomp: (blockMatch[2] ?? '') as '' | '-' | '+',
+        lines: [],
+      };
+    } else if (valStr === '') {
       fields[key] = [];
       activeListKey = key;
     } else {
@@ -107,6 +163,7 @@ export function parseLegacyFrontmatterBlock(rawContent: string): {
       activeListKey = null;
     }
   }
+  flushBlock();
   return { fields, body };
 }
 
@@ -255,8 +312,15 @@ export function parseLegacyToolAsset(toolDir: string): ParsedLegacyAsset {
   }
   const mtimeIso = fs.statSync(fs.existsSync(manifestPath) ? manifestPath : toolDir).mtime.toISOString().slice(0, 10);
   const rawId = sanitizeLegacyId(String(manifest['id'] ?? dirName), 'legacy-tool');
-  const title = typeof manifest['title'] === 'string' && manifest['title'].trim() ? manifest['title'].trim() : rawId;
-  const summary = String(manifest['l0_summary'] ?? manifest['description'] ?? `Legacy micro-tool: ${title}`).slice(0, 120);
+  const title =
+    typeof manifest['title'] === 'string' && manifest['title'].trim()
+      ? manifest['title'].trim().slice(0, 200)
+      : rawId;
+  const rawDesc =
+    (typeof manifest['l0_summary'] === 'string' && manifest['l0_summary'].trim()) ||
+    (typeof manifest['description'] === 'string' && manifest['description'].trim()) ||
+    `Legacy micro-tool: ${title}`;
+  const summary = rawDesc.slice(0, 120);
   const runtime = typeof manifest['runtime'] === 'string' ? manifest['runtime'] : 'unknown';
   const entryScript = typeof manifest['entry_script'] === 'string' ? manifest['entry_script'] : '';
   const updated = normalizeIsoTimestamp(manifest['updated_at'] ?? manifest['created_at'], mtimeIso);

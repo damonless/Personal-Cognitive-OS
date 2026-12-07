@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, it } from 'node:test';
-import { CLI_EXIT_CODES, runCli } from '@pcos/cli';
+import { CLI_EXIT_CODES, parseLegacyFrontmatterBlock, runCli } from '@pcos/cli';
 import { computeSha256, parsePcosYaml } from '@pcos/palace-fs';
 
 const tempDirs: string[] = [];
@@ -228,5 +228,71 @@ describe('R4: pcos migrate legacy parser, recursive harvesting, AST routing, and
 
     // Strict PCOS-YAML-1.0 remains unrelaxed
     assert.throws(() => parsePcosYaml('ast_fingerprints: {"a": 1}\n'), /PCOS_ERR_YAML_UNSUPPORTED|Flow/i);
+  });
+
+  it('handles legacy frontmatter edge cases, quarantines plain/disabled/stale memories cleanly, and keeps pcos doctor free of stale_anchors', async () => {
+    const emptyFm = parseLegacyFrontmatterBlock('---\n---\n# Real Title\nBody\n---\nSection 2\n');
+    assert.equal(emptyFm.body.includes('# Real Title'), true);
+
+    const blockFm = parseLegacyFrontmatterBlock(
+      '---\nid: block-1\nl0_summary: |\n  Line one.\n  Line two.\ndescription: >-\n  Folded one\n  Folded two\nsummary: "hello ---world"\n---not-a-fence\nupdated_at: "2026-12-01"\n---\nBody text\n'
+    );
+    assert.equal(blockFm.fields['l0_summary'], 'Line one.\nLine two.');
+    assert.equal(blockFm.fields['description'], 'Folded one Folded two');
+    assert.equal(blockFm.fields['updated_at'], '2026-12-01');
+
+    const tmp = mkTmp('pcos-r4-edge-');
+    const palaceDir = path.join(tmp, 'palace');
+    const repoDir = path.join(tmp, 'repo');
+    const evoDir = path.join(tmp, 'evo');
+    fs.mkdirSync(path.join(repoDir, 'src'), { recursive: true });
+    fs.mkdirSync(path.join(evoDir, 'memories'), { recursive: true });
+    fs.writeFileSync(path.join(repoDir, 'src', 'ok.ts'), 'export function ok() { return 1; }\n', 'utf8');
+
+    fs.writeFileSync(
+      path.join(evoDir, 'memories', 'multiline-grounded.md'),
+      '---\nid: multiline-grounded\ntitle: Multiline Summary Note\nl0_summary: |\n  Multiline legacy summary.\nupdated_at: "2026-10-02"\n---\nBefore: src/uart.c used 9600 bps and failed. After: src/uart.c uses 2400 bps and verified.\n',
+      'utf8'
+    );
+    fs.writeFileSync(
+      path.join(evoDir, 'memories', 'ungrounded-plain.md'),
+      '---\nid: ungrounded-plain\ntitle: Ungrounded Plain Note\nupdated_at: "2026-10-03"\n---\nJust an unverified reminder without contrastive evidence.\n',
+      'utf8'
+    );
+    fs.writeFileSync(
+      path.join(evoDir, 'memories', 'stale-quarantined.md'),
+      '---\nid: stale-quarantined\ntitle: Stale Quarantined\nl0_summary: Old deleted file bug.\nast_fingerprints: {"src/gone.ts#fn":{"file_path":"src/gone.ts","symbol":"src/gone.ts#fn"}}\nupdated_at: "2026-10-04"\n---\nBefore: timeout was 100ms in src/gone.ts and failed. After: raised timeout to 500ms in src/gone.ts.\n',
+      'utf8'
+    );
+    fs.writeFileSync(
+      path.join(evoDir, 'memories', 'malformed-ast.md'),
+      '---\nid: malformed-ast\ntitle: Malformed AST\nast_fingerprints: {not valid json}\nupdated_at: "2026-10-05"\n---\nBefore: src/parser.ts threw on invalid JSON. After: src/parser.ts falls back safely without crashing.\n',
+      'utf8'
+    );
+
+    await execCliJson(['init', '--dir', palaceDir, '--json'], tmp);
+    const mig = await execCliJson(
+      ['migrate', '--source', evoDir, '--palace', palaceDir, '--slug', 'edge', '--repo', repoDir, '--apply', '--json'],
+      tmp
+    );
+    assert.equal(mig.code, CLI_EXIT_CODES.OK);
+    assert.equal(mig.json.data['scanned'], 4);
+    assert.equal(mig.json.data['passed_gate'], 3);
+    assert.equal(mig.json.data['blocked_gate'], 1);
+    assert.equal((mig.json.data['imported_keys'] as string[]).length, 3);
+
+    // Multiline block scalar summary must be preserved cleanly (not corrupted to [])
+    const multiDoc = fs.readFileSync(path.join(palaceDir, '05-Inbox', 'edge--multiline-grounded.md'), 'utf8');
+    assert.equal(multiDoc.includes('Multiline legacy summary.'), true);
+
+    // Quarantined stale memory must store legacy_anchors in ext, NOT active code_anchors
+    const staleDoc = fs.readFileSync(path.join(palaceDir, '05-Inbox', 'edge--stale-quarantined.md'), 'utf8');
+    assert.equal(staleDoc.includes('code_anchors:'), false);
+    assert.equal(staleDoc.includes('legacy_anchors:'), true);
+
+    // Running pcos doctor right after migrate must NOT report stale_anchors for quarantined inbox items
+    const doctor = await execCliJson(['doctor', '--palace', palaceDir, '--json'], tmp);
+    assert.equal(doctor.code, CLI_EXIT_CODES.OK);
+    assert.equal(doctor.json.data['stale_anchors'], 0);
   });
 });
