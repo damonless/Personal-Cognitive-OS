@@ -13,9 +13,9 @@ function parseArgs(argv) {
     const arg = argv[i];
     if (arg === '--json') opts.json = true;
     else if (arg === '--self-test') {
-      opts.docs = 200;
-      opts.warmup = 1;
-      opts.iterations = 5;
+      opts.docs = 300;
+      opts.warmup = 3;
+      opts.iterations = 10;
     } else if (arg === '--seed' && argv[i + 1]) opts.seed = Number(argv[++i]);
     else if (arg === '--docs' && argv[i + 1]) opts.docs = Number(argv[++i]);
     else if (arg === '--warmup' && argv[i + 1]) opts.warmup = Number(argv[++i]);
