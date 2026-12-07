@@ -91,13 +91,15 @@ editable: human-owned
 
 ---
 
-## 5. 旧版资产清理与归档评估清单（待用户显式拍板，零外部写入）
+## 5. 旧版资产清理与归档评估清单（双门禁触发，零未经核验删除）
 
-依据 [`05-EVOKERNEL-MIGRATION-PLAN.md`](05-EVOKERNEL-MIGRATION-PLAN.md) §5.3，S14 切换于 `2026-12-03` 生效，**14 天应急回滚观察窗截止 `2026-12-17`**。以下外部路径本阶段全程**零触碰**，待用户明确授权后按表处置：
+依据 [`05-EVOKERNEL-MIGRATION-PLAN.md`](05-EVOKERNEL-MIGRATION-PLAN.md) §5.3 与 [`09-REMEDIATION-AND-MIGRATION-PLAN.md`](09-REMEDIATION-AND-MIGRATION-PLAN.md)（A3 决策修订），旧版资产清理必须**同时满足两道硬门禁**：
+1. **资产迁移与独立运行闭环**：全部可迁移知识库（原临时知识库与 9 个 `.evo` 源）已完成迁移至用户私有 Ring 0 宫殿并推送远端，脱离旧库独立运行下 `pcos doctor`、`pcos_search`、`pcos_inspect`（含跨仓 AST 验鲜）、`pcos_run`、`pcos_propose` 与 `pcos_curate` 全链路实测正常；
+2. **观察窗与人工终审签字**：满足 S14 切换（`2026-12-03`）后的观察窗（`≥ 2026-12-17`）**或**用户在 Obsidian 与日常对话中人工抽检确认完毕后显式签字放行。
 
 | 旧版资产路径 | 当前状态 | 建议处置时机与动作 |
 | :--- | :--- | :--- |
-| `C:\Users\Administrator\.gemini\backups\`（`2026-12-03` 备份） | 保留未动 | 保留至 `2026-12-17` 观察窗结束后归档或清理 |
-| `C:\Users\Administrator\.gemini\config\evo_antigravity_hook.mjs`（75 KB） | 停用未删（`hooks.json` 已切至 PCOS） | `2026-12-17` 后归档备份并移除 |
-| `C:\Users\Administrator\.evo\global` | 保留未动 | 确认无遗留待迁出记忆后归档封存 |
-| `C:\Users\Administrator\Desktop\Tools\EvoKernel`（v0.5.0） | 保留未动 | 永久只读封存归档（不删除历史源码仓库） |
+| `C:\Users\Administrator\.gemini\backups\`（`2026-12-03` 备份） | 保留未动 | 双门禁达标并经用户终审后归档或清理 |
+| `C:\Users\Administrator\.gemini\config\evo_antigravity_hook.mjs`（75 KB） | 停用未删（`hooks.json` 已切至 PCOS） | 双门禁达标并经用户终审后归档备份并移除 |
+| 外部旧临时知识库与各仓历史 `.evo/` 目录 | 已完成全量迁移至私有 Ring 0 宫殿并解绑外挂，原目录只读保留 | 用户在 Obsidian 与实盘会话核验无误并显式签字后再执行移除 |
+| `C:\Users\Administrator\Desktop\Tools\EvoKernel`（v0.5.0） | 50 篇历史记忆与规则已归档迁入个人宫殿，原源码仓保留未删 | 用户终审确认后可只读封存归档或按需删除 |

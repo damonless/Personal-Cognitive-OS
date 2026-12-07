@@ -1,0 +1,34 @@
+---
+id: pcos-doc-plans-index
+type: moc
+title: PCOS 内核修复与演进计划书总索引（Change Plans Registry）
+status: active
+updated: 2026-12-07
+summary: 统一登记 PCOS 历次内核修复、架构演进与资产迁移可追溯计划书，确保原因、方案、时间戳、Commit 与验证全闭环可溯源。
+tags:
+  - plans
+  - governance
+  - traceability
+  - roadmap
+visibility: personal
+editable: human-owned
+---
+
+# PCOS 内核修复与演进计划书总索引（`docs/plans/`）
+
+> **治理原则**：`docs/07-DEVELOPMENT-PLAN.md` 作为 `v1.0.0` 立项至 GA 发布（S1–S18）的冻结历史总纲保留不膨胀；后续每次对 PCOS 内核的缺陷修复、架构演进或资产迁移，均按 [`0000-change-plan-template.md`](0000-change-plan-template.md) 独立建档，登记于本表并随代码同步推送远端。
+
+## 1. 全量计划书注册表
+
+| 编号 / 版本 | 计划书文档 | 类型 | 状态 | 动工 → 完工时间（+08:00） | 基线 → 落地 Commit / Tag |
+| :---: | :--- | :--- | :---: | :--- | :--- |
+| **`v1.0.0`** | [`../07-DEVELOPMENT-PLAN.md`](../07-DEVELOPMENT-PLAN.md) | 立项全周期（S1–S18） | ✅ Closed | `2026-12-02` → `2026-12-04` | `git init` → `1e17edf` (`v1.0.0`) |
+| **`v1.0.1`** | [`../09-REMEDIATION-AND-MIGRATION-PLAN.md`](../09-REMEDIATION-AND-MIGRATION-PLAN.md) | 缺陷修复 + 存量迁移（R1–R5 · M1–M6） | ✅ R1–R5 / M1–M5 Done · ⏳ M6 删源待人工终审 | `2026-12-07 22:10` → `2026-12-07 22:55` | `1e17edf` → `v1.0.1`（宫殿 `9603af4`） |
+| **模板** | [`0000-change-plan-template.md`](0000-change-plan-template.md) | 后续内核变更标准模板 | ✅ Active | — | — |
+
+## 2. 强制追溯纪律（适用于所有未来内核变更）
+
+1. **先计划后改码**：动手修改 `packages/*/src/**`、`schemas/**`、`scripts/**` 或 `kits/**` 前，先按模板创建 `docs/plans/NNNN-<slug>.md`（或更新现役编号计划书）。
+2. **六要素完备**：必须明确记录 ① 问题现象与根本原因、② 能力边界与 Non-Goals、③ 最小不破架构方案、④ 精确动工与完工时间戳、⑤ 逐项 Commit SHA 与自动化测试实证、⑥ 回滚预案。
+3. **公开仓脱敏红线**：本引擎仓为 Public，任何计划书严禁出现雇主仓库名、具体机型、客户名、机密路径或源码业务符号。
+4. **同步远端闭环**：完工并通过全部本地门禁与远端 CI 后，同步更新计划书状态、本表与 `PROJECT_STATE.md` 并推送至 `origin/main`。
