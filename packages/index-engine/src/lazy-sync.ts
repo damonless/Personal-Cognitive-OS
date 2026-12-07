@@ -48,6 +48,7 @@ function isExcludedPath(relPosix: string, hasAdapter: boolean, extra: readonly s
   if (parts.some((p) => p.startsWith('.') || p === 'node_modules' || p === '_tools' || p === '_config')) return true;
   if (parts[parts.length - 1]?.includes('.pcos-tmp-')) return true;
   if (norm === '05-Inbox/incoming' || norm.startsWith('05-Inbox/incoming/')) return true;
+  if (norm === '95-Templates' || norm.startsWith('95-Templates/')) return true;
   if (hasAdapter && (norm === '90-Templates' || norm.startsWith('90-Templates/'))) return true;
   return extra.some((prefix) => norm === prefix || norm.startsWith(`${prefix.replace(/\/+$/, '')}/`));
 }

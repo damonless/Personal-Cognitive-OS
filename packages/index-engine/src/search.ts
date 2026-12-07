@@ -213,6 +213,9 @@ function loadRecentDocs(db: PalaceDb, opts: SearchOptions, limit: number): Candi
     where.push(`d.status IN (${opts.statuses.map(() => '?').join(',')})`);
     params.push(...opts.statuses);
   }
+  if (opts.level === 'L0') {
+    where.push("lower(d.rel_path) != 'readme.md' AND lower(d.rel_path) NOT LIKE '%/readme.md'");
+  }
   const needBody = opts.level === 'L1';
   const hasSecondaryFilter = Boolean((opts.types && opts.types.length > 0) || opts.extFilter);
   const limitSql = hasSecondaryFilter ? '' : ' LIMIT ?';
