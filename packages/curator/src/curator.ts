@@ -30,6 +30,7 @@ import type {
   DecayAuditFinding,
   DecayAuditOptions,
   DedupClusterFinding,
+  DedupScanOptions,
   EvolutionOutcome,
   HealthScoreReport,
   InboxTriageBatchResult,
@@ -118,8 +119,8 @@ export class CuratorEngine {
     return runDecayAudit(this.context, options);
   }
 
-  runDedupScan(): Promise<DedupClusterFinding[]> {
-    return runDedupScan(this.context);
+  runDedupScan(options?: DedupScanOptions): Promise<DedupClusterFinding[]> {
+    return runDedupScan(this.context, options);
   }
 
   runAnchorAudit(): Promise<AnchorAuditFinding[]> {

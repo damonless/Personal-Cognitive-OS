@@ -184,6 +184,18 @@ export interface InboxTriageBatchResult {
 export interface DecayAuditOptions {
   readonly decay_days?: number;
   readonly include_drafts?: boolean;
+  readonly include_ro?: boolean;
+}
+
+export interface DedupScanOptions {
+  readonly include_ro?: boolean;
+}
+
+export interface ReadonlyMountHealthStats {
+  readonly total_docs: number;
+  readonly broken_links: number;
+  readonly duplicate_pairs: number;
+  readonly decay_candidates: number;
 }
 
 export interface DecayAuditFinding {
@@ -228,6 +240,7 @@ export interface HealthScoreReport {
   readonly avg_summary_length: number;
   readonly summary_over_120_count: number;
   readonly broken_link_details: readonly { readonly src_doc_key: string; readonly target_ref: string }[];
+  readonly readonly_mount_stats?: Readonly<Record<string, ReadonlyMountHealthStats>>;
 }
 
 export interface EvolutionOutcome {
