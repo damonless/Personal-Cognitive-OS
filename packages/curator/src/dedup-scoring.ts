@@ -57,7 +57,7 @@ function longestCommonSuffixLen(a: string, b: string, prefixLen: number): number
 }
 
 /**
- * Detect whether two titles differ by explicit version/revision/model tokens (e.g. V1.23 vs V1.32, 3KU vs V1-28).
+ * Detect whether two titles differ by explicit version/revision/model tokens (e.g. V1.23 vs V1.32, 3XA vs V1-28).
  */
 export function hasDistinctVersionOrModelQualifier(titleA: string, titleB: string): boolean {
   const toksA = extractTitleTokens(titleA);
