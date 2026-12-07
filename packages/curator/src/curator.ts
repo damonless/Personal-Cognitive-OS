@@ -1,4 +1,5 @@
 import type {
+  CodeAnchor,
   CurateInput,
   CurateOutput,
   ProposeInput,
@@ -10,6 +11,7 @@ import {
   runDecayAudit,
   runDedupScan,
   runHealthScore,
+  verifyCodeAnchors,
 } from './audits.js';
 import { createCuratorContext } from './context.js';
 import { dispatchCurate } from './curate-dispatch.js';
@@ -125,6 +127,18 @@ export class CuratorEngine {
 
   runAnchorAudit(): Promise<AnchorAuditFinding[]> {
     return runAnchorAudit(this.context);
+  }
+
+  verifyAnchors(
+    docKey: string,
+    anchors: readonly CodeAnchor[],
+    options?: {
+      readonly repoRoots?: Readonly<Record<string, string>>;
+      readonly defaultRepoRoot?: string;
+      readonly fallbackToDefaultRepo?: boolean;
+    }
+  ): Promise<{ readonly overall_status: string; readonly has_drift: boolean; readonly stale_warnings: readonly string[] }> {
+    return verifyCodeAnchors(this.context, docKey, anchors, options);
   }
 
   runHealthScore(options?: DecayAuditOptions): Promise<HealthScoreReport> {

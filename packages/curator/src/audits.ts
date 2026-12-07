@@ -179,6 +179,39 @@ export async function runDedupScan(
   return scanDedupRows(ctx, rows);
 }
 
+export async function verifyCodeAnchors(
+  ctx: CuratorContext,
+  docKey: string,
+  anchors: readonly CodeAnchor[],
+  options?: {
+    readonly repoRoots?: Readonly<Record<string, string>>;
+    readonly defaultRepoRoot?: string;
+    readonly fallbackToDefaultRepo?: boolean;
+  }
+): Promise<{ readonly overall_status: string; readonly has_drift: boolean; readonly stale_warnings: readonly string[] }> {
+  const mergedRoots: Record<string, string> = {};
+  if (ctx.repoRoots) {
+    const entries = ctx.repoRoots instanceof Map ? [...ctx.repoRoots.entries()] : Object.entries(ctx.repoRoots);
+    for (const [k, v] of entries) mergedRoots[k] = v;
+  }
+  if (options?.repoRoots) {
+    for (const [k, v] of Object.entries(options.repoRoots)) mergedRoots[k] = v;
+  }
+  const report = await verifyCardFreshnessAsync(
+    { doc_key: docKey, code_anchors: anchors },
+    {
+      ...(Object.keys(mergedRoots).length > 0 ? { repoRoots: mergedRoots } : {}),
+      defaultRepoRoot: options?.defaultRepoRoot ?? ctx.defaultRepoRoot ?? ctx.palaceRoot,
+      ...(options?.fallbackToDefaultRepo !== undefined ? { fallbackToDefaultRepo: options.fallbackToDefaultRepo } : {}),
+    }
+  );
+  return {
+    overall_status: report.overall_status,
+    has_drift: report.has_drift,
+    stale_warnings: report.stale_warnings,
+  };
+}
+
 export async function runAnchorAudit(ctx: CuratorContext): Promise<AnchorAuditFinding[]> {
   await ctx.index.sync();
   const rows = ctx.index.db.sqlite

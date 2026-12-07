@@ -39,6 +39,6 @@ export {
 } from './preferences.js';
 export type { WritePreferenceParams } from './preferences.js';
 export { detectPreferenceConflicts, resolvePreferenceConflict } from './pref-conflict.js';
-export { runAnchorAudit, runDecayAudit, runDedupScan, runHealthScore } from './audits.js';
+export { runAnchorAudit, runDecayAudit, runDedupScan, runHealthScore, verifyCodeAnchors } from './audits.js';
 export { listInboxTriageCandidates, triageInboxBatch } from './inbox-triage.js';
 export type * from './types.js';
