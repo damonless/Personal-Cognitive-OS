@@ -1,15 +1,18 @@
-import path from 'node:path';
 import { verifyCardFreshnessAsync } from '@pcos/anchor-ast';
 import type { CodeAnchor, DocStatus } from '@pcos/contracts';
 import { computeSha256 } from '@pcos/palace-fs';
 import { getDocRecallStats } from '@pcos/telemetry';
+import { evaluateSemanticOverlap, tokenizeSemantic } from './dedup-scoring.js';
+import { findBrokenLinksWithIndex } from './link-index.js';
 import type {
   AnchorAuditFinding,
   CuratorContext,
   DecayAuditFinding,
   DecayAuditOptions,
   DedupClusterFinding,
+  DedupScanOptions,
   HealthScoreReport,
+  ReadonlyMountHealthStats,
 } from './types.js';
 
 const MS_PER_DAY = 86_400_000;
@@ -31,39 +34,22 @@ interface DocScanRow {
   readonly code_anchors_json: string;
 }
 
-function normTokens(text: string): Set<string> {
-  return new Set(
-    text
-      .toLowerCase()
-      .split(/[^a-z0-9\u4e00-\u9fff]+/u)
-      .filter((t) => t.length >= 2)
-  );
+function partitionMountIds(ctx: CuratorContext): { writable: Set<string>; readonly: Set<string> } {
+  const writable = new Set<string>();
+  const readonly = new Set<string>();
+  for (const m of ctx.index.palace.config.registry.list()) {
+    if (m.mode === 'ro') readonly.add(m.id);
+    else writable.add(m.id);
+  }
+  return { writable, readonly };
 }
 
-function jaccard(a: Set<string>, b: Set<string>): number {
-  if (a.size === 0 || b.size === 0) return 0;
-  let inter = 0;
-  for (const x of a) if (b.has(x)) inter += 1;
-  return inter / (a.size + b.size - inter);
+function filterRowsByMounts(rows: readonly DocScanRow[], allowedMounts: ReadonlySet<string> | null): DocScanRow[] {
+  if (!allowedMounts) return [...rows];
+  return rows.filter((r) => allowedMounts.has(r.mount_id));
 }
 
-/**
- * Scan active (and optional draft) non-invariant cards idle beyond `decay_days` (default 180d).
- */
-export async function runDecayAudit(
-  ctx: CuratorContext,
-  options: DecayAuditOptions = {}
-): Promise<DecayAuditFinding[]> {
-  await ctx.index.sync();
-  const decayDays = options.decay_days ?? ctx.index.palace.config.manifest.indexing.decay_audit_days ?? 180;
-  const nowMs = ctx.now().getTime();
-  const statuses = options.include_drafts ? "('active', 'draft')" : "('active')";
-  const rows = ctx.index.db.sqlite
-    .prepare(
-      `SELECT doc_key, mount_id, doc_id, rel_path, zone, type, title, status, policy_level, summary, sha256, updated_at, has_code_anchors, code_anchors_json FROM documents WHERE policy_level != 'hard-invariant' AND status IN ${statuses}`
-    )
-    .all() as unknown as DocScanRow[];
-
+function scanDecayRows(ctx: CuratorContext, rows: readonly DocScanRow[], decayDays: number, nowMs: number): DecayAuditFinding[] {
   const findings: DecayAuditFinding[] = [];
   for (const row of rows) {
     const recall = getDocRecallStats(ctx.telemetry, row.doc_key);
@@ -90,22 +76,41 @@ export async function runDecayAudit(
   return findings;
 }
 
-export async function runDedupScan(ctx: CuratorContext): Promise<DedupClusterFinding[]> {
+/**
+ * Scan active (and optional draft) non-invariant cards idle beyond `decay_days` (default 180d).
+ * Excludes read-only (`mode: ro`) mounts by default unless `options.include_ro` is true.
+ */
+export async function runDecayAudit(
+  ctx: CuratorContext,
+  options: DecayAuditOptions = {}
+): Promise<DecayAuditFinding[]> {
   await ctx.index.sync();
-  const rows = ctx.index.db.sqlite
+  const decayDays = options.decay_days ?? ctx.index.palace.config.manifest.indexing.decay_audit_days ?? 180;
+  const nowMs = ctx.now().getTime();
+  const statuses = options.include_drafts ? "('active', 'draft')" : "('active')";
+  const allRows = ctx.index.db.sqlite
     .prepare(
-      "SELECT doc_key, mount_id, doc_id, rel_path, zone, type, title, status, policy_level, summary, sha256, updated_at, has_code_anchors, code_anchors_json FROM documents WHERE status IN ('active', 'draft', 'inbox')"
+      `SELECT doc_key, mount_id, doc_id, rel_path, zone, type, title, status, policy_level, summary, sha256, updated_at, has_code_anchors, code_anchors_json FROM documents WHERE policy_level != 'hard-invariant' AND status IN ${statuses}`
     )
     .all() as unknown as DocScanRow[];
+  const { writable } = partitionMountIds(ctx);
+  const rows = options.include_ro ? allRows : filterRowsByMounts(allRows, writable);
+  return scanDecayRows(ctx, rows, decayDays, nowMs);
+}
 
+function scanDedupRows(ctx: CuratorContext, rows: readonly DocScanRow[]): DedupClusterFinding[] {
+  const bodyMap = new Map<string, string>();
   const bodyHashes = new Map<string, string>();
   const tokenMap = new Map<string, Set<string>>();
   for (const r of rows) {
-    tokenMap.set(r.doc_key, normTokens(`${r.title} ${r.summary}`));
+    tokenMap.set(r.doc_key, tokenizeSemantic(`${r.title} ${r.summary}`));
     try {
       const doc = ctx.index.palace.readDocument(r.mount_id, r.rel_path);
-      bodyHashes.set(r.doc_key, computeSha256(doc.body.trim()));
+      const trimmed = doc.body.trim();
+      bodyMap.set(r.doc_key, trimmed);
+      bodyHashes.set(r.doc_key, computeSha256(trimmed));
     } catch {
+      bodyMap.set(r.doc_key, '');
       bodyHashes.set(r.doc_key, r.sha256);
     }
   }
@@ -138,13 +143,18 @@ export async function runDedupScan(ctx: CuratorContext): Promise<DedupClusterFin
         });
         continue;
       }
-      const sim = jaccard(tokenMap.get(a.doc_key)!, tokenMap.get(b.doc_key)!);
-      if (sim >= 0.72) {
+      const overlap = evaluateSemanticOverlap(
+        { title: a.title, summary: a.summary, body: bodyMap.get(a.doc_key) ?? '' },
+        { title: b.title, summary: b.summary, body: bodyMap.get(b.doc_key) ?? '' },
+        tokenMap.get(a.doc_key)!,
+        tokenMap.get(b.doc_key)!
+      );
+      if (overlap.matched) {
         findings.push({
           primary_key: a.doc_key,
           duplicate_key: b.doc_key,
           match_kind: 'semantic_overlap',
-          similarity: Number(sim.toFixed(3)),
+          similarity: overlap.similarity,
           primary_rel_path: a.rel_path,
           duplicate_rel_path: b.rel_path,
         });
@@ -152,6 +162,21 @@ export async function runDedupScan(ctx: CuratorContext): Promise<DedupClusterFin
     }
   }
   return findings;
+}
+
+export async function runDedupScan(
+  ctx: CuratorContext,
+  options: DedupScanOptions = {}
+): Promise<DedupClusterFinding[]> {
+  await ctx.index.sync();
+  const allRows = ctx.index.db.sqlite
+    .prepare(
+      "SELECT doc_key, mount_id, doc_id, rel_path, zone, type, title, status, policy_level, summary, sha256, updated_at, has_code_anchors, code_anchors_json FROM documents WHERE status IN ('active', 'draft', 'inbox')"
+    )
+    .all() as unknown as DocScanRow[];
+  const { writable } = partitionMountIds(ctx);
+  const rows = options.include_ro ? allRows : filterRowsByMounts(allRows, writable);
+  return scanDedupRows(ctx, rows);
 }
 
 export async function runAnchorAudit(ctx: CuratorContext): Promise<AnchorAuditFinding[]> {
@@ -186,26 +211,43 @@ export async function runAnchorAudit(ctx: CuratorContext): Promise<AnchorAuditFi
   return findings;
 }
 
-function findBrokenLinks(ctx: CuratorContext): { readonly src_doc_key: string; readonly target_ref: string }[] {
-  const edges = ctx.index.db.sqlite
+function buildReadonlyMountStats(
+  ctx: CuratorContext,
+  readonlyMounts: ReadonlySet<string>,
+  allDocs: readonly { mount_id: string }[],
+  options: DecayAuditOptions
+): Readonly<Record<string, ReadonlyMountHealthStats>> | undefined {
+  if (readonlyMounts.size === 0) return undefined;
+  const stats: Record<string, ReadonlyMountHealthStats> = {};
+  const decayDays = options.decay_days ?? ctx.index.palace.config.manifest.indexing.decay_audit_days ?? 180;
+  const nowMs = ctx.now().getTime();
+  const statuses = options.include_drafts ? "('active', 'draft')" : "('active')";
+  const roBroken = findBrokenLinksWithIndex(ctx, readonlyMounts);
+  const roDecayRows = ctx.index.db.sqlite
     .prepare(
-      'SELECT e.src_doc_key, e.target_ref, d.rel_path AS src_rel_path FROM edges e JOIN documents d ON d.doc_key = e.src_doc_key'
+      `SELECT doc_key, mount_id, doc_id, rel_path, zone, type, title, status, policy_level, summary, sha256, updated_at, has_code_anchors, code_anchors_json FROM documents WHERE policy_level != 'hard-invariant' AND status IN ${statuses}`
     )
-    .all() as { src_doc_key: string; target_ref: string; src_rel_path: string }[];
-  const broken: { readonly src_doc_key: string; readonly target_ref: string }[] = [];
-  for (const edge of edges) {
-    const baseRef = edge.target_ref.split('#')[0] ?? edge.target_ref;
-    if (ctx.index.getDocument(baseRef)) continue;
-    const srcDir = path.posix.dirname(edge.src_rel_path);
-    const resolvedRel = path.posix.normalize(path.posix.join(srcDir === '.' ? '' : srcDir, baseRef));
-    const pathMatch = ctx.index.db.sqlite
-      .prepare('SELECT 1 FROM documents WHERE rel_path IN (?, ?, ?, ?) LIMIT 1')
-      .get(baseRef, `${baseRef}.md`, resolvedRel, `${resolvedRel}.md`);
-    if (!pathMatch) {
-      broken.push({ src_doc_key: edge.src_doc_key, target_ref: edge.target_ref });
-    }
+    .all() as unknown as DocScanRow[];
+  const roDedupRows = ctx.index.db.sqlite
+    .prepare(
+      "SELECT doc_key, mount_id, doc_id, rel_path, zone, type, title, status, policy_level, summary, sha256, updated_at, has_code_anchors, code_anchors_json FROM documents WHERE status IN ('active', 'draft', 'inbox')"
+    )
+    .all() as unknown as DocScanRow[];
+
+  for (const mountId of readonlyMounts) {
+    const mountSet = new Set([mountId]);
+    const totalDocs = allDocs.filter((d) => d.mount_id === mountId).length;
+    const brokenLinks = roBroken.filter((b) => b.src_mount_id === mountId).length;
+    const dupes = scanDedupRows(ctx, filterRowsByMounts(roDedupRows, mountSet)).length;
+    const decay = scanDecayRows(ctx, filterRowsByMounts(roDecayRows, mountSet), decayDays, nowMs).length;
+    stats[mountId] = {
+      total_docs: totalDocs,
+      broken_links: brokenLinks,
+      duplicate_pairs: dupes,
+      decay_candidates: decay,
+    };
   }
-  return broken;
+  return stats;
 }
 
 export async function runHealthScore(
@@ -214,21 +256,27 @@ export async function runHealthScore(
 ): Promise<HealthScoreReport> {
   await ctx.index.sync();
   const rows = ctx.index.db.sqlite
-    .prepare('SELECT status, summary, zone FROM documents')
-    .all() as { status: string; summary: string; zone: string }[];
+    .prepare('SELECT mount_id, status, summary, zone FROM documents')
+    .all() as { mount_id: string; status: string; summary: string; zone: string }[];
+
+  const { writable, readonly: readonlyMounts } = partitionMountIds(ctx);
+  const scoredRows = options.include_ro ? rows : rows.filter((r) => writable.has(r.mount_id));
+  const scoredMountFilter = options.include_ro ? undefined : writable;
 
   const totalDocs = rows.length;
   const activeDocs = rows.filter((r) => r.status === 'active').length;
-  const inboxBacklog = rows.filter((r) => r.status === 'inbox').length;
-  const sumLens = rows.map((r) => r.summary.length);
+  const inboxBacklog = scoredRows.filter((r) => r.status === 'inbox').length;
+  const sumLens = scoredRows.map((r) => r.summary.length);
   const avgSummaryLen =
     sumLens.length === 0 ? 0 : Math.round(sumLens.reduce((acc, n) => acc + n, 0) / sumLens.length);
   const over120 = sumLens.filter((n) => n > 120).length;
 
-  const brokenDetails = findBrokenLinks(ctx);
+  const brokenAll = findBrokenLinksWithIndex(ctx, scoredMountFilter);
+  const brokenDetails = brokenAll.map(({ src_doc_key, target_ref }) => ({ src_doc_key, target_ref }));
   const staleAnchors = await runAnchorAudit(ctx);
   const decayCandidates = await runDecayAudit(ctx, options);
-  const dupes = await runDedupScan(ctx);
+  const dupes = await runDedupScan(ctx, { include_ro: Boolean(options.include_ro) });
+  const readonlyStats = buildReadonlyMountStats(ctx, readonlyMounts, rows, options);
 
   const penalty =
     Math.min(25, inboxBacklog * 2) +
@@ -249,5 +297,6 @@ export async function runHealthScore(
     avg_summary_length: avgSummaryLen,
     summary_over_120_count: over120,
     broken_link_details: brokenDetails,
+    ...(readonlyStats !== undefined ? { readonly_mount_stats: readonlyStats } : {}),
   };
 }
