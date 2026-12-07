@@ -94,10 +94,11 @@ export async function executeCreate(ctx: CuratorContext, params: CreateDocParams
       body: params.body,
       createOnly: true,
     });
-    await ctx.index.sync();
+    const normRel = normalizePosixRelPath(params.relPath);
+    await ctx.index.sync({ dirtyHints: [{ mountId: mount.id, relPath: normRel }] });
     return {
       doc_key: writeRes.doc_key,
-      rel_path: normalizePosixRelPath(params.relPath),
+      rel_path: normRel,
       new_sha256: writeRes.sha256,
       snapshot_id: snapId,
       affected_keys: [writeRes.doc_key],
@@ -138,7 +139,7 @@ export async function executeUpdate(ctx: CuratorContext, params: UpdateDocParams
       body: params.body,
       expectedSha256: params.expectedSha256,
     });
-    await ctx.index.sync();
+    await ctx.index.sync({ dirtyHints: [{ mountId: target.mount.id, relPath: target.doc.rel_path }] });
     return {
       doc_key: writeRes.doc_key,
       rel_path: target.doc.rel_path,
@@ -228,10 +229,16 @@ export async function executeSupersede(ctx: CuratorContext, params: SupersedeDoc
       body: oldTarget.doc.body,
       expectedSha256: params.expectedSha256,
     });
-    await ctx.index.sync();
+    const normNewRel = normalizePosixRelPath(params.newRelPath);
+    await ctx.index.sync({
+      dirtyHints: [
+        { mountId: newMount.id, relPath: normNewRel },
+        { mountId: oldTarget.mount.id, relPath: oldTarget.doc.rel_path },
+      ],
+    });
     return {
       doc_key: newWrite.doc_key,
-      rel_path: normalizePosixRelPath(params.newRelPath),
+      rel_path: normNewRel,
       new_sha256: newWrite.sha256,
       snapshot_id: newGate.snapshot_id ?? oldGate.snapshot_id ?? '',
       affected_keys: [newWrite.doc_key, oldTarget.doc.doc_key],

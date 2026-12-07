@@ -78,9 +78,16 @@ describe('R3: Obsidian short-name links, ASSETS_ROOT fallback, ro mount isolatio
       '---\nid: doc-power-overview\ntype: domain\ntitle: System Power Control Guide\nstatus: active\nupdated: 2026-12-07\nsummary: Main overview of power control.\n---\n# System Power Control Guide\n',
       'utf8'
     );
-    // Source doc using short-name wikilinks (stem, prefix-stripped stem, title) + ASSETS_ROOT PDF + 1 truly missing link
     fs.writeFileSync(
-      path.join(palaceDir, '80-Domains', 'hub.md'),
+      path.join(palaceDir, '80-Domains', 'Only By Path.md'),
+      '---\nid: doc-only-path\ntype: domain\ntitle: Unrelated Title\nstatus: active\nupdated: 2026-12-07\nsummary: Path-only link target.\n---\n# Unrelated Title\n',
+      'utf8'
+    );
+    fs.writeFileSync(path.join(palaceDir, '80-Domains', 'My Diagram.pdf'), '%PDF-1.4', 'utf8');
+    fs.mkdirSync(path.join(palaceDir, '70-Projects'), { recursive: true });
+    // Source doc using short-name wikilinks (stem, prefix-stripped stem, title) + backslash/URL-encoded relative paths + ASSETS_ROOT PDF + 1 truly missing link
+    fs.writeFileSync(
+      path.join(palaceDir, '70-Projects', 'hub.md'),
       [
         '---',
         'id: doc-hub',
@@ -90,7 +97,7 @@ describe('R3: Obsidian short-name links, ASSETS_ROOT fallback, ro mount isolatio
         'updated: 2026-12-07',
         'summary: Links hub.',
         '---',
-        'See [[01-Power-Control-Overview]], [[Power-Control-Overview]], [[System Power Control Guide]], [[DeviceSpec_V2.pdf]], and [[NonExistentTarget]].',
+        'See [[01-Power-Control-Overview#Section (A/B) & C]], [[Power-Control-Overview]], [[System Power Control Guide]], [[DeviceSpec_V2.pdf]], [[..\\80-Domains\\Only By Path]], [[../80-Domains/Only%20By%20Path.md]], [[../80-Domains/My%20Diagram.pdf]], and [[NonExistentTarget]].',
         '',
       ].join('\n'),
       'utf8'
@@ -189,15 +196,25 @@ describe('R3: Obsidian short-name links, ASSETS_ROOT fallback, ro mount isolatio
       '---\nid: retry-b\ntype: domain\ntitle: "Exponential Retry Backoff Standard Guide"\nstatus: active\nupdated: 2026-12-07\nsummary: "Exponential retry backoff standard caps retries at three attempts with random jitter."\n---\nAlways cap transient network retries at three attempts using exponential backoff and random jitter between fifty and two hundred milliseconds for stability.\n',
       'utf8'
     );
+    // Numbered duplicate notes ("01" vs "02") with near-identical body must still be caught as duplicates
+    fs.writeFileSync(
+      path.join(palaceDir, '80-Domains', 'note-01.md'),
+      '---\nid: note-01\ntype: domain\ntitle: "Note 01 - Cache Invalidation Checklist"\nstatus: active\nupdated: 2026-12-07\nsummary: "Cache invalidation checklist for deterministic directory timestamp checks."\n---\nInvalidate cached directory listings immediately whenever mtime or file size diverges across mounts.\n',
+      'utf8'
+    );
+    fs.writeFileSync(
+      path.join(palaceDir, '80-Domains', 'note-02.md'),
+      '---\nid: note-02\ntype: domain\ntitle: "Note 02 - Cache Invalidation Checklist"\nstatus: active\nupdated: 2026-12-07\nsummary: "Cache invalidation checklist for deterministic directory timestamp checks."\n---\nInvalidate cached directory listings immediately whenever mtime or file size diverges across mounts safely.\n',
+      'utf8'
+    );
 
     const curator = CuratorEngine.open(palaceDir, { enableWatcher: false });
     try {
       const dupes = await curator.runDedupScan();
-      assert.equal(dupes.length, 1, `Expected only retry-a/retry-b duplicate, got: ${JSON.stringify(dupes)}`);
-      assert.equal(dupes[0]?.match_kind, 'semantic_overlap');
-      assert.ok(
-        [dupes[0]?.primary_key, dupes[0]?.duplicate_key].sort().join(',') === 'ring0:retry-a,ring0:retry-b'
-      );
+      assert.equal(dupes.length, 2, `Expected retry-a/retry-b and note-01/note-02 duplicates, got: ${JSON.stringify(dupes)}`);
+      const pairKeys = dupes.map((d) => [d.primary_key, d.duplicate_key].sort().join(',')).sort();
+      assert.deepEqual(pairKeys, ['ring0:note-01,ring0:note-02', 'ring0:retry-a,ring0:retry-b']);
+      assert.equal(dupes.every((d) => d.match_kind === 'semantic_overlap'), true);
     } finally {
       curator.close();
     }

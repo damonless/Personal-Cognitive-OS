@@ -121,7 +121,7 @@ export async function writePreferenceCard(
       body: params.body,
       ...(params.expectedSha256 !== undefined ? { expectedSha256: params.expectedSha256 } : { createOnly: !params.isUpdate }),
     });
-    await ctx.index.sync();
+    await ctx.index.sync({ dirtyHints: [{ mountId: 'ring0', relPath }] });
     const hostSyncCount = await syncPreferencesToHosts(ctx);
     return {
       doc_key: writeRes.doc_key,
@@ -153,7 +153,9 @@ export async function undoPreferenceWithSync(
   readonly host_sync_count: number;
 }> {
   const res = await undoPreferenceChange(ctx.telemetry, { undo_id: undoId });
-  await ctx.index.sync();
+  const ring0Root = ctx.index.palace.config.registry.get('ring0').root_path;
+  const undoneRel = path.relative(ring0Root, res.undone.target_path).replace(/\\/g, '/');
+  await ctx.index.sync(undoneRel && !undoneRel.startsWith('..') ? { dirtyHints: [{ mountId: 'ring0', relPath: undoneRel }] } : {});
   const hostSyncCount = await syncPreferencesToHosts(ctx);
   return {
     undo_id: res.undone.undo_id,

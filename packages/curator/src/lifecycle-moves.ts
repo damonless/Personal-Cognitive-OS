@@ -124,7 +124,13 @@ export async function executeMove(ctx: CuratorContext, input: MoveDocumentInput)
       });
     }
 
-    await ctx.index.sync();
+    await ctx.index.sync({
+      dirtyHints: [
+        { mountId: target.mount.id, relPath: target.doc.rel_path },
+        { mountId: target.mount.id, relPath: newRelPath },
+        ...plan.rewrites.map((rw) => ({ mountId: rw.doc.mount_id, relPath: rw.doc.rel_path })),
+      ],
+    });
     return {
       doc_key: destWrite.doc_key,
       rel_path: newRelPath,
@@ -196,7 +202,7 @@ export async function executeRetire(ctx: CuratorContext, input: RetireDocumentIn
       expectedSha256: input.expected_sha256,
       now: ctx.now(),
     });
-    await ctx.index.sync();
+    await ctx.index.sync({ dirtyHints: [{ mountId: target.mount.id, relPath: target.doc.rel_path }] });
     return {
       doc_key: target.doc.doc_key,
       rel_path: `.pcos/trash/${trashMeta.trash_file_rel}`,
@@ -220,7 +226,7 @@ export async function executeRestoreFromTrash(
     return { doc_key: `trash:${trashId}`, rel_path: trashId, sha256: '' };
   }
   const restored = await ctx.index.palace.restoreFromTrash(trashId);
-  await ctx.index.sync();
+  await ctx.index.sync({ dirtyHints: [{ mountId: restored.mount_id, relPath: restored.rel_path }] });
   const doc = ctx.index.palace.readDocument(restored.mount_id, restored.rel_path);
   return { doc_key: doc.doc_key, rel_path: restored.rel_path, sha256: restored.sha256 };
 }

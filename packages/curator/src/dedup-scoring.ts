@@ -2,7 +2,7 @@ const HTML_TAG_RE = /<[^>]+>/g;
 const TABLE_SEP_RE = /\|(?:\s*:?-+:?\s*\|)+/g;
 const TRIM_EDGE_SEP_RE = /^[\s\-_·—:：()（）【】[\].,/|]+|[\s\-_·—:：()（）【】[\].,/|]+$/gu;
 const GENERIC_TITLE_PREFIX_RE = /^(?:【[^】]+】|\[[^\]]+\])\s*/u;
-const VERSION_OR_MODEL_TOKEN_RE = /^(?:v\d+(?:[._-]\d+)*|\d+(?:[._-]\d+)+|\d+[a-z]{1,4}|[a-z]\d+(?:[._-]\d+)*|\d{2,4})$/i;
+const VERSION_OR_MODEL_TOKEN_RE = /^(?:v\d+(?:[._-]\d+)*|\d+(?:[._-]\d+)+|\d+[a-z]{1,4}|[a-z]\d+(?:[._-]\d+)*)$/i;
 
 export interface DedupCandidateInput {
   readonly title: string;
