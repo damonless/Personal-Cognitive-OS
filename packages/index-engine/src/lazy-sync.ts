@@ -5,16 +5,20 @@ import { performance } from 'node:perf_hooks';
 import { computeSha256, type PalaceFs, type ResolvedMount } from '@pcos/palace-fs';
 import type { PalaceDb } from './db.js';
 import {
+  collectDeletedCandidatesForDir,
   commitMountPlan,
+  groupDirtyHints,
+  hasMountPlanChanges,
   loadExistingDocs,
   loadExistingDocsForDirs,
   purgeRemovedMounts,
+  type DirtyPathHint,
   type ExistingDocMeta,
   type MountDiffPlan,
   type SyncSkippedError,
 } from './sync-store.js';
 
-export type { SyncSkippedError } from './sync-store.js';
+export type { DirtyPathHint, SyncSkippedError } from './sync-store.js';
 
 export interface LazySyncResult {
   readonly lazy_sync_ms: number;
@@ -30,6 +34,7 @@ export interface LazySyncOptions {
   readonly fullScan?: boolean;
   readonly strictConfidentiality?: boolean;
   readonly excludedPrefixes?: readonly string[];
+  readonly dirtyHints?: readonly DirtyPathHint[];
 }
 
 export interface MountWatchState {
@@ -125,17 +130,20 @@ function classifySingleFile(
   relPath: string,
   stat: { mtimeMs: number; size: number },
   existing: ExistingDocMeta | undefined,
-  plan: MountDiffPlan
+  plan: MountDiffPlan,
+  forceHashCheck = false
 ): void {
   const mtimeMs = Math.trunc(stat.mtimeMs);
   if (!existing) {
     plan.toUpsert.push(relPath);
     return;
   }
-  if (existing.mtime_ms === mtimeMs && existing.size_bytes === stat.size) return;
+  if (!forceHashCheck && existing.mtime_ms === mtimeMs && existing.size_bytes === stat.size) return;
   const sha = computeSha256(fs.readFileSync(absPath));
   if (sha === existing.sha256) {
-    plan.mtimeOnly.push({ doc_key: existing.doc_key, mtime_ms: mtimeMs, size_bytes: stat.size });
+    if (existing.mtime_ms !== mtimeMs || existing.size_bytes !== stat.size) {
+      plan.mtimeOnly.push({ doc_key: existing.doc_key, mtime_ms: mtimeMs, size_bytes: stat.size });
+    }
   } else {
     plan.toUpsert.push(relPath);
   }
@@ -148,14 +156,7 @@ function buildFullDiffPlan(
 ): MountDiffPlan {
   const isFresh = existingDocs.size === 0;
   const { files, dirs } = walkMount(mount.root_path, Boolean(mount.schema_adapter), extraExcluded, isFresh);
-  const plan: MountDiffPlan = {
-    toUpsert: [],
-    toDelete: [],
-    mtimeOnly: [],
-    dirs,
-    replaceAllDirs: true,
-    isFreshMount: isFresh,
-  };
+  const plan: MountDiffPlan = { toUpsert: [], toDelete: [], mtimeOnly: [], dirs, replaceAllDirs: true, isFreshMount: isFresh };
   for (const [relPath, st] of files.entries()) {
     classifySingleFile(path.join(mount.root_path, relPath), relPath, st, existingDocs.get(relPath), plan);
   }
@@ -170,32 +171,49 @@ function buildDirtyDiffPlan(
   existingDocs: Map<string, ExistingDocMeta>,
   dirtyFiles: Set<string>,
   dirtyDirs: Set<string>,
-  extraExcluded: readonly string[]
+  extraExcluded: readonly string[],
+  hintedFiles?: ReadonlySet<string>
 ): MountDiffPlan {
-  const plan: MountDiffPlan = { toUpsert: [], toDelete: [], mtimeOnly: [], dirs: new Map(), replaceAllDirs: false };
+  const deletedDirs: string[] = [];
+  const plan: MountDiffPlan = { toUpsert: [], toDelete: [], mtimeOnly: [], dirs: new Map(), deletedDirs, replaceAllDirs: false };
   const candidates = new Set<string>(dirtyFiles);
+  const deletedKeys = new Set<string>();
+  const pushDelete = (meta: ExistingDocMeta): void => {
+    if (!deletedKeys.has(meta.doc_key)) {
+      deletedKeys.add(meta.doc_key);
+      plan.toDelete.push(meta);
+    }
+  };
   const hasAdapter = Boolean(mount.schema_adapter);
 
   for (const dirRel of dirtyDirs) {
     const absDir = dirRel ? path.join(mount.root_path, dirRel) : mount.root_path;
     if (!fs.existsSync(absDir)) {
+      if (dirRel) deletedDirs.push(dirRel);
       const prefix = dirRel ? `${dirRel}/` : '';
       for (const [rel, meta] of existingDocs.entries()) {
-        if (!prefix || rel.startsWith(prefix)) plan.toDelete.push(meta);
+        if (!prefix || rel.startsWith(prefix)) pushDelete(meta);
       }
       continue;
     }
     plan.dirs.set(dirRel, Math.trunc(fs.statSync(absDir).mtimeMs));
+    const seenFilesInDir = new Set<string>();
     for (const ent of fs.readdirSync(absDir, { withFileTypes: true })) {
       const rel = dirRel ? `${dirRel}/${ent.name}` : ent.name;
       if (isExcludedPath(rel, hasAdapter, extraExcluded)) continue;
-      if (ent.isFile() && ent.name.toLowerCase().endsWith('.md')) candidates.add(rel);
-      else if (ent.isDirectory()) {
+      if (ent.isFile() && ent.name.toLowerCase().endsWith('.md')) {
+        candidates.add(rel);
+        seenFilesInDir.add(rel);
+      } else if (ent.isDirectory()) {
         const sub = walkMount(path.join(absDir, ent.name), hasAdapter, extraExcluded);
-        for (const f of sub.files.keys()) candidates.add(`${rel}/${f}`);
+        for (const f of sub.files.keys()) {
+          candidates.add(`${rel}/${f}`);
+          seenFilesInDir.add(`${rel}/${f}`);
+        }
         for (const [sd, mt] of sub.dirs.entries()) plan.dirs.set(sd ? `${rel}/${sd}` : rel, mt);
       }
     }
+    collectDeletedCandidatesForDir(dirRel, seenFilesInDir, existingDocs, candidates);
   }
 
   for (const relPath of candidates) {
@@ -203,11 +221,13 @@ function buildDirtyDiffPlan(
     const absPath = path.join(mount.root_path, relPath);
     if (!fs.existsSync(absPath)) {
       const prev = existingDocs.get(relPath);
-      if (prev) plan.toDelete.push(prev);
+      if (prev) pushDelete(prev);
       continue;
     }
     const st = fs.statSync(absPath);
-    if (st.isFile()) classifySingleFile(absPath, relPath, st, existingDocs.get(relPath), plan);
+    if (st.isFile()) {
+      classifySingleFile(absPath, relPath, st, existingDocs.get(relPath), plan, Boolean(hintedFiles?.has(relPath)));
+    }
   }
   return plan;
 }
@@ -215,7 +235,8 @@ function buildDirtyDiffPlan(
 async function checkColdMountsBatch(
   db: PalaceDb,
   coldMounts: readonly ResolvedMount[],
-  extraExcluded: readonly string[]
+  extraExcluded: readonly string[],
+  hintsByMount: ReadonlyMap<string, { files: Set<string>; dirs: Set<string> }>
 ): Promise<{ mount: ResolvedMount; plan: MountDiffPlan | null }[]> {
   const byMount = new Map<string, ResolvedMount>(coldMounts.map((m) => [m.id, m]));
   const placeholders = coldMounts.map(() => '?').join(',');
@@ -249,8 +270,9 @@ async function checkColdMountsBatch(
 
   return Promise.all(
     coldMounts.map(async (mount) => {
-      const dirtyDirs = dirtyDirsByMount.get(mount.id) ?? new Set<string>();
-      const dirtyFiles = new Set<string>();
+      const hint = hintsByMount.get(mount.id);
+      const dirtyDirs = new Set<string>([...(dirtyDirsByMount.get(mount.id) ?? []), ...(hint?.dirs ?? [])]);
+      const dirtyFiles = new Set<string>(hint?.files ?? []);
       const hasMoreThan25 = Boolean(
         db.sqlite.prepare('SELECT 1 FROM documents WHERE mount_id = ? LIMIT 1 OFFSET 25').get(mount.id)
       );
@@ -276,7 +298,7 @@ async function checkColdMountsBatch(
       }
       if (dirtyFiles.size === 0 && dirtyDirs.size === 0) return { mount, plan: null };
       const existing = existingDocs ?? loadExistingDocsForDirs(db, mount.id, dirtyFiles, dirtyDirs);
-      return { mount, plan: buildDirtyDiffPlan(mount, existing, dirtyFiles, dirtyDirs, extraExcluded) };
+      return { mount, plan: buildDirtyDiffPlan(mount, existing, dirtyFiles, dirtyDirs, extraExcluded, hint?.files) };
     })
   );
 }
@@ -306,14 +328,16 @@ export async function runLazySync(
   }
   if (hasWatchers) await new Promise<void>((resolve) => setImmediate(resolve));
 
+  const hintsByMount = groupDirtyHints(options.dirtyHints);
   const coldMounts: ResolvedMount[] = [];
   for (const mount of mounts) {
     const state = watchers.get(mount.id);
+    const hint = hintsByMount.get(mount.id);
     const mountRow = db.sqlite.prepare('SELECT last_scan_ms FROM mounts WHERE mount_id = ?').get(mount.id) as
       | { last_scan_ms: number }
       | undefined;
     const isInitial = !mountRow || mountRow.last_scan_ms === 0 || Boolean(options.fullScan) || Boolean(state?.overflow);
-    if (!isInitial && state?.watcher && state.dirtyFiles.size === 0 && state.dirtyDirs.size === 0) continue;
+    if (!isInitial && state?.watcher && state.dirtyFiles.size === 0 && state.dirtyDirs.size === 0 && !hint) continue;
 
     let plan: MountDiffPlan | null = null;
     if (isInitial) {
@@ -324,18 +348,18 @@ export async function runLazySync(
       }
       plan = buildFullDiffPlan(mount, loadExistingDocs(db, mount.id), extraExcluded);
     } else if (state?.watcher) {
-      const files = new Set(state.dirtyFiles);
-      const dirs = new Set(state.dirtyDirs);
+      const files = new Set<string>([...state.dirtyFiles, ...(hint?.files ?? [])]);
+      const dirs = new Set<string>([...state.dirtyDirs, ...(hint?.dirs ?? [])]);
       state.dirtyFiles.clear();
       state.dirtyDirs.clear();
-      plan = buildDirtyDiffPlan(mount, loadExistingDocsForDirs(db, mount.id, files, dirs), files, dirs, extraExcluded);
+      plan = buildDirtyDiffPlan(mount, loadExistingDocsForDirs(db, mount.id, files, dirs), files, dirs, extraExcluded, hint?.files);
     } else {
       coldMounts.push(mount);
       continue;
     }
 
-    if (plan && (plan.toUpsert.length > 0 || plan.toDelete.length > 0 || plan.mtimeOnly.length > 0 || isInitial)) {
-      const stats = await commitMountPlan(db, palace, mount, plan, strictConfidentiality, skipped);
+    if (hasMountPlanChanges(plan, isInitial)) {
+      const stats = await commitMountPlan(db, palace, mount, plan!, strictConfidentiality, skipped);
       totalUpserted += stats.upserted;
       totalDeleted += stats.deleted;
       totalHashNoop += stats.hashNoop;
@@ -346,9 +370,9 @@ export async function runLazySync(
   }
 
   if (coldMounts.length > 0) {
-    for (const { mount, plan } of await checkColdMountsBatch(db, coldMounts, extraExcluded)) {
-      if (plan && (plan.toUpsert.length > 0 || plan.toDelete.length > 0 || plan.mtimeOnly.length > 0)) {
-        const stats = await commitMountPlan(db, palace, mount, plan, strictConfidentiality, skipped);
+    for (const { mount, plan } of await checkColdMountsBatch(db, coldMounts, extraExcluded, hintsByMount)) {
+      if (hasMountPlanChanges(plan, false)) {
+        const stats = await commitMountPlan(db, palace, mount, plan!, strictConfidentiality, skipped);
         totalUpserted += stats.upserted;
         totalDeleted += stats.deleted;
         totalHashNoop += stats.hashNoop;

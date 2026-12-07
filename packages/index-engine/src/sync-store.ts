@@ -26,6 +26,7 @@ export interface MountDiffPlan {
   readonly toDelete: ExistingDocMeta[];
   readonly mtimeOnly: { readonly doc_key: string; readonly mtime_ms: number; readonly size_bytes: number }[];
   readonly dirs: Map<string, number>;
+  readonly deletedDirs?: string[];
   readonly replaceAllDirs: boolean;
   readonly isFreshMount?: boolean;
 }
@@ -217,6 +218,14 @@ export async function commitMountPlan(
       }
 
       if (plan.replaceAllDirs) db.sqlite.prepare('DELETE FROM mount_dirs WHERE mount_id = ?').run(mount.id);
+      if (plan.deletedDirs && plan.deletedDirs.length > 0) {
+        const delDir = db.sqlite.prepare(
+          'DELETE FROM mount_dirs WHERE mount_id = ? AND (rel_dir = ? OR rel_dir LIKE ?)'
+        );
+        for (const dd of plan.deletedDirs) {
+          if (dd) delDir.run(mount.id, dd, `${dd}/%`);
+        }
+      }
       const upsertDir = db.sqlite.prepare(
         'INSERT INTO mount_dirs (mount_id, rel_dir, mtime_ms) VALUES (?, ?, ?) ON CONFLICT(mount_id, rel_dir) DO UPDATE SET mtime_ms = excluded.mtime_ms'
       );
@@ -270,6 +279,60 @@ function loadExistingDocsForPaths(
     )
     .all(mountId, ...relPaths) as unknown as ExistingDocMeta[];
   return new Map(rows.map((r) => [r.rel_path, r]));
+}
+
+export interface DirtyPathHint {
+  readonly mountId: string;
+  readonly relPath: string;
+}
+
+export function groupDirtyHints(
+  hints: readonly DirtyPathHint[] | undefined
+): Map<string, { files: Set<string>; dirs: Set<string> }> {
+  const grouped = new Map<string, { files: Set<string>; dirs: Set<string> }>();
+  if (!hints) return grouped;
+  for (const h of hints) {
+    const rel = h.relPath.replace(/\\/g, '/').replace(/^\/+/, '');
+    if (!h.mountId || !rel) continue;
+    let bucket = grouped.get(h.mountId);
+    if (!bucket) {
+      bucket = { files: new Set(), dirs: new Set() };
+      grouped.set(h.mountId, bucket);
+    }
+    bucket.files.add(rel);
+    const parent = path.posix.dirname(rel);
+    bucket.dirs.add(parent === '.' ? '' : parent);
+  }
+  return grouped;
+}
+
+export function hasMountPlanChanges(plan: MountDiffPlan | null, forceInitial = false): boolean {
+  if (!plan) return false;
+  return (
+    forceInitial ||
+    plan.toUpsert.length > 0 ||
+    plan.toDelete.length > 0 ||
+    plan.mtimeOnly.length > 0 ||
+    plan.dirs.size > 0 ||
+    (plan.deletedDirs?.length ?? 0) > 0
+  );
+}
+
+export function collectDeletedCandidatesForDir(
+  dirRel: string,
+  seenFiles: ReadonlySet<string>,
+  existingDocs: ReadonlyMap<string, ExistingDocMeta>,
+  candidates: Set<string>
+): void {
+  const dirPrefix = dirRel ? `${dirRel}/` : '';
+  for (const existingRel of existingDocs.keys()) {
+    if (seenFiles.has(existingRel)) continue;
+    if (dirRel === '') {
+      if (!existingRel.includes('/')) candidates.add(existingRel);
+    } else if (existingRel.startsWith(dirPrefix)) {
+      candidates.add(existingRel);
+    }
+  }
 }
 
 export function loadExistingDocsForDirs(

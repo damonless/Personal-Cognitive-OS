@@ -209,4 +209,4 @@ export {
   type IndexedEdgeRow,
   type IndexedSectionRow,
 } from './graph.js';
-export type { LazySyncOptions, LazySyncResult, SyncSkippedError } from './lazy-sync.js';
+export type { DirtyPathHint, LazySyncOptions, LazySyncResult, SyncSkippedError } from './lazy-sync.js';
