@@ -219,7 +219,7 @@ export async function runHealthScore(
 
   const totalDocs = rows.length;
   const activeDocs = rows.filter((r) => r.status === 'active').length;
-  const inboxBacklog = rows.filter((r) => r.status === 'inbox' || r.zone === '05-Inbox').length;
+  const inboxBacklog = rows.filter((r) => r.status === 'inbox').length;
   const sumLens = rows.map((r) => r.summary.length);
   const avgSummaryLen =
     sumLens.length === 0 ? 0 : Math.round(sumLens.reduce((acc, n) => acc + n, 0) / sumLens.length);
