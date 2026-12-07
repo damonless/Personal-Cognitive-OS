@@ -14,7 +14,7 @@ function formatScalar(val: Scalar): string {
     val === 'null' ||
     val === '~' ||
     STRICT_NUM_RE.test(val) ||
-    /[:#\[\]{}&*!|>'"]|^\s|\s$|\n/.test(val);
+    /^[-?]|[:#\[\]{}&*!|>'"]|^\s|\s$|\n/.test(val);
   if (!needsQuotes) return val;
   return `"${val.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\n/g, '\\n').replace(/\r/g, '\\r').replace(/\t/g, '\\t')}"`;
 }

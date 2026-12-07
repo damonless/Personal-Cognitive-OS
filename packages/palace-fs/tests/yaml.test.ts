@@ -63,8 +63,8 @@ test('stringifyPcosYaml + formatMarkdownDocument round-trips Core Frontmatter cl
   const split = splitFrontmatter(rendered);
   assert.deepEqual(split.frontmatter, fm);
   assert.equal(split.body, '\n# Heading\n\nBody text.\n');
-  const yamlText = stringifyPcosYaml({ a: 1, b: { c: 'ok' } });
-  assert.deepEqual(parsePcosYaml(yamlText), { a: 1, b: { c: 'ok' } });
+  const yamlText = stringifyPcosYaml({ a: 1, b: { c: 'ok', aliases: ['-', '- item', '?key'] } });
+  assert.deepEqual(parsePcosYaml(yamlText), { a: 1, b: { c: 'ok', aliases: ['-', '- item', '?key'] } });
 });
 
 test('parsePcosYaml rejects forbidden YAML constructs with PCOS_ERR_YAML_UNSUPPORTED', () => {
