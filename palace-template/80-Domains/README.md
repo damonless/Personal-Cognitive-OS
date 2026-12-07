@@ -1,3 +1,17 @@
+---
+id: palace-readme-80-domains
+type: moc
+title: "80-Domains Evergreen Knowledge & Bridges"
+status: active
+updated: 2026-12-07
+summary: Reusable evergreen domain reference cards and Ring 2 pack navigation bridges.
+tags:
+  - palace-skeleton
+  - zone-guide
+visibility: personal
+editable: human-owned
+---
+
 # `80-Domains/` — 常青领域知识与 Ring 2 Pack 桥接区
 
 - **定位**：存放跨项目长期复用的个人通用领域知识卡，以及指向外挂 **Ring 2 Domain/Employer Packs**（如 `D:\KnowledgeBase`）的语义桥接 MOC。

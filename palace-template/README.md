@@ -1,3 +1,17 @@
+---
+id: palace-readme-root
+type: atlas
+title: Standard Memory Palace Template
+status: active
+updated: 2026-12-07
+summary: Overview of the 13 visible palace zones, dual-track config, and Obsidian/Git boundaries.
+tags:
+  - palace-skeleton
+  - zone-guide
+visibility: personal
+editable: human-owned
+---
+
 # Standard Memory Palace Template（标准记忆宫殿模板）
 
 本目录是 `Personal Cognitive OS` 的 **标准记忆宫殿可见骨架（Visible Layout）**。

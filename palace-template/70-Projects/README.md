@@ -1,3 +1,17 @@
+---
+id: palace-readme-70-projects
+type: moc
+title: 70-Projects Active Repositories Hub
+status: active
+updated: 2026-12-07
+summary: Single-source-of-truth project hubs holding PROJECT_STATE, PRDs, ADRs, and code memories.
+tags:
+  - palace-skeleton
+  - zone-guide
+visibility: personal
+editable: human-owned
+---
+
 # `70-Projects/` — 项目与代码仓活态实例区
 
 - **定位**：每个正式立项的项目或接入代码仓在此拥有独立子目录 `70-Projects/<slug>/`，作为单项目全生命周期的 SSOT 聚合点。

@@ -1,3 +1,17 @@
+---
+id: palace-readme-10-self
+type: moc
+title: "10-Self Profile & Preferences"
+status: active
+updated: 2026-12-07
+summary: Ring 0 personal profile, explicit preferences, and non-negotiable engineering principles.
+tags:
+  - palace-skeleton
+  - zone-guide
+visibility: personal
+editable: human-owned
+---
+
 # `10-Self/` — 自我画像、协作偏好与个人原则内核
 
 - **定位**：存放终身跟随个人的认知档案、沟通与工程偏好、原则红线与阶段复盘。
