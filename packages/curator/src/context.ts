@@ -95,6 +95,7 @@ export function createCuratorContext(palaceRoot: string, options: CuratorEngineO
     });
 
   const configuredTargets = options.hostTargets ?? buildDefaultHostTargets(index);
+  const configuredRepoRoots = buildConfiguredRepoRoots(index, options.repoRoots);
 
   return {
     palaceRoot: absRoot,
@@ -103,10 +104,34 @@ export function createCuratorContext(palaceRoot: string, options: CuratorEngineO
     gatePipeline,
     hostRegistry,
     hostTargets: configuredTargets,
-    ...(options.repoRoots !== undefined ? { repoRoots: options.repoRoots } : {}),
+    ...(configuredRepoRoots !== undefined ? { repoRoots: configuredRepoRoots } : {}),
     ...(options.defaultRepoRoot !== undefined ? { defaultRepoRoot: options.defaultRepoRoot } : {}),
     now: options.nowProvider ?? (() => new Date()),
   };
+}
+
+function buildConfiguredRepoRoots(
+  index: IndexEngine,
+  explicit?: ReadonlyMap<string, string> | Readonly<Record<string, string>>
+): Readonly<Record<string, string>> | undefined {
+  const merged: Record<string, string> = {};
+  const fromLocal = index.palace.config.localBinding?.repo_roots;
+  if (fromLocal) {
+    for (const [repoId, rawPath] of Object.entries(fromLocal)) {
+      if (typeof rawPath === 'string' && rawPath.trim().length > 0) {
+        merged[repoId] = path.resolve(rawPath);
+      }
+    }
+  }
+  if (explicit) {
+    const entries = explicit instanceof Map ? [...explicit.entries()] : Object.entries(explicit);
+    for (const [repoId, rawPath] of entries) {
+      if (typeof rawPath === 'string' && rawPath.trim().length > 0) {
+        merged[repoId] = path.resolve(rawPath);
+      }
+    }
+  }
+  return Object.keys(merged).length > 0 ? merged : undefined;
 }
 
 function buildDefaultHostTargets(index: IndexEngine): readonly HostTarget[] {
