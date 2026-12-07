@@ -1,39 +1,37 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { PcosError, type DocType } from '@pcos/contracts';
+import { PcosError, type Visibility } from '@pcos/contracts';
 import { CuratorEngine } from '@pcos/curator';
 import { GatePipeline } from '@pcos/gatekeeper';
-import { splitFrontmatter } from '@pcos/palace-fs';
 import { getBoolFlag, getStringFlag, resolvePalaceRoot, type ParsedCliArgs } from '../args.js';
 import { CLI_EXIT_CODES, type CliCommandOutcome } from '../output.js';
+import { sanitizeLegacyId } from './legacy-evo-parser.js';
+import { collectLegacyAssets, parseAndRouteLegacyAsset } from './migrate-route.js';
 
-interface MigrationCandidate {
-  readonly sourceFile: string;
-  readonly bucket: 'memories' | 'rules' | 'skills' | 'preferences';
+interface MigrationEntryReport {
+  readonly source_file: string;
+  readonly bucket: string;
   readonly id: string;
   readonly title: string;
-  readonly body: string;
-  readonly gatePassed: boolean;
-  readonly blockedBy: readonly string[];
+  readonly output_type: string;
+  readonly channel: string;
+  readonly target_rel_path: string;
+  readonly freshness_status: string;
+  readonly enabled: boolean;
+  readonly anchor_count: number;
+  readonly gate_passed: boolean;
+  readonly blocked_by: readonly string[];
+  readonly warnings: readonly string[];
 }
 
-function collectLegacyFiles(sourceRoot: string): { bucket: MigrationCandidate['bucket']; file: string }[] {
-  const buckets: MigrationCandidate['bucket'][] = ['memories', 'rules', 'skills', 'preferences'];
-  const collected: { bucket: MigrationCandidate['bucket']; file: string }[] = [];
-  for (const bucket of buckets) {
-    const dir = path.join(sourceRoot, bucket);
-    if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) continue;
-    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-      if (entry.isFile() && /\.(md|txt)$/i.test(entry.name)) {
-        collected.push({ bucket, file: path.join(dir, entry.name) });
-      }
-    }
-  }
-  return collected;
+function parseVisibilityFlag(raw: string | undefined, fallback: Visibility): Visibility {
+  if (!raw) return fallback;
+  if (raw === 'personal' || raw === 'employer' || raw === 'public') return raw;
+  throw new PcosError('PCOS_ERR_SCHEMA_INVALID', `Invalid --visibility value: "${raw}" (expected personal|employer|public)`);
 }
 
 /**
- * `pcos migrate --source <evo_dir>` — read-only harvest of legacy `.evo/` assets through Gatekeeper into `05-Inbox/`.
+ * `pcos migrate --source <evo_dir>` — read-only recursive harvest of legacy `.evo/` assets with AST freshness routing.
  */
 export async function runMigrateCommand(args: ParsedCliArgs, cwd: string): Promise<CliCommandOutcome> {
   const palaceRoot = resolvePalaceRoot(args.flags, cwd);
@@ -47,73 +45,87 @@ export async function runMigrateCommand(args: ParsedCliArgs, cwd: string): Promi
   }
   const apply = getBoolFlag(args.flags, 'apply');
   const dryRun = getBoolFlag(args.flags, 'dry-run') ? true : !apply;
+  const rawSlug = getStringFlag(args.flags, 'slug');
+  const slug = rawSlug ? sanitizeLegacyId(rawSlug, 'legacy') : undefined;
+  const repoRaw = getStringFlag(args.flags, 'repo');
+  const repoRoot = repoRaw ? path.resolve(cwd, repoRaw) : undefined;
+  const targetMountId = getStringFlag(args.flags, 'target-mount') ?? 'ring0';
 
   const curator = CuratorEngine.open(palaceRoot, { enableWatcher: false });
   try {
-    const files = collectLegacyFiles(sourceRoot);
+    await curator.context.index.sync();
+    const targetMount = curator.context.index.palace.config.registry.get(targetMountId);
+    const visibility = parseVisibilityFlag(getStringFlag(args.flags, 'visibility'), targetMount.visibility);
+    const discovered = collectLegacyAssets(sourceRoot);
     const gate = GatePipeline.createDefault({
       telemetryDb: curator.context.telemetry,
       mountRegistry: curator.context.index.palace.config.registry,
       assetPolicy: curator.context.index.palace.config.manifest.asset_policy,
     });
-    const candidates: MigrationCandidate[] = [];
-    const importedKeys: string[] = [];
 
-    for (const item of files) {
-      const raw = fs.readFileSync(item.file, 'utf8');
-      const parsed = splitFrontmatter(raw);
-      const id = path
-        .basename(item.file, path.extname(item.file))
-        .toLowerCase()
-        .replace(/[^a-z0-9._-]+/g, '-')
-        .replace(/^-+|-+$/g, '');
-      const title = String(parsed.frontmatter?.['title'] ?? id);
-      const type: DocType = item.bucket === 'preferences' ? 'preference' : item.bucket === 'memories' ? 'memory' : 'rule';
-      const relPath = `05-Inbox/${id}.md`;
-      const fm = {
-        id,
-        type,
-        title,
-        status: 'inbox' as const,
-        updated: new Date().toISOString().slice(0, 10),
-        summary: String(parsed.frontmatter?.['summary'] ?? `Migrated ${item.bucket} entry: ${title}`).slice(0, 120),
-        visibility: 'personal' as const,
-        editable: 'agent-managed' as const,
-      };
+    const usedIds = new Set<string>();
+    const entries: MigrationEntryReport[] = [];
+    const importedKeys: string[] = [];
+    const byBucket: Record<string, number> = { memories: 0, rules: 0, skills: 0, tools: 0, preferences: 0 };
+    const byFreshness: Record<string, number> = {};
+
+    for (const item of discovered) {
+      const plan = await parseAndRouteLegacyAsset(item, curator, usedIds, {
+        ...(slug ? { slug } : {}),
+        ...(repoRoot ? { repoRoot } : {}),
+        targetMountId,
+        visibility,
+      });
+      byBucket[plan.asset.bucket] = (byBucket[plan.asset.bucket] ?? 0) + 1;
+      byFreshness[plan.freshnessStatus] = (byFreshness[plan.freshnessStatus] ?? 0) + 1;
+
       const verdict = await gate.run({
         action: 'validate',
-        doc_key: `ring0:${id}`,
-        mount_id: 'ring0',
-        ring: 'ring-0',
-        target_zone: '05-Inbox',
-        visibility: 'personal',
-        mount: curator.context.index.palace.config.registry.get('ring0'),
-        rel_path: relPath,
-        frontmatter: fm,
-        body: parsed.body,
-        source_channel: 'ai_distilled',
+        doc_key: `${targetMountId}:${plan.docId}`,
+        mount_id: targetMountId,
+        ring: targetMount.ring,
+        target_zone: plan.targetZone,
+        visibility,
+        mount: targetMount,
+        rel_path: plan.targetRelPath,
+        frontmatter: plan.frontmatter,
+        raw_frontmatter: plan.frontmatter,
+        body: plan.asset.body,
+        source_channel: plan.channel,
       });
-      candidates.push({
-        sourceFile: item.file,
-        bucket: item.bucket,
-        id,
-        title,
-        body: parsed.body,
-        gatePassed: verdict.verdict.passed,
-        blockedBy: verdict.verdict.blocked_by,
+
+      entries.push({
+        source_file: plan.asset.sourceFile,
+        bucket: plan.asset.bucket,
+        id: plan.docId,
+        title: plan.asset.title,
+        output_type: plan.outputType,
+        channel: plan.channel,
+        target_rel_path: plan.targetRelPath,
+        freshness_status: plan.freshnessStatus,
+        enabled: plan.asset.enabled,
+        anchor_count: plan.asset.codeAnchors.length,
+        gate_passed: verdict.verdict.passed,
+        blocked_by: verdict.verdict.blocked_by,
+        warnings: verdict.verdict.warnings,
       });
 
       if (!dryRun && verdict.verdict.passed) {
         const res = await curator.propose({
           op: 'create',
-          source_channel: 'ai_distilled',
-          frontmatter: fm,
-          body: parsed.body,
+          source_channel: plan.channel,
+          target_mount: targetMountId,
+          frontmatter: plan.frontmatter as unknown as Record<string, unknown>,
+          body: plan.asset.body,
         });
-        if (res.doc_key) importedKeys.push(res.doc_key);
+        if (res.doc_key && res.status !== 'rejected') {
+          importedKeys.push(res.doc_key);
+        }
       }
     }
 
+    const passedCount = entries.filter((e) => e.gate_passed).length;
+    const blockedCount = entries.length - passedCount;
     return {
       ok: true,
       exitCode: CLI_EXIT_CODES.OK,
@@ -122,14 +134,20 @@ export async function runMigrateCommand(args: ParsedCliArgs, cwd: string): Promi
       data: {
         dry_run: dryRun,
         source_root: sourceRoot,
+        target_mount: targetMountId,
+        visibility,
+        ...(slug ? { slug } : {}),
         source_bytes_written: 0,
-        scanned: candidates.length,
-        passed_gate: candidates.filter((c) => c.gatePassed).length,
-        blocked_gate: candidates.filter((c) => !c.gatePassed).length,
+        scanned: entries.length,
+        passed_gate: passedCount,
+        blocked_gate: blockedCount,
+        by_bucket: byBucket,
+        by_freshness: byFreshness,
         imported_keys: importedKeys,
+        entries,
       },
       humanLines: [
-        `[OK] Migrate (${dryRun ? 'dry-run' : 'applied'}): scanned=${candidates.length}, passed=${candidates.filter((c) => c.gatePassed).length}, imported=${importedKeys.length}`,
+        `[OK] Migrate (${dryRun ? 'dry-run' : 'applied'}): scanned=${entries.length}, passed=${passedCount}, blocked=${blockedCount}, imported=${importedKeys.length}`,
       ],
     };
   } finally {
