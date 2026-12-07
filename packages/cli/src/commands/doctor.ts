@@ -12,6 +12,7 @@ import { CLI_EXIT_CODES, formatAsciiTable, type CliCommandOutcome } from '../out
 export async function runDoctorCommand(args: ParsedCliArgs, cwd: string): Promise<CliCommandOutcome> {
   const palaceRoot = resolvePalaceRoot(args.flags, cwd);
   const fix = getBoolFlag(args.flags, 'fix');
+  const includeRo = getBoolFlag(args.flags, 'include-ro');
   const curator = CuratorEngine.open(palaceRoot, { enableWatcher: false });
   try {
     let purgedTrash = 0;
@@ -19,13 +20,14 @@ export async function runDoctorCommand(args: ParsedCliArgs, cwd: string): Promis
       purgedTrash = curator.context.index.palace.purgeExpiredTrash().length;
       await curator.context.index.sync({ fullScan: true });
     }
-    const health = await curator.runHealthScore();
+    const health = await curator.runHealthScore({ include_ro: includeRo });
     const palaceDbPath = resolvePalaceDbPath(palaceRoot);
     const telemetryDbPath = resolveTelemetryDbPath(palaceRoot);
     const dbIsolated = path.resolve(palaceDbPath) !== path.resolve(telemetryDbPath);
     const warnings: string[] = [];
     if (health.broken_links > 0) warnings.push(`${health.broken_links} broken link(s)`);
     if (health.stale_anchors > 0) warnings.push(`${health.stale_anchors} card(s) with stale code anchors`);
+    if (health.duplicate_pairs > 0) warnings.push(`${health.duplicate_pairs} duplicate pair(s)`);
     if (health.summary_over_120_count > 0) warnings.push(`${health.summary_over_120_count} summary > 120 chars`);
 
     return {
@@ -52,6 +54,7 @@ export async function runDoctorCommand(args: ParsedCliArgs, cwd: string): Promis
             ['broken_links', String(health.broken_links)],
             ['stale_anchors', String(health.stale_anchors)],
             ['decay_candidates', String(health.decay_candidates)],
+            ['duplicate_pairs', String(health.duplicate_pairs)],
             ['db_isolated', String(dbIsolated)],
           ]
         ),
