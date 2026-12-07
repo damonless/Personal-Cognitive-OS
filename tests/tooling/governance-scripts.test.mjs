@@ -9,10 +9,12 @@ import { validateCommitMessage } from '../../scripts/validate-commit-msg.mjs';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../..');
 
-test('git hooks use pure LF without CRLF bytes', () => {
+test('git hooks use pure LF without CRLF bytes and executable 100755 index mode', () => {
   for (const rel of ['.githooks/commit-msg', '.githooks/pre-push']) {
     const buf = fs.readFileSync(path.join(REPO_ROOT, rel));
     assert.equal(buf.includes(0x0d), false, `${rel} must not contain CR bytes`);
+    const lsOut = execFileSync('git', ['ls-files', '-s', rel], { cwd: REPO_ROOT, encoding: 'utf8' }).trim();
+    assert.ok(lsOut.startsWith('100755 '), `${rel} must have git index mode 100755, got: ${lsOut}`);
   }
 });
 
