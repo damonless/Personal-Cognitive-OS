@@ -9,10 +9,21 @@ const ATTACHMENT_EXTS = new Set([
   '.dwg', '.bin', '.hex', '.dat', '.csv',
 ]);
 
-const SKIP_WALK_DIRS = new Set(['.git', 'node_modules', '.pcos', '.obsidian', '.kb', '__pycache__']);
+const SKIP_WALK_DIRS = new Set([
+  '.git', 'node_modules', '.pcos', '.obsidian', '.kb', '__pycache__',
+  'dist', 'build', 'obj', 'bin', 'target', '.vs', 'Debug', 'Release', 'coverage',
+]);
 const EXTERNAL_SCHEME_RE = /^(?:https?:\/\/|mailto:|feishu:\/\/|gdrive:\/\/)/i;
 const MAX_ASSET_WALK_DEPTH = 6;
 const MAX_ASSET_WALK_FILES = 25_000;
+
+function safeDecodeRef(raw: string): string {
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    return raw;
+  }
+}
 
 interface IndexedDocRefRow {
   readonly doc_key: string;
@@ -119,22 +130,30 @@ function resolveAttachmentOnDisk(
   baseRef: string,
   lazyAssetNames: () => Set<string>
 ): boolean {
-  const cleanRel = baseRef.replace(/\\/g, '/').replace(/^\/+/, '');
+  const rawRel = baseRef.replace(/\\/g, '/').replace(/^\/+/, '');
+  const decodedRel = safeDecodeRef(rawRel);
+  const candidates = rawRel === decodedRel ? [rawRel] : [rawRel, decodedRel];
   try {
     const mount = ctx.index.palace.config.registry.get(edge.src_mount_id);
     const srcDir = path.posix.dirname(edge.src_rel_path);
-    const relCandidate = path.posix.normalize(path.posix.join(srcDir === '.' ? '' : srcDir, cleanRel));
-    if (!relCandidate.startsWith('..') && fs.existsSync(path.join(mount.root_path, relCandidate))) {
-      return true;
-    }
-    if (!cleanRel.startsWith('..') && fs.existsSync(path.join(mount.root_path, cleanRel))) {
-      return true;
+    for (const cleanRel of candidates) {
+      const relCandidate = path.posix.normalize(path.posix.join(srcDir === '.' ? '' : srcDir, cleanRel));
+      if (!relCandidate.startsWith('..') && fs.existsSync(path.join(mount.root_path, relCandidate))) {
+        return true;
+      }
+      if (!cleanRel.startsWith('..') && fs.existsSync(path.join(mount.root_path, cleanRel))) {
+        return true;
+      }
     }
   } catch {
     // ignore unmounted lookup
   }
-  const baseName = path.posix.basename(cleanRel).toLowerCase();
-  return baseName.length > 0 && lazyAssetNames().has(baseName);
+  const assetNames = lazyAssetNames();
+  for (const cleanRel of candidates) {
+    const baseName = path.posix.basename(cleanRel).toLowerCase();
+    if (baseName.length > 0 && assetNames.has(baseName)) return true;
+  }
+  return false;
 }
 
 /**
@@ -194,25 +213,33 @@ export function findBrokenLinksWithIndex(
     if (!baseRef) continue;
     if (ctx.index.getDocument(baseRef)) continue;
 
-    const baseLower = baseRef.replace(/\\/g, '/').toLowerCase();
-    const baseNoMd = baseLower.endsWith('.md') ? baseLower.slice(0, -3) : baseLower;
+    const normRef = baseRef.replace(/\\/g, '/');
+    const decodedRef = safeDecodeRef(normRef);
+    const refVariants = normRef === decodedRef ? [normRef] : [normRef, decodedRef];
     const srcDir = path.posix.dirname(edge.src_rel_path);
-    const resolvedRel = path.posix.normalize(path.posix.join(srcDir === '.' ? '' : srcDir, baseRef)).toLowerCase();
-    const resolvedNoMd = resolvedRel.endsWith('.md') ? resolvedRel.slice(0, -3) : resolvedRel;
-
     const mountIndex = byMount.get(edge.src_mount_id);
-    if (
-      mountIndex?.has(baseLower) ||
-      mountIndex?.has(baseNoMd) ||
-      mountIndex?.has(resolvedRel) ||
-      mountIndex?.has(resolvedNoMd) ||
-      globalSet.has(baseLower) ||
-      globalSet.has(baseNoMd)
-    ) {
-      continue;
-    }
 
-    if (isAttachmentReference(baseRef) && resolveAttachmentOnDisk(ctx, edge, baseRef, getAssetNames)) {
+    let resolvedDoc = false;
+    for (const variant of refVariants) {
+      const baseLower = variant.toLowerCase();
+      const baseNoMd = baseLower.endsWith('.md') ? baseLower.slice(0, -3) : baseLower;
+      const resolvedRel = path.posix.normalize(path.posix.join(srcDir === '.' ? '' : srcDir, variant)).toLowerCase();
+      const resolvedNoMd = resolvedRel.endsWith('.md') ? resolvedRel.slice(0, -3) : resolvedRel;
+      if (
+        mountIndex?.has(baseLower) ||
+        mountIndex?.has(baseNoMd) ||
+        mountIndex?.has(resolvedRel) ||
+        mountIndex?.has(resolvedNoMd) ||
+        globalSet.has(baseLower) ||
+        globalSet.has(baseNoMd)
+      ) {
+        resolvedDoc = true;
+        break;
+      }
+    }
+    if (resolvedDoc) continue;
+
+    if (isAttachmentReference(decodedRef) && resolveAttachmentOnDisk(ctx, edge, baseRef, getAssetNames)) {
       continue;
     }
 
