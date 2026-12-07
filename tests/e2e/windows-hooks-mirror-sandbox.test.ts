@@ -93,11 +93,15 @@ test('Git hooks remain pure LF and .githooks/commit-msg intercepts 100% of inval
   execFileSync('git', ['config', 'user.email', 'test@pcos.local'], { cwd: tmpRepo, stdio: 'ignore' });
   execFileSync('git', ['config', 'user.name', 'PcosTest'], { cwd: tmpRepo, stdio: 'ignore' });
   const validatorPosix = path.join(REPO_ROOT, 'scripts', 'validate-commit-msg.mjs').replace(/\\/g, '/');
+  const tmpCommitMsg = path.join(tmpRepo, '.githooks', 'commit-msg');
   fs.writeFileSync(
-    path.join(tmpRepo, '.githooks', 'commit-msg'),
+    tmpCommitMsg,
     `#!/usr/bin/env sh\nset -eu\nnode "${validatorPosix}" "$1"\n`,
     'utf8'
   );
+  if (process.platform !== 'win32') {
+    fs.chmodSync(tmpCommitMsg, 0o755);
+  }
   execFileSync('git', ['config', 'core.hooksPath', '.githooks'], { cwd: tmpRepo, stdio: 'ignore' });
 
   const msgFile = path.join(root, 'MSG.txt');
@@ -105,12 +109,18 @@ test('Git hooks remain pure LF and .githooks/commit-msg intercepts 100% of inval
   // Invalid scope must be blocked
   fs.writeFileSync(msgFile, 'feat(invalid_scope): bad header\n', 'utf8');
   const badRes = spawnSync('git', ['commit', '--allow-empty', '-F', msgFile], { cwd: tmpRepo, encoding: 'utf8' });
-  assert.ok(badRes.status !== 0 && badRes.status !== null);
+  assert.ok(
+    badRes.status !== 0 && badRes.status !== null,
+    `Expected invalid scope commit to be rejected; status=${String(badRes.status)} stderr=${badRes.stderr}`
+  );
 
   // Tier 2 feat missing Why/Verify/Decision must be blocked
   fs.writeFileSync(msgFile, 'feat(tooling): missing trailers\n', 'utf8');
   const missingTrailerRes = spawnSync('git', ['commit', '--allow-empty', '-F', msgFile], { cwd: tmpRepo, encoding: 'utf8' });
-  assert.ok(missingTrailerRes.status !== 0 && missingTrailerRes.status !== null);
+  assert.ok(
+    missingTrailerRes.status !== 0 && missingTrailerRes.status !== null,
+    `Expected missing trailers commit to be rejected; status=${String(missingTrailerRes.status)} stderr=${missingTrailerRes.stderr}`
+  );
 
   // Compliant Tier 2 commit must pass
   fs.writeFileSync(
