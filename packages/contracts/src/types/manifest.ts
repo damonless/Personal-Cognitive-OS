@@ -79,6 +79,7 @@ export interface LocalBinding {
   readonly machine_id: string;
   readonly bindings: Readonly<Record<string, string>>;
   readonly host_targets?: Partial<Record<HostId, string>>;
+  readonly repo_roots?: Readonly<Record<string, string>>;
   readonly enabled_optional_watchers?: readonly string[];
 }
 
