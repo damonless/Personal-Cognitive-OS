@@ -243,12 +243,17 @@ function mergeLocalBindings(base: LocalBinding | null, override: LocalBinding | 
     base.host_targets || override.host_targets
       ? { ...(base.host_targets ?? {}), ...(override.host_targets ?? {}) }
       : undefined;
+  const repoRoots =
+    base.repo_roots || override.repo_roots
+      ? { ...(base.repo_roots ?? {}), ...(override.repo_roots ?? {}) }
+      : undefined;
   const watchers = override.enabled_optional_watchers ?? base.enabled_optional_watchers;
   return {
     schema_version: 1,
     machine_id: override.machine_id,
     bindings: { ...base.bindings, ...override.bindings },
     ...(hostTargets ? { host_targets: hostTargets } : {}),
+    ...(repoRoots ? { repo_roots: repoRoots } : {}),
     ...(watchers ? { enabled_optional_watchers: watchers } : {}),
   };
 }
