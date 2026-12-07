@@ -1,6 +1,6 @@
 schema_version: 1
 id: deliverable-qa
-version: 0.1.0
+version: 1.0.1
 ring: ring-1
 title: Deliverable QA Kit
 description: Standalone quality gate and structural inspector for .xlsx, .docx, .pptx, .csv, .tsv, .json, .jsonl, and .md deliverables.

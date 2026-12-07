@@ -1,6 +1,6 @@
 schema_version: 1
 id: research-learning
-version: 0.1.0
+version: 1.0.1
 ring: ring-1
 title: Research & Learning Kit
 description: Fuzzy exploration guardrails, deep research evidence grading, Feynman learning workflows, and document extractor.
