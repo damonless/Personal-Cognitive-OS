@@ -11,7 +11,7 @@ editable: human-owned
 ---
 # 07 — PCOS 全周期开发总计划与防漂移执行总控盘（S1 ~ S18）
 > **全局防漂移天花板**：单会话代码变更 **≤ 2,800 LOC**｜旧代码精读 **≤ 3,500 行**｜工具步数 **≤ 35 步**｜源码单文件 **≤ 600 物理行**（软目标 ≤ 400 / 单函数 ≤ 50，覆盖 `packages/*/src/**` & `scripts/**`）。
-> **当前进度**：Phase 1 (`3/3 ✅ 已签字冻结`) · Phase 2 (`11/11 ✅ 已闭环`) · Phase 3 (`4/4 ✅ 已闭环`) · **S1–S18 ✅ 全部完成** · **已发布：`v1.0.0`** · Git 状态：`main`（Annotated Tags `v0.1.0`、`v0.2.0`、`v1.0.0`）。
+> **当前进度**：Phase 1 (`3/3 ✅ 已签字冻结`) · Phase 2 (`11/11 ✅ 已闭环`) · Phase 3 (`4/4 ✅ 已闭环`) · **S1–S18 ✅ 全部完成** · **已发布：`v1.0.0`**（后续内核修复与演进计划统一登记于 [`docs/plans/README.md`](plans/README.md)，首份见 [`09-REMEDIATION-AND-MIGRATION-PLAN.md`](09-REMEDIATION-AND-MIGRATION-PLAN.md)）。
 
 | Stage | Phase | 核心交付范围 | 状态 | 进度（LOC / 旧码行 / 步数） | Commit / Tag |
 | :--- | :--- | :--- | :--- | :--- | :--- |
