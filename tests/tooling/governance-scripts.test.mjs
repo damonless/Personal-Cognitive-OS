@@ -93,3 +93,28 @@ test('git-context computeKnowledgeState folds Supersedes and renderBrief enforce
   });
   assert.equal(brief.length <= 8000, true, `Brief exceeded 8000 chars: ${brief.length}`);
 });
+
+test('all workspace package.json, kit.yaml, and MCP serverVersion stay aligned with root package version', () => {
+  const rootPkg = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'package.json'), 'utf8'));
+  const expected = String(rootPkg.version);
+  assert.match(expected, /^\d+\.\d+\.\d+$/);
+
+  for (const dir of fs.readdirSync(path.join(REPO_ROOT, 'packages'))) {
+    const pkgPath = path.join(REPO_ROOT, 'packages', dir, 'package.json');
+    if (!fs.existsSync(pkgPath)) continue;
+    const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
+    assert.equal(pkg.version, expected, `packages/${dir}/package.json version must match root ${expected}`);
+  }
+
+  for (const dir of fs.readdirSync(path.join(REPO_ROOT, 'kits'))) {
+    const kitYaml = path.join(REPO_ROOT, 'kits', dir, 'kit.yaml');
+    if (!fs.existsSync(kitYaml)) continue;
+    const raw = fs.readFileSync(kitYaml, 'utf8');
+    const m = /^version:\s*([^\r\n]+)/m.exec(raw);
+    assert.equal(m?.[1]?.trim(), expected, `kits/${dir}/kit.yaml version must match root ${expected}`);
+  }
+
+  const mcpCtx = fs.readFileSync(path.join(REPO_ROOT, 'packages', 'mcp-server', 'src', 'context.ts'), 'utf8');
+  const verMatch = /serverVersion:\s*options\.serverVersion\s*\?\?\s*'([^']+)'/.exec(mcpCtx);
+  assert.equal(verMatch?.[1], expected, `mcp-server default serverVersion must match root ${expected}`);
+});
