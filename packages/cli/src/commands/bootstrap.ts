@@ -1,10 +1,11 @@
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PcosError } from '@pcos/contracts';
 import { checkRing3Workspace, syncRing3Workspace } from '@pcos/host-sync';
 import { formatMarkdownDocument, splitFrontmatter } from '@pcos/palace-fs';
-import { getListFlag, getStringFlag, resolvePalaceRoot, type ParsedCliArgs } from '../args.js';
+import { getBoolFlag, getListFlag, getStringFlag, resolvePalaceRoot, type ParsedCliArgs } from '../args.js';
 import { CLI_EXIT_CODES, type CliCommandOutcome } from '../output.js';
 
 function resolveKitDir(kitId: string, explicitRoot?: string): string {
@@ -20,9 +21,9 @@ function resolveKitDir(kitId: string, explicitRoot?: string): string {
   throw new PcosError('PCOS_ERR_NOT_FOUND', `Ring 1 kit directory not found for "${kitId}"`);
 }
 
-function ensureRepoHooks(repoDir: string): string[] {
+function ensureRepoHooks(repoDir: string): { installed: string[]; hooksPathConfigured: boolean } {
   const gitDir = path.join(repoDir, '.git');
-  if (!fs.existsSync(gitDir)) return [];
+  if (!fs.existsSync(gitDir)) return { installed: [], hooksPathConfigured: false };
   const hooksDir = path.join(repoDir, '.githooks');
   fs.mkdirSync(hooksDir, { recursive: true });
   const installed: string[] = [];
@@ -32,8 +33,27 @@ function ensureRepoHooks(repoDir: string): string[] {
       fs.writeFileSync(target, '#!/bin/sh\n# PCOS managed hook stub\nexit 0\n', 'utf8');
       installed.push(hookName);
     }
+    if (process.platform !== 'win32') {
+      fs.chmodSync(target, 0o755);
+    }
   }
-  return installed;
+
+  let hooksPathConfigured = false;
+  const revParse = spawnSync('git', ['rev-parse', '--git-dir'], { cwd: repoDir, encoding: 'utf8' });
+  if (revParse.status === 0) {
+    const existing = spawnSync('git', ['config', '--local', '--get', 'core.hooksPath'], {
+      cwd: repoDir,
+      encoding: 'utf8',
+    });
+    if (existing.status !== 0 || existing.stdout.trim().length === 0) {
+      const setRes = spawnSync('git', ['config', '--local', 'core.hooksPath', '.githooks'], {
+        cwd: repoDir,
+        encoding: 'utf8',
+      });
+      hooksPathConfigured = setRes.status === 0;
+    }
+  }
+  return { installed, hooksPathConfigured };
 }
 
 function loadKitTemplateBody(
@@ -72,13 +92,20 @@ export async function runBootstrapCommand(args: ParsedCliArgs, cwd: string): Pro
   const templateVars = { slug, kits: kitList.join(', '), updated };
   const kitDirs = kitList.map((kitId) => resolveKitDir(kitId, kitsRoot));
 
+  const forceProfile = getBoolFlag(args.flags, 'force-profile');
+  const noHooks = getBoolFlag(args.flags, 'no-hooks');
+
   const agentsDir = path.join(repoDir, '.agents');
   fs.mkdirSync(agentsDir, { recursive: true });
   const profilePath = path.join(agentsDir, 'PROFILE.md');
-  const profileBody =
-    loadKitTemplateBody(kitDirs, 'templates/repo-profile.md', templateVars) ??
-    `# Project Profile: ${slug}\n\n- Bound Kits: ${kitList.join(', ')}\n- Mirror Mode: physical-copy (--check verified)\n`;
-  fs.writeFileSync(profilePath, profileBody, 'utf8');
+  const profileExisted = fs.existsSync(profilePath);
+  const profilePreserved = profileExisted && !forceProfile;
+  if (!profilePreserved) {
+    const profileBody =
+      loadKitTemplateBody(kitDirs, 'templates/repo-profile.md', templateVars) ??
+      `# Project Profile: ${slug}\n\n- Bound Kits: ${kitList.join(', ')}\n- Mirror Mode: physical-copy (--check verified)\n`;
+    fs.writeFileSync(profilePath, profileBody, 'utf8');
+  }
 
   let mirroredFiles = 0;
   for (let i = 0; i < kitList.length; i += 1) {
@@ -130,7 +157,7 @@ export async function runBootstrapCommand(args: ParsedCliArgs, cwd: string): Pro
     }
   }
 
-  const hooksInstalled = ensureRepoHooks(repoDir);
+  const hookOutcome = noHooks ? { installed: [], hooksPathConfigured: false } : ensureRepoHooks(repoDir);
 
   return {
     ok: true,
@@ -142,12 +169,14 @@ export async function runBootstrapCommand(args: ParsedCliArgs, cwd: string): Pro
       slug,
       kits: kitList,
       profile_path: profilePath,
+      profile_preserved: profilePreserved,
       mirrored_files: mirroredFiles,
-      hooks_installed: hooksInstalled,
+      hooks_installed: hookOutcome.installed,
+      hooks_path_configured: hookOutcome.hooksPathConfigured,
       ...(projectStatePath !== undefined ? { project_state_path: projectStatePath } : {}),
     },
     humanLines: [
-      `[OK] Bootstrapped "${slug}" (kits=${kitList.join(',')}, mirrored_files=${mirroredFiles}, hooks=${hooksInstalled.length})`,
+      `[OK] Bootstrapped "${slug}" (kits=${kitList.join(',')}, mirrored_files=${mirroredFiles}, hooks=${hookOutcome.installed.length}, profile=${profilePreserved ? 'preserved' : 'written'})`,
     ],
   };
 }
