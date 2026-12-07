@@ -23,7 +23,7 @@ editable: human-owned
 | 编号 / 版本 | 计划书文档 | 类型 | 状态 | 动工 → 完工时间（+08:00） | 基线 → 落地 Commit / Tag |
 | :---: | :--- | :--- | :---: | :--- | :--- |
 | **`v1.0.0`** | [`../07-DEVELOPMENT-PLAN.md`](../07-DEVELOPMENT-PLAN.md) | 立项全周期（S1–S18） | ✅ Closed | `2026-12-02` → `2026-12-04` | `git init` → `1e17edf` (`v1.0.0`) |
-| **`v1.0.1`** | [`../09-REMEDIATION-AND-MIGRATION-PLAN.md`](../09-REMEDIATION-AND-MIGRATION-PLAN.md) | 缺陷修复 + 存量迁移（R1–R5 · M1–M6） | ✅ R1–R5 / M1–M5 Done · ⏳ M6 删源待人工终审 | `2026-12-07 22:10` → `2026-12-07 22:55` | `1e17edf` → `v1.0.1`（宫殿 `9603af4`） |
+| **`v1.0.1`** | [`../09-REMEDIATION-AND-MIGRATION-PLAN.md`](../09-REMEDIATION-AND-MIGRATION-PLAN.md) | 缺陷修复 + 存量迁移（R1–R6 · M1–M6） | ✅ R1–R6 / M1–M5 Done · ⏳ M6 删源待人工终审 | `2026-12-07 22:10` → `2026-12-07 23:40` | `1e17edf` → `6a95280`（宫殿 `2a42806`） |
 | **模板** | [`0000-change-plan-template.md`](0000-change-plan-template.md) | 后续内核变更标准模板 | ✅ Active | — | — |
 
 ## 2. 强制追溯纪律（适用于所有未来内核变更）

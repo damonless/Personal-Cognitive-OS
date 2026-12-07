@@ -19,8 +19,8 @@ editable: human-owned
 # 09 — PCOS `v1.0.1` 缺陷修复与存量资产迁移计划（R1 ~ R5 · M1 ~ M6）
 
 > **计划定位**：承接 [`07-DEVELOPMENT-PLAN.md`](07-DEVELOPMENT-PLAN.md)（S1–S18 `v1.0.0` 已闭环）与 [`08-RELEASE-V1-ACCEPTANCE.md`](08-RELEASE-V1-ACCEPTANCE.md)，并纳入 [`docs/plans/README.md`](plans/README.md) 长期内核变更计划书总索引。本计划仅修复 `v1.0.0` 暴露的真实缺陷并完成存量资产向私有主宫殿的全量迁移，**严守既有 11 包 DAG 架构与能力边界，不新增越界功能**。
-> **时间轴（+08:00）**：立项 `2026-12-07` · 动工 `2026-12-07 22:10` · R1–R5 & M1–M5 完工 `2026-12-07 22:55` · **M6 旧目录删除门禁**：待用户在 Obsidian 与实盘会话核验确认后放行。
-> **基线与落地**：引擎仓 `1e17edf` (`v1.0.0`) → `v1.0.1` · 私有宫殿仓 `8e6a2bd` → `9603af4`（已推送 `origin/main`）。
+> **时间轴（+08:00）**：立项 `2026-12-07` · 动工 `2026-12-07 22:10` · R1–R5 & M1–M5 完工 `2026-12-07 22:55` · 独立红队复审与加固（R6 · D-14~D-17 & 宫殿看板/模板/工具修复）`2026-12-07 23:01` → `2026-12-07 23:40` · **M6 旧目录删除门禁**：待用户在 Obsidian 与实盘会话核验确认后放行。
+> **基线与落地**：引擎仓 `1e17edf` (`v1.0.0`) → `v1.0.1` + R6 加固（`eda9123`..`6a95280`） · 私有宫殿仓 `8e6a2bd` → `9603af4` → `2a42806`（已推送 `origin/main`）。
 
 | Card | Phase | 核心交付范围 | 缺陷 / 轨道 | 状态 | 动工 → 完工（+08:00） | Commit / Tag |
 | :--- | :--- | :--- | :--- | :---: | :--- | :--- |
@@ -28,7 +28,8 @@ editable: human-owned
 | [`R2`](#R2) | R | `repo_roots` 运行态注入、骨架 README 降噪、模板目录排除 | D-05 · D-06 · D-08a | ✅ Completed | `22:23` → `22:28` | `499c3bd`, `c895458`, `ded42c9`, `288b696`, `06c3000` |
 | [`R3`](#R3) | R | `doctor` 断链与查重误报收敛、`ro` 卷计分隔离 | D-03 · D-04 | ✅ Completed | `22:28` → `22:33` | `6400ece`, `b68c75c` |
 | [`R4`](#R4) | R | `pcos migrate` 重写：旧格式隔离解析、递归收割、AST 验鲜分流 | D-01 · D-02 | ✅ Completed | `22:33` → `22:37` | `8116300`, `16be775` |
-| [`R5`](#R5) | R | 版本对齐 `1.0.1`、YAML 标量引号修复、计划书体系与 `v1.0.1` 签发 | D-07 · D-09 · D-08c · D-13 | ✅ Completed | `22:37` → `22:55` | `55ccce7`, `51bb019` + `v1.0.1` |
+| [`R5`](#R5) | R | 版本对齐 `1.0.1`、YAML 标量引号修复、计划书体系与 `v1.0.1` 签发 | D-07 · D-09 · D-08c · D-13 | ✅ Completed | `22:37` → `22:55` | `55ccce7`, `51bb019`, `cc689a1` (`v1.0.1`) |
+| [`R6`](#R6) | R | 冷态删档/同 Tick 写一致性修复、`migrate`/链接/查重/SLA 加固与宫殿看板模板工具修复 | D-14 · D-15 · D-16 · D-17 | ✅ Completed | `23:01` → `23:40` | `eda9123`, `cd646e6`, `49370bc`, `6a95280` · 宫殿 `2a42806` |
 | [`M1`](#M1) | M | 9 个 `.evo` 源全量干跑分诊与本地对账账本 | 全轨预处理 | ✅ Completed | `22:39` → `22:41` | 本地 `.pcos/migration/ledger-9sources-dryrun.json` |
 | [`M2`](#M2) | M | 规则（51→34 唯一）、技能（20→11 唯一）、工具（21→11 唯一）去重入库 | 第二轨 | ✅ Completed | `22:45` → `22:47` | 宫殿 `9603af4` |
 | [`M3`](#M3) | M | 活跃项目记忆（100 篇，含 77 篇实盘 AST 重锚）与 EvoKernel 历史归档（50+2 篇） | 第三轨 | ✅ Completed | `22:45` → `22:47` | 宫殿 `9603af4` |
@@ -61,11 +62,15 @@ editable: human-owned
 | **D-06** | P1 | 14 份骨架 README 占 L0 槽且计入 Inbox 积压 | `palace-template/**/README.md` 缺 Core 6 Frontmatter 水合为 `inbox`；`audits.ts` 将 `05-Inbox` 目录无差别计积压；L0 未过滤 README | 14 份模板 README 补齐 Core 6 (`status: active`)；`audits.ts` 收窄为 `status === 'inbox'`；`search.ts` L0 近期概览过滤 `readme.md` | `c895458`, `ded42c9`, `288b696` |
 | **D-07** | P2 | 包 / Kit / MCP 默认版本仍为 `0.1.0` | `v1.0.0` 发布时未同步 `package.json`、`kit.yaml` 与 `serverVersion` | 全仓 12 份 `package.json`、`package-lock.json`、4 份 `kit.yaml`、`mcp-server` 默认版本统一为 `1.0.1` 并新增治理回归断言 | `55ccce7` |
 | **D-08** | P1 | `95-Templates` 未排除；`bootstrap` 覆写 `PROFILE.md`；宫殿未激活 | `lazy-sync.ts` 漏排除 `95-Templates/`；`bootstrap.ts` 无条件覆写；实盘宫殿缺首页/模板/Kit 开关 | `lazy-sync.ts` 无条件排除 `95-Templates/`；`bootstrap.ts` 默认保护既有 `PROFILE.md`（加 `--force-profile`/`--no-hooks`）；实盘宫殿全量激活 | `70041f1`, `ded42c9`, 宫殿 `9603af4` |
-| **D-09** | P1 | 旧版清理排期早于数据迁移与独立运行闭环 | `08-RELEASE-V1-ACCEPTANCE.md` §5 仅按日历窗口定义清理条件 | 修订 §5 为“全量迁移独立验收闭环 + 观察窗/人工终审签字”双门禁 | 本次 `docs` 提交 |
+| **D-09** | P1 | 旧版清理排期早于数据迁移与独立运行闭环 | `08-RELEASE-V1-ACCEPTANCE.md` §5 仅按日历窗口定义清理条件 | 修订 §5 为“全量迁移独立验收闭环 + 观察窗/人工终审签字”双门禁 | `cc689a1` |
 | **D-10** | DEFER | 外置只读 WebUI（Q10-A） | 属既定能力边界外，Obsidian + CLI `--json` 已充分覆盖 | 明确 **DEFER**，不在 `v1.0.1` 越界立项 | — |
 | **D-11** | P0 | `ubuntu-latest` CI 在 E2E Hook 测试失败并阻断 `benchmark-gate` | 测试临时 `commit-msg` 缺 `0o755`；`.githooks/*` Git 索引为 `100644`；`bootstrap` 未设 POSIX 权限与 `core.hooksPath` | 测试与 `bootstrap` 非 `win32` 赋 `0o755`；`git update-index --chmod=+x .githooks/*` + 100755 回归断言；`bootstrap` 对真实 Git 仓按需设置局部 `core.hooksPath` | `9ad9521`, `70041f1` |
-| **D-12** | P2 | `run-sla-benchmarks.mjs --self-test` 在 SLA-2 必现失败 | `docs=200` 致 Ring 2 挂载 `20 <= 25` 触发小挂载逐文件 `stat` 回退，且 `warmup=1/N=5` 放大冷态毛刺 | `--self-test` 采样参数调整为 `docs=300, warmup=3, iterations=10`（实测连续 2 次 7/7 SLA 全绿） | `84e3b14` |
+| **D-12** | P2 | `run-sla-benchmarks.mjs --self-test` 在 SLA-2 偶发/必现失败 | `docs=200` 触发 `<=25` 小挂载逐文件 `stat` 回退；`N=10` 时 `P95` 等价 `P100` 遇单次调度抖动即失败 | `--self-test` 调优为 `docs=300, warmup=3, iterations=20`（真实 P95，连续多轮 7/7 PASS） | `84e3b14`, `6a95280` |
 | **D-13** | P1 | 迁移实盘暴露 `yaml-stringify` 写 `"-"` 导致往返解析失败（因果链新增） | `formatScalar` 未对以 `-` 或 `?` 开头的标量加引号，数组内 `-` 写成 `- -` 触发 `PCOS_ERR_YAML_UNSUPPORTED` | `packages/palace-fs/src/yaml-stringify.ts` 增加 `^[-?]` 引号规则并补往返单测 | `51bb019` |
+| **D-14** | P0 | `>25` 篇宫殿冷态删档/移档残留幽灵索引行，且同 Tick 覆写或删档漏同步（独立复审实锤） | `buildDirtyDiffPlan` 仅扫描现存文件未比对 `existingDocs` 缺项、未删移除目录的 `mount_dirs`；NTFS 同 15.6ms Tick 写删与原地修改不改目录 `mtime` | `lazy-sync.ts`/`sync-store.ts` 补齐脏目录缺项删除、`deletedDirs` 清理与 `dirtyHints` 强制校验；`curator` 全部写路径透传 `dirtyHints` | `eda9123`, `cd646e6` |
+| **D-15** | P1 | `migrate` 遇多行块标量损坏、且过期记忆入 `05-Inbox` 保留坏锚点致 `doctor` 报错 | `legacy-evo-parser` 将 `\|`/`>-` 误解析为 `[]` 或字面量且未严格匹配独立 `---`；`migrate-route` 将过期记忆的 `code_anchors` 直接写入 `inbox` 卡；`migrate` 静默吞掉 `apply` 拒绝 | 支持 YAML 块标量与严格围栏；隔离态 `inbox` 卡片旧锚点改存 `ext.legacy_evo.legacy_anchors`；透传 `apply` 拒绝详情；`bootstrap` 补非 ASCII slug 回退 | `49370bc` |
+| **D-16** | P1 | 反斜杠与百分号编码相对链接误报断链；编号重复笔记被查重误放行 | `link-index.ts` 未在 `path.posix.join` 前统一斜杠或 `decodeURIComponent`，且遍历资产未跳过构建目录；`dedup-scoring.ts` 裸 `\d{2,4}` 跳过正文查重 | `link-index.ts` 归一化斜杠+安全解码+跳过构建产物目录；`dedup-scoring.ts` 移除裸 `\d{2,4}` 保留显式版本/型号匹配 | `cd646e6` |
+| **D-17** | P1 | 私有宫殿迁移后 4 份领域看板 Dataview 返回 0 行、48 条旧库链接未改写、4 份模板非 Core 6、3 个硬件/逻辑微工具缺独立索引路径 | 迁移仅改 `FROM` 未把查询字段改写为 `ext.*` 嵌套键；模板沿用旧 Frontmatter；微工具仅查旧 `.evo/index/` | 修正全部 7 段 Dataview 查询、改写 48 条站内双链、清零无效外链、4 份模板升级 Core 6、适配微工具至独立索引（10/10 活跃工具 `--self-test` 全绿）并归档旧内核专用审计脚本 | 宫殿 `2a42806` |
 
 ---
 
@@ -74,13 +79,13 @@ editable: human-owned
 ### 3.1 引擎仓验证（`Personal Cognitive OS` `v1.0.1`）
 
 - `npm.cmd run build` & `npm.cmd run typecheck`：**PASS（0 errors）**
-- 实盘全量测试 `npm.cmd test`（含 Live 回归夹具）：**167/167 PASS**（Layer 1 + Tooling 127 + Layer 2/3 Integration & E2E 40，0 fail，0 skipped）
-- `npm.cmd run check:limits`：**OK（0 warnings, 0 blocks）**（严守 600 物理行上限与 11 包 5 层 29 边 DAG）
+- 实盘全量测试 `npm.cmd test`（含 Live 回归夹具与 R6 新增回归）：**169/169 PASS**（Layer 1 + Tooling 128 + Layer 2/3 Integration & E2E 41，0 fail，0 skipped）
+- `npm.cmd run check:limits`：**OK（0 warnings, 0 blocks）**（严守 600 物理行上限、400 行软目标与 11 包 5 层 29 边 DAG）
 - `npm.cmd run check:guard`：**OK（0 secrets, 0 hardcoded paths, 0 binary leaks）**
 - `npm.cmd run check:commits`：**OK（全部提交 100% 符合 Agent-Native Commit 协议）**
-- `node benchmarks/run-sla-benchmarks.mjs --self-test`：连续 2 次 **PASS（7/7 SLAs met）**
+- `node benchmarks/run-sla-benchmarks.mjs --self-test`（`docs=300, warmup=3, N=20`）：连续 3 次 **PASS（7/7 SLAs met，SLA-2 P95 = 2.904~3.222 ms）**
 
-### 3.2 私有 Ring 0 宫殿迁移对账与独立运行实证（`Personal-Palace` `9603af4`）
+### 3.2 私有 Ring 0 宫殿迁移对账与独立运行实证（`Personal-Palace` `9603af4` → `2a42806`）
 
 > 以下仅记录脱敏量化对账统计，具体项目路径与详细逐条账本仅保存在本地 gitignored `.pcos/migration/` 目录中。
 
@@ -106,5 +111,5 @@ editable: human-owned
 ### 4.2 回滚预案
 
 - **引擎仓回滚**：通过 `git checkout v1.0.0` 或 `git revert 9ad9521^..HEAD` 原子回退至 `v1.0.0`（`1e17edf`）。
-- **宫殿仓回滚**：私有宫殿 `origin/main` 保留迁移前基线 `8e6a2bd`，可随时 `git revert 9603af4`；本地原目录全程只读未动，零数据丢失风险。
+- **宫殿仓回滚**：私有宫殿 `origin/main` 保留迁移前基线 `8e6a2bd`，可随时 `git revert 9603af4..2a42806`；本地原目录全程只读未动，零数据丢失风险。
 - **偏好 1 秒回滚**：`pcos undo-pref f7e45134-c011-4522-81ee-fc4fadd98f5b` 可在 1 秒内撤销本轮写入的 `pref-kernel-change-plan-traceability` 偏好卡片与宿主同步块。
