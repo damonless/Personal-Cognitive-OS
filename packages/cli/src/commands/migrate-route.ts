@@ -189,10 +189,15 @@ export async function parseAndRouteLegacyAsset(
     : `05-Inbox/${docId}.md`;
   const targetZone = targetRelPath.split('/')[0] ?? '05-Inbox';
 
+  const legacyAnchorRefs =
+    !toMemoriesDir && asset.codeAnchors.length > 0
+      ? asset.codeAnchors.map((a) => `${a.repo_id}:${a.file}#${a.symbol}`)
+      : [];
   const extLegacy: Record<string, FlatYamlValue> = {
     ...asset.legacyMeta,
     freshness: freshnessStatus,
     ...(opts.slug ? { source_slug: opts.slug } : {}),
+    ...(legacyAnchorRefs.length > 0 ? { legacy_anchors: legacyAnchorRefs } : {}),
   };
   const ext: Record<string, Record<string, FlatYamlValue>> = {
     legacy_evo: extLegacy,
@@ -210,7 +215,7 @@ export async function parseAndRouteLegacyAsset(
     editable: channel === 'verified_code_memory' ? 'human-owned' : 'agent-managed',
     ...(asset.tags.length > 0 ? { tags: asset.tags } : {}),
     ...(asset.supersedes.length > 0 ? { supersedes: asset.supersedes } : {}),
-    ...(asset.codeAnchors.length > 0 ? { code_anchors: asset.codeAnchors } : {}),
+    ...(toMemoriesDir && asset.codeAnchors.length > 0 ? { code_anchors: asset.codeAnchors } : {}),
     ext,
   };
 

@@ -94,6 +94,27 @@ export async function runMigrateCommand(args: ParsedCliArgs, cwd: string): Promi
         source_channel: plan.channel,
       });
 
+      let gatePassed = verdict.verdict.passed;
+      let blockedBy = [...verdict.verdict.blocked_by];
+      let warnings = [...verdict.verdict.warnings];
+
+      if (!dryRun && gatePassed) {
+        const res = await curator.propose({
+          op: 'create',
+          source_channel: plan.channel,
+          target_mount: targetMountId,
+          frontmatter: plan.frontmatter as unknown as Record<string, unknown>,
+          body: plan.asset.body,
+        });
+        if (res.status === 'rejected') {
+          gatePassed = false;
+          blockedBy = [...new Set([...blockedBy, ...(res.gate_verdict.blocked_by ?? [])])];
+          warnings = [...new Set([...warnings, ...(res.gate_verdict.warnings ?? [])])];
+        } else if (res.doc_key) {
+          importedKeys.push(res.doc_key);
+        }
+      }
+
       entries.push({
         source_file: plan.asset.sourceFile,
         bucket: plan.asset.bucket,
@@ -105,23 +126,10 @@ export async function runMigrateCommand(args: ParsedCliArgs, cwd: string): Promi
         freshness_status: plan.freshnessStatus,
         enabled: plan.asset.enabled,
         anchor_count: plan.asset.codeAnchors.length,
-        gate_passed: verdict.verdict.passed,
-        blocked_by: verdict.verdict.blocked_by,
-        warnings: verdict.verdict.warnings,
+        gate_passed: gatePassed,
+        blocked_by: blockedBy,
+        warnings,
       });
-
-      if (!dryRun && verdict.verdict.passed) {
-        const res = await curator.propose({
-          op: 'create',
-          source_channel: plan.channel,
-          target_mount: targetMountId,
-          frontmatter: plan.frontmatter as unknown as Record<string, unknown>,
-          body: plan.asset.body,
-        });
-        if (res.doc_key && res.status !== 'rejected') {
-          importedKeys.push(res.doc_key);
-        }
-      }
     }
 
     const passedCount = entries.filter((e) => e.gate_passed).length;

@@ -87,7 +87,7 @@ export async function runBootstrapCommand(args: ParsedCliArgs, cwd: string): Pro
   const kitsRoot = getStringFlag(args.flags, 'kits-root');
   const slug =
     getStringFlag(args.flags, 'slug') ??
-    path.basename(repoDir).toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '');
+    (path.basename(repoDir).toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '') || 'workspace');
   const updated = new Date().toISOString().slice(0, 10);
   const templateVars = { slug, kits: kitList.join(', '), updated };
   const kitDirs = kitList.map((kitId) => resolveKitDir(kitId, kitsRoot));
