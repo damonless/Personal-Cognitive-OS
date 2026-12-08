@@ -30,23 +30,23 @@ PCOS 的完整形态不再止步于「纯文本宫殿 + 微内核」，而是由
 
 ```mermaid
 flowchart TD
-    subgraph L1["Layer 1 · 人机交互工作台（Surfaces）"]
+    subgraph Layer1["Layer 1 · 人机交互工作台（Surfaces）"]
         OBS["Obsidian 原生工作台<br/>4 核心插件 + Bases / Canvas / Properties / CSS Snippets"]
         AI["AI 宿主（Meta-MCP pcos_* / CLI pcos）<br/>L0 -> L1 -> L2 渐进披露与多模态精读"]
     end
 
-    subgraph L2["Layer 2 · 认知治理微内核（@pcos/* · 11-Package DAG 冻结）"]
-        KERNEL["palace-fs / index-engine / anchor-ast / gatekeeper<br/>curator / runtime-exec / host-sync / telemetry / mcp / cli"]
+    subgraph Layer2["Layer 2 · 认知治理微内核（@pcos/* · 11-Package DAG 冻结）"]
+        KERNEL["contracts / palace-fs / telemetry / index-engine / anchor-ast / gatekeeper<br/>runtime-exec / host-sync / curator / mcp-server / cli"]
         DBS[".pcos/palace.db（可重建索引）<br/>.pcos/telemetry.db（审计与 1 秒撤销）"]
         KERNEL --- DBS
     end
 
-    subgraph L3["Layer 3 · 记忆宫殿与编目加工平面（Palace & Workbench）"]
+    subgraph Layer3["Layer 3 · 记忆宫殿与编目加工平面（Palace & Workbench）"]
         PALACE["记忆宫殿纯文本真源（${PALACE_ROOT} · Git）<br/>Ring 0 ~ Ring 3 · 13 可见宫区 · Core 6 Frontmatter"]
         WORKBENCH["图书编目加工台（integrations/cataloging-workbench/）<br/>L1 轻量 CPU 提取 + L2 多模态兜底 + 4 行编目单"]
     end
 
-    subgraph L4["Layer 4 · 不可变档案原件库（Immutable Archive · Git 外）"]
+    subgraph Layer4["Layer 4 · 不可变档案原件库（Immutable Archive · Git 外）"]
         ASSETS["档案原件库（${ASSETS_ROOT} · 与宫殿兄弟并列）<br/>8 语义分区 + manifest.yaml SHA-256 + 入库即锁定"]
     end
 
@@ -120,7 +120,7 @@ Obsidian 定位为人类唯一旗舰阅读与交互工作台，遵循 **「极�
 
 | 提取层级 | 定位与默认状态 | 技术组件 | 适用场景与边界 |
 | :--- | :--- | :--- | :--- |
-| **L1 · 默认轻量提取层** | 默认安装（纯 CPU、低内存） | `MarkItDown`、`pymupdf`、`pdfplumber`、`openpyxl`、`xlrd`、泛化硬件 CAD/原理图文本解析器 | 常规文档（PDF 文本层、Office 表格/文档、文本型原理图/BOM/网表）的批量结构化抽取 |
+| **L1 · 默认轻量提取层** | 默认安装（纯 CPU、低内存） | `MarkItDown`、`pymupdf`、`pdfplumber`、`openpyxl`、`xlrd`、泛化硬件 CAD / Altium 文本解析器 | 常规文档（PDF 文本层、Office 表格/文档、文本型原理图/BOM/网表）的批量结构化抽取 |
 | **L2 · 多模态兜底层** | 零本地模型依赖（复用宿主能力） | AI 宿主原生多模态 `read_file` | 复杂跨页合并表格、手绘/扫描件、波形截图与高密度原理图局部精读 |
 | **L3 · 重型扩展配置** | 开源仓 `Optional Profile`（默认不装） | `Docling`、`MinerU` | 具备独立 GPU 或大批量离线深度版面解析需求的高级用户按需开启 |
 
@@ -179,8 +179,8 @@ Personal Cognitive OS/
   - `assets-template/**` 中的模板骨架与清单契约归属 `palace`（与 `palace-template/` 同属存储骨架面），纯说明文档归属 `docs`；
   - 单次变更横跨 2 个及以上 Scope 时，按既有规范使用 `multi` + `Scopes:` Trailer。待 `integrations/` 演进为独立发布包集合后，再通过正式 ADR 评估是否增设专用 Scope。
 - **双守卫脚本全面覆盖**：
-  - `scripts/check-file-limits.mjs`：覆盖 `integrations/` 与 `assets-template/` 全部代码脚本（`.mjs`/`.js`/`.ts`/`.py`/`.sh`/`.ps1`），强制 ≤400 行软目标 / ≤600 物理行硬上限、禁垃圾桶文件名、禁从 `integrations/` 相对导入 `packages/`，同时跳过 `.venv/`、`__pycache__/` 等本地运行缓存；
-  - `scripts/pre-push-guard.mjs`：覆盖 `integrations/` 与 `assets-template/` 全文本扩展名（含 `.toml`、`.base`、`.canvas`）的密钥与硬编码本机路径检查，阻断 `.venv/`、`__pycache__/`、`.obsidian/{workspace,workspace-mobile,graph}.json` 误提交，并在 `assets-template/` 实施严格骨架白名单，**彻底阻断任何真实二进制原件或数据文件误入母仓**。
+  - `scripts/check-file-limits.mjs`：覆盖 `integrations/` 与 `assets-template/` 全部代码脚本（大小写不敏感匹配 `.mjs`/`.cjs`/`.js`/`.ts`/`.mts`/`.cts`/`.py`/`.sh`/`.ps1`），强制 ≤400 行软目标 / ≤600 物理行硬上限、禁垃圾桶文件名、禁从 `integrations/` 经相对路径（含 `import`/`require` 与反斜杠）或深包路径导入 `packages/`，同时跳过 `.venv/`、`venv/`、`__pycache__/` 等本地运行缓存；
+  - `scripts/pre-push-guard.mjs`：覆盖 `integrations/` 与 `assets-template/` 全文本扩展名（含 `.toml`、`.lock`、`.base`、`.canvas`、`.cjs`、`.cfg`、`.ini`）的密钥与硬编码本机路径检查（含 JSON 双反斜杠 Windows 路径与无尾斜杠 POSIX 路径），阻断 `.env`/`.env.*`（`.env.example` 除外）、`.venv/`、`venv/`、`__pycache__/`、`.pytest_cache/`、`.mypy_cache/`、`.ruff_cache/`、`.pyc`/`.pyo`、`.obsidian/{workspace,workspace-mobile,graph}.json` 误提交，并在 `assets-template/` 实施大小写不敏感骨架白名单，**彻底阻断任何真实二进制原件或数据文件误入母仓**。
 
 ---
 
