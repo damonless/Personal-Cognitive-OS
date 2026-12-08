@@ -15,6 +15,7 @@ flowchart LR
     D3 --> D6["06-测试与验收矩阵（已冻结 v1.0）"]
     D4 --> D6
     D6 --> D7
+    D7 --> D10["10-四层生态全景蓝图（已冻结）"]
 ```
 
 | 序号 | 文档 | 状态 | 定位与评审目标 |
@@ -28,7 +29,8 @@ flowchart LR
 | **06** | [`06-TEST-AND-ACCEPTANCE.md`](06-TEST-AND-ACCEPTANCE.md) | **已冻结（v1.0）** | 全量量化验收标准（`AC-01`~`AC-24`）、Jowi 267 篇 6 组黄金回归基准、10,000 篇性能 SLA 压测规程与 Windows/POSIX 测试矩阵 |
 | **07** | [`07-DEVELOPMENT-PLAN.md`](07-DEVELOPMENT-PLAN.md) | **Phase 1–3 全部闭环（S1–S18 · `v1.0.0`）** | S1–S18 全周期开发总控盘与单卡执行计划（防漂移硬上限、启动读白名单与退出门禁） |
 | **08** | [`08-RELEASE-V1-ACCEPTANCE.md`](08-RELEASE-V1-ACCEPTANCE.md) | **已发布（`v1.0.0` · S18）** | 万级文档 North Star SLA 压测结果、AC-01~AC-24 验收矩阵、真实项目闭环演练、Q10-A 评估与旧版清理清单 |
-| **09** | [`09-REMEDIATION-AND-MIGRATION-PLAN.md`](09-REMEDIATION-AND-MIGRATION-PLAN.md) | **已落地（`v1.0.1` · R1–R5 & M1–M5 完成）** | `v1.0.1` 全量缺陷根因分析与修复（D-01~D-13，D-10 DEFER）、存量知识库与 9 个 `.evo` 源迁移台账、时间戳与验证闭环 |
+| **09** | [`09-REMEDIATION-AND-MIGRATION-PLAN.md`](09-REMEDIATION-AND-MIGRATION-PLAN.md) | **已落地（`v1.0.1` · R1–R6 & M1–M5 完成）** | `v1.0.1` 全量缺陷根因分析与修复（D-01~D-17，D-10 DEFER）、存量知识库与 9 个 `.evo` 源迁移台账、时间戳与验证闭环 |
+| **10** | [`10-SYSTEM-CONCEPT-AND-BLUEPRINT.md`](10-SYSTEM-CONCEPT-AND-BLUEPRINT.md) | **已定稿（EC-01 ~ EC-07 拍板）** | 四层生态全景概念（工作台 × 微内核 × 编目加工台 × 原件库）、角色边界与可替换性矩阵、外部依赖分层与母仓预留结构 |
 | **Plans** | [`plans/README.md`](plans/README.md) | **已启用（长期演进总索引）** | 后续所有 PCOS 内核修复与演进计划书统一索引及标准可追溯模板（[`0000-change-plan-template.md`](plans/0000-change-plan-template.md)） |
 | **ADR** | [`adr/README.md`](adr/README.md) | **已初始化** | 架构决策记录库（含 `0000-template.md` 与 `caused_by` 反向回流产品设计协议） |
 
