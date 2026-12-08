@@ -39,7 +39,15 @@ yarn-error.log*
 __pycache__/
 *.py[cod]
 .venv/
+venv/
 .pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Obsidian volatile runtime state (presets belong in integrations/obsidian/presets/)
+.obsidian/workspace.json
+.obsidian/workspace-mobile.json
+.obsidian/graph.json
 
 # Test, benchmark & scratch outputs
 tests/.tmp/

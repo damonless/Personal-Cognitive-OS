@@ -22,10 +22,11 @@ const SKIP_WALK_DIRS = new Set([
   '.git', 'node_modules', '.venv', 'venv', '__pycache__',
   '.pytest_cache', '.mypy_cache', '.ruff_cache', '.pcos', 'dist', 'build',
 ]);
-const INTEGRATION_CODE_EXTS = new Set(['.mjs', '.js', '.ts', '.py', '.sh', '.ps1']);
-const JS_TS_EXTS = new Set(['.mjs', '.js', '.ts']);
+const INTEGRATION_CODE_EXTS = new Set(['.mjs', '.cjs', '.js', '.ts', '.mts', '.cts', '.py', '.sh', '.ps1']);
+const JS_TS_EXTS = new Set(['.mjs', '.cjs', '.js', '.ts', '.mts', '.cts']);
 const EXEMPT_HEADER_RE = /^(?:\/\/|#)\s*pcos-limit-exempt:\s*(docs\/adr\/\d{4}-[a-z0-9-]+\.md)\s+(?:—|--)\s+(.+)$/;
 const IMPORT_SPEC_RE = /(?:import|export)\s+(?:[^'"]*?\s+from\s+)?['"]([^'"]+)['"]|import\(\s*['"]([^'"]+)['"]\s*\)/g;
+const INTEGRATION_IMPORT_RE = /(?:import|export)\s+(?:[^'"]*?\s+from\s+)?['"]([^'"]+)['"]|(?:import|require)\(\s*['"]([^'"]+)['"]\s*\)/g;
 
 function walkFiles(dir, exts) {
   if (!fs.existsSync(dir)) return [];
@@ -33,9 +34,9 @@ function walkFiles(dir, exts) {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     const full = path.join(dir, entry.name);
     if (entry.isDirectory()) {
-      if (SKIP_WALK_DIRS.has(entry.name)) continue;
+      if (SKIP_WALK_DIRS.has(entry.name.toLowerCase())) continue;
       results.push(...walkFiles(full, exts));
-    } else if (entry.isFile() && exts.has(path.extname(entry.name))) {
+    } else if (entry.isFile() && exts.has(path.extname(entry.name).toLowerCase())) {
       results.push(full);
     }
   }
@@ -134,18 +135,19 @@ function detectCycles(graph, blocks) {
 }
 
 function checkIntegrationBoundaryImports(relFile, content, blocks) {
-  IMPORT_SPEC_RE.lastIndex = 0;
-  for (const m of content.matchAll(IMPORT_SPEC_RE)) {
-    const spec = m[1] ?? m[2];
-    if (!spec) continue;
+  INTEGRATION_IMPORT_RE.lastIndex = 0;
+  for (const m of content.matchAll(INTEGRATION_IMPORT_RE)) {
+    const rawSpec = m[1] ?? m[2];
+    if (!rawSpec) continue;
+    const spec = rawSpec.replace(/\\/g, '/');
     if (spec.startsWith('@pcos/') && spec.slice('@pcos/'.length).includes('/')) {
-      blocks.push(`${relFile}: deep package import "${spec}" (import package root only)`);
+      blocks.push(`${relFile}: deep package import "${rawSpec}" (import package root only)`);
       continue;
     }
     if (!spec.startsWith('.')) continue;
     const resolved = path.posix.normalize(path.posix.join(path.posix.dirname(relFile), spec));
     if (resolved === 'packages' || resolved.startsWith('packages/')) {
-      blocks.push(`${relFile}: forbidden relative import into microkernel "${spec}"`);
+      blocks.push(`${relFile}: forbidden relative import into microkernel "${rawSpec}"`);
     }
   }
 }
@@ -154,7 +156,7 @@ function checkEcosystemDirs(root, warnings, blocks) {
   for (const topDir of ['integrations', 'assets-template']) {
     for (const file of walkFiles(path.join(root, topDir), INTEGRATION_CODE_EXTS)) {
       checkSingleFileLimit(file, root, warnings, blocks);
-      if (JS_TS_EXTS.has(path.extname(file))) {
+      if (JS_TS_EXTS.has(path.extname(file).toLowerCase())) {
         const relFile = path.relative(root, file).replace(/\\/g, '/');
         checkIntegrationBoundaryImports(relFile, fs.readFileSync(file, 'utf8'), blocks);
       }
@@ -241,6 +243,10 @@ function runIntegrationSelfTestVectors(tmp) {
   if (!runLimitsAndDagCheck(tmp).blocks.some((b) => b.includes('forbidden relative import into microkernel'))) {
     throw new Error('Expected relative import from integrations into packages to block');
   }
+  fs.writeFileSync(path.join(obsDir, 'LEAK.CJS'), "const x = require('..\\\\..\\\\packages\\\\palace-fs\\\\src\\\\yaml.js');\n", 'utf8');
+  if (!runLimitsAndDagCheck(tmp).blocks.some((b) => b.includes('LEAK.CJS') && b.includes('forbidden relative import into microkernel'))) {
+    throw new Error('Expected uppercase .CJS require with backslashes into packages to block');
+  }
   fs.writeFileSync(path.join(assetsDir, 'helpers.mjs'), 'export const h = 1;\n', 'utf8');
   if (!runLimitsAndDagCheck(tmp).blocks.some((b) => b.includes('assets-template/helpers.mjs'))) {
     throw new Error('Expected trash-can script in assets-template to block');
@@ -292,7 +298,7 @@ function runSelfTest() {
     }
     runIntegrationSelfTestVectors(tmp);
 
-    process.stdout.write('check-file-limits --self-test passed (13/13 vectors).\n');
+    process.stdout.write('check-file-limits --self-test passed (14/14 vectors).\n');
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
