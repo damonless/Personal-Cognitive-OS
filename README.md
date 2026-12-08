@@ -75,7 +75,7 @@ Personal Cognitive OS/
 ├── .gitattributes               # 锁定 Hook 与脚本为纯 LF（防 Windows CRLF 破坏）
 ├── .githooks/                   # 本地 Git 钩子（Phase 2 S4 随 git init 落地）
 ├── .github/workflows/           # CI 门禁流水线规划（单测、600 物理行红线、DAG 检查）
-├── docs/                        # 自顶向下文档套件（00~07 + adr/ 架构决策记录）
+├── docs/                        # 自顶向下文档套件（00~10 + plans/ 演进计划书 + adr/ 架构决策记录）
 ├── schemas/                     # 跨语言数据与协议契约（Core 6、Mount Registry、MCP）
 ├── packages/                    # 11 个单职责微内核源码包（严格有向无环图 DAG）
 │   ├── contracts/               # @pcos/contracts     — 零依赖类型、Schema 与错误码底座
@@ -95,6 +95,8 @@ Personal Cognitive OS/
 │   ├── research-learning/       # 模糊探索、深度调研与费曼学习协议套件
 │   └── deliverable-qa/          # 独立交付件（.xlsx/.docx）质量校验套件
 ├── palace-template/             # 标准记忆宫殿可见骨架模板（13 宫区 + palace.yaml）
+├── integrations/                # [预留] 内核外围生态集成与可复用配方（obsidian/ · cataloging-workbench/）
+├── assets-template/             # [预留] 档案原件库标准 8 分区骨架与 manifest.yaml 契约（零真实原件）
 ├── tests/                       # 跨包集成测试（integration）、端到端测试（e2e）与夹具（fixtures）
 ├── benchmarks/                  # 万级文档增量索引、P95 检索与冷启动 Token 预算基准
 └── scripts/                     # 零依赖工程脚本（Commit 校验、Git 上下文、600 行红线检查）

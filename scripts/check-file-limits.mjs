@@ -18,7 +18,13 @@ export const ALLOWED_PACKAGE_DEPS = Object.freeze({
 });
 
 const TRASH_BASENAMES = new Set(['utils', 'helpers', 'common', 'misc', 'shared']);
-const EXEMPT_HEADER_RE = /^\/\/\s*pcos-limit-exempt:\s*(docs\/adr\/\d{4}-[a-z0-9-]+\.md)\s+(?:—|--)\s+(.+)$/;
+const SKIP_WALK_DIRS = new Set([
+  '.git', 'node_modules', '.venv', 'venv', '__pycache__',
+  '.pytest_cache', '.mypy_cache', '.ruff_cache', '.pcos', 'dist', 'build',
+]);
+const INTEGRATION_CODE_EXTS = new Set(['.mjs', '.js', '.ts', '.py', '.sh', '.ps1']);
+const JS_TS_EXTS = new Set(['.mjs', '.js', '.ts']);
+const EXEMPT_HEADER_RE = /^(?:\/\/|#)\s*pcos-limit-exempt:\s*(docs\/adr\/\d{4}-[a-z0-9-]+\.md)\s+(?:—|--)\s+(.+)$/;
 const IMPORT_SPEC_RE = /(?:import|export)\s+(?:[^'"]*?\s+from\s+)?['"]([^'"]+)['"]|import\(\s*['"]([^'"]+)['"]\s*\)/g;
 
 function walkFiles(dir, exts) {
@@ -27,6 +33,7 @@ function walkFiles(dir, exts) {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     const full = path.join(dir, entry.name);
     if (entry.isDirectory()) {
+      if (SKIP_WALK_DIRS.has(entry.name)) continue;
       results.push(...walkFiles(full, exts));
     } else if (entry.isFile() && exts.has(path.extname(entry.name))) {
       results.push(full);
@@ -53,8 +60,9 @@ function checkSingleFileLimit(absPath, root, warnings, blocks) {
     warnings.push(`${rel}: ${lines} physical lines (> 400 soft target)`);
     return;
   }
-  const firstLine = (content.split(/\r?\n/, 1)[0] ?? '').trim();
-  const match = firstLine.match(EXEMPT_HEADER_RE);
+  const rawLines = content.split(/\r?\n/, 2);
+  const headerCandidate = (rawLines[0]?.startsWith('#!') ? rawLines[1] : rawLines[0]) ?? '';
+  const match = headerCandidate.trim().match(EXEMPT_HEADER_RE);
   if (!match) {
     blocks.push(`${rel}: ${lines} physical lines (> 600 hard ceiling without ADR exemption)`);
     return;
@@ -125,6 +133,35 @@ function detectCycles(graph, blocks) {
   for (const node of graph.keys()) visit(node, []);
 }
 
+function checkIntegrationBoundaryImports(relFile, content, blocks) {
+  IMPORT_SPEC_RE.lastIndex = 0;
+  for (const m of content.matchAll(IMPORT_SPEC_RE)) {
+    const spec = m[1] ?? m[2];
+    if (!spec) continue;
+    if (spec.startsWith('@pcos/') && spec.slice('@pcos/'.length).includes('/')) {
+      blocks.push(`${relFile}: deep package import "${spec}" (import package root only)`);
+      continue;
+    }
+    if (!spec.startsWith('.')) continue;
+    const resolved = path.posix.normalize(path.posix.join(path.posix.dirname(relFile), spec));
+    if (resolved === 'packages' || resolved.startsWith('packages/')) {
+      blocks.push(`${relFile}: forbidden relative import into microkernel "${spec}"`);
+    }
+  }
+}
+
+function checkEcosystemDirs(root, warnings, blocks) {
+  for (const topDir of ['integrations', 'assets-template']) {
+    for (const file of walkFiles(path.join(root, topDir), INTEGRATION_CODE_EXTS)) {
+      checkSingleFileLimit(file, root, warnings, blocks);
+      if (JS_TS_EXTS.has(path.extname(file))) {
+        const relFile = path.relative(root, file).replace(/\\/g, '/');
+        checkIntegrationBoundaryImports(relFile, fs.readFileSync(file, 'utf8'), blocks);
+      }
+    }
+  }
+}
+
 export function runLimitsAndDagCheck(root) {
   const warnings = [];
   const blocks = [];
@@ -136,6 +173,7 @@ export function runLimitsAndDagCheck(root) {
   for (const file of walkFiles(kitsDir, new Set(['.mjs', '.ts', '.py']))) {
     checkSingleFileLimit(file, root, warnings, blocks);
   }
+  checkEcosystemDirs(root, warnings, blocks);
 
   const packagesDir = path.join(root, 'packages');
   const graph = new Map();
@@ -168,6 +206,45 @@ export function runLimitsAndDagCheck(root) {
   }
   detectCycles(graph, blocks);
   return { ok: blocks.length === 0, warnings, blocks };
+}
+
+function runIntegrationSelfTestVectors(tmp) {
+  const wbDir = path.join(tmp, 'integrations', 'cataloging-workbench');
+  const obsDir = path.join(tmp, 'integrations', 'obsidian');
+  const venvDir = path.join(wbDir, '.venv', 'lib');
+  const assetsDir = path.join(tmp, 'assets-template');
+  fs.mkdirSync(venvDir, { recursive: true });
+  fs.mkdirSync(obsDir, { recursive: true });
+  fs.mkdirSync(assetsDir, { recursive: true });
+
+  fs.writeFileSync(path.join(wbDir, 'big.py'), `${'x = 1\n'.repeat(601)}`, 'utf8');
+  if (!runLimitsAndDagCheck(tmp).blocks.some((b) => b.includes('integrations/cataloging-workbench/big.py'))) {
+    throw new Error('Expected >600L integration python file to block');
+  }
+  fs.writeFileSync(
+    path.join(wbDir, 'big.py'),
+    `#!/usr/bin/env python3\n# pcos-limit-exempt: docs/adr/0001-lexicon.md -- static table\n${'x = 1\n'.repeat(601)}`,
+    'utf8'
+  );
+  if (runLimitsAndDagCheck(tmp).blocks.some((b) => b.includes('big.py'))) {
+    throw new Error('Expected shebang + # ADR-exempt integration python file to pass');
+  }
+  fs.writeFileSync(path.join(venvDir, 'ignored.py'), `${'x = 1\n'.repeat(700)}`, 'utf8');
+  if (runLimitsAndDagCheck(tmp).blocks.some((b) => b.includes('ignored.py'))) {
+    throw new Error('Expected .venv directory inside integrations to be skipped');
+  }
+  fs.writeFileSync(
+    path.join(obsDir, 'leak.mjs'),
+    "import { x } from '../../packages/palace-fs/src/yaml.js';\nexport const y = x;\n",
+    'utf8'
+  );
+  if (!runLimitsAndDagCheck(tmp).blocks.some((b) => b.includes('forbidden relative import into microkernel'))) {
+    throw new Error('Expected relative import from integrations into packages to block');
+  }
+  fs.writeFileSync(path.join(assetsDir, 'helpers.mjs'), 'export const h = 1;\n', 'utf8');
+  if (!runLimitsAndDagCheck(tmp).blocks.some((b) => b.includes('assets-template/helpers.mjs'))) {
+    throw new Error('Expected trash-can script in assets-template to block');
+  }
 }
 
 function runSelfTest() {
@@ -213,8 +290,9 @@ function runSelfTest() {
     if (!runLimitsAndDagCheck(tmp).blocks.some((b) => b.includes('kits/demo/tools/big.mjs'))) {
       throw new Error('Expected >600L kit tool file to block');
     }
+    runIntegrationSelfTestVectors(tmp);
 
-    process.stdout.write('check-file-limits --self-test passed (8/8 vectors).\n');
+    process.stdout.write('check-file-limits --self-test passed (13/13 vectors).\n');
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
