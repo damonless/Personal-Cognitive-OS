@@ -28,7 +28,7 @@ ${ASSETS_ROOT}/
 ## 3. 入库即锁定不可变制与排除边界
 
 1. **入库即锁定（Immutable-on-Ingest）**：文件一旦通过编目加工台离开 `00-Intake/` 进入 `10~60` 目标分区，**严禁原地改名、编辑或覆盖**；
-2. **版本演进链**：修订版本以包含新版本号的独立文件名入库，在 `manifest.yaml` 中通过 `supersedes_asset_id` 指向旧原件；旧原件可按策略保留原位或迁入 `90-Archive/` 并同步更新 `rel_path` 与宫殿引用；
+2. **版本演进链与 `90-Archive/` 边界**：修订版本必须以含新版本号的独立文件名入库，并在 `manifest.yaml` 中通过 `supersedes_asset_id` 指向旧原件；默认保持旧原件在原分区不动以保障历史 `local://` 引用零断链。`90-Archive/` 仅用于承接既有历史废弃冷归档，或经编目加工台原子执行退役迁移（同步更新 `manifest.yaml` `rel_path` 与全部 `palace_doc_ids` 引用后方可移入）；
 3. **显式排除清单**：编译器安装包、IDE 安装程序、大型 SDK 镜像、可随时重新生成的构建中间产物与系统临时文件**严禁进入 `${ASSETS_ROOT}`**。
 
 ## 4. `manifest.yaml` 标准契约示例
@@ -42,7 +42,7 @@ entries:
   - asset_id: ast-2026-0001
     zone: 20-Datasheets
     rel_path: 20-Datasheets/example-controller-datasheet-rev1.2.pdf
-    sha256: "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    sha256: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef" # 示例占位摘要，入库时由工具按真实字节流计算
     bytes: 1843200
     ingested_at: "2026-12-08T12:00:00+08:00"
     source_origin: manual-intake
