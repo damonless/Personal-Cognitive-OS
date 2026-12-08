@@ -16,8 +16,17 @@ const FORBIDDEN_EXTS = new Set([
 ]);
 
 const TEXT_EXTS = new Set([
-  '.md', '.yaml', '.yml', '.json', '.mjs', '.js', '.ts', '.mts', '.cts',
+  '.md', '.yaml', '.yml', '.json', '.toml', '.base', '.canvas',
+  '.mjs', '.js', '.ts', '.mts', '.cts',
   '.ps1', '.sh', '.txt', '.css', '.html', '.py',
+]);
+
+const ASSETS_TEMPLATE_ALLOWED_NAMES = new Set(['.gitkeep', '.gitignore']);
+const ASSETS_TEMPLATE_ALLOWED_EXTS = new Set(['.md', '.yaml', '.yml', '.json', '.txt']);
+const FORBIDDEN_OBSIDIAN_FILES = new Set([
+  '.obsidian/workspace.json',
+  '.obsidian/workspace-mobile.json',
+  '.obsidian/graph.json',
 ]);
 
 // Build secret regexes dynamically so this script does not self-match literal prefixes.
@@ -31,7 +40,7 @@ const SECRET_PATTERNS = [
   { label: 'Feishu CLI secret', re: new RegExp(`cli${'_'}[a-z0-9]{12,}['"]?\\s*[,:]\\s*['"]?[A-Za-z0-9]{20,}`) },
 ];
 
-const HARDCODED_USER_PATH_RE = /(?:[A-Za-z]:[\\/](?:KnowledgeBase|Users[\\/])|\/Users\/[A-Za-z0-9._-]+\/)/i;
+const HARDCODED_USER_PATH_RE = /(?:[A-Za-z]:[\\/](?:KnowledgeBase|Users[\\/]|Doc[\\/])|\/(?:Users|home)\/[A-Za-z0-9._-]+\/)/i;
 
 function runGitNullList(cwd, args) {
   try {
@@ -68,17 +77,43 @@ export function gatherCandidateFiles(root, includeUntracked = false) {
     });
 }
 
-function isForbiddenRuntimePath(rel) {
-  return (
-    rel.startsWith('.pcos/') ||
-    rel.includes('/.pcos/') ||
-    path.posix.basename(rel) === 'local.yaml' ||
-    path.posix.basename(rel) === 'local.json'
-  );
+function hasPathSegment(normRel, segment) {
+  return normRel === segment || normRel.startsWith(`${segment}/`) || normRel.includes(`/${segment}/`);
 }
 
-function isCodeOrKitPath(rel) {
-  return (rel.startsWith('packages/') && rel.includes('/src/')) || (rel.startsWith('kits/') && !rel.endsWith('.md'));
+function isForbiddenRuntimePath(rel) {
+  const norm = rel.replace(/\\/g, '/').toLowerCase();
+  const base = path.posix.basename(norm);
+  if (
+    hasPathSegment(norm, '.pcos') ||
+    hasPathSegment(norm, '.venv') ||
+    hasPathSegment(norm, '__pycache__') ||
+    hasPathSegment(norm, 'node_modules') ||
+    base === 'local.yaml' ||
+    base === 'local.json'
+  ) {
+    return true;
+  }
+  for (const suffix of FORBIDDEN_OBSIDIAN_FILES) {
+    if (norm === suffix || norm.endsWith(`/${suffix}`)) return true;
+  }
+  return false;
+}
+
+function isAllowedAssetsTemplateFile(normRel) {
+  const base = path.posix.basename(normRel).toLowerCase();
+  if (ASSETS_TEMPLATE_ALLOWED_NAMES.has(base)) return true;
+  const ext = path.posix.extname(base);
+  return ext.length > 0 && ASSETS_TEMPLATE_ALLOWED_EXTS.has(ext);
+}
+
+function isHardcodedPathChecked(normRel) {
+  return (
+    (normRel.startsWith('packages/') && normRel.includes('/src/')) ||
+    (normRel.startsWith('kits/') && !normRel.endsWith('.md')) ||
+    normRel.startsWith('integrations/') ||
+    normRel.startsWith('assets-template/')
+  );
 }
 
 export function validateFiles(entries) {
@@ -88,10 +123,14 @@ export function validateFiles(entries) {
   for (const { rel, abs } of entries) {
     const st = fs.statSync(abs);
     totalBytes += st.size;
-    const ext = path.posix.extname(rel).toLowerCase();
+    const normRel = rel.replace(/\\/g, '/');
+    const ext = path.posix.extname(normRel).toLowerCase();
 
-    if (isForbiddenRuntimePath(rel)) {
+    if (isForbiddenRuntimePath(normRel)) {
       errors.push(`Forbidden local/runtime path: ${rel}`);
+    }
+    if (normRel.startsWith('assets-template/') && !isAllowedAssetsTemplateFile(normRel)) {
+      errors.push(`Forbidden non-skeleton asset file in assets-template/: ${rel}`);
     }
     if (FORBIDDEN_EXTS.has(ext)) {
       errors.push(`Forbidden binary/db extension (${ext}): ${rel}`);
@@ -106,7 +145,7 @@ export function validateFiles(entries) {
           errors.push(`Potential secret (${label}) in: ${rel}`);
         }
       }
-      if (isCodeOrKitPath(rel) && HARDCODED_USER_PATH_RE.test(content)) {
+      if (isHardcodedPathChecked(normRel) && HARDCODED_USER_PATH_RE.test(content)) {
         errors.push(`Hardcoded user/employer path in ${rel}`);
       }
     }
@@ -116,6 +155,45 @@ export function validateFiles(entries) {
     errors.push(`Total tracked size exceeds 50MB (${(totalBytes / (1024 * 1024)).toFixed(2)} MB)`);
   }
   return errors;
+}
+
+function runEcosystemSelfTestVectors(tmpDir) {
+  const obsDir = path.join(tmpDir, 'integrations', 'obsidian');
+  const wbDir = path.join(tmpDir, 'integrations', 'cataloging-workbench');
+  const assetsDir = path.join(tmpDir, 'assets-template');
+  fs.mkdirSync(path.join(obsDir, '.obsidian'), { recursive: true });
+  fs.mkdirSync(path.join(wbDir, '.venv'), { recursive: true });
+  fs.mkdirSync(path.join(assetsDir, '60-Media'), { recursive: true });
+
+  const cleanObs = path.join(obsDir, 'README.md');
+  fs.writeFileSync(cleanObs, '# Obsidian preset\n', 'utf8');
+  if (validateFiles([{ rel: 'integrations/obsidian/README.md', abs: cleanObs }]).length !== 0) {
+    throw new Error('Expected clean integrations doc to pass');
+  }
+
+  const leakToml = path.join(wbDir, 'pyproject.toml');
+  fs.writeFileSync(leakToml, `path = "${'C:/Users/' + 'demo/palace'}"\n`, 'utf8');
+  if (!validateFiles([{ rel: 'integrations/cataloging-workbench/pyproject.toml', abs: leakToml }]).some((e) => e.includes('Hardcoded user/employer path'))) {
+    throw new Error('Expected hardcoded path in integrations pyproject.toml to be blocked');
+  }
+
+  const graphFile = path.join(obsDir, '.obsidian', 'graph.json');
+  fs.writeFileSync(graphFile, '{}\n', 'utf8');
+  if (!validateFiles([{ rel: 'integrations/obsidian/.obsidian/graph.json', abs: graphFile }]).some((e) => e.includes('Forbidden local/runtime path'))) {
+    throw new Error('Expected .obsidian/graph.json to be blocked');
+  }
+
+  const venvFile = path.join(wbDir, '.venv', 'pyvenv.cfg');
+  fs.writeFileSync(venvFile, 'home = /usr/bin\n', 'utf8');
+  if (!validateFiles([{ rel: 'integrations/cataloging-workbench/.venv/pyvenv.cfg', abs: venvFile }]).some((e) => e.includes('Forbidden local/runtime path'))) {
+    throw new Error('Expected .venv artifact to be blocked');
+  }
+
+  const realImg = path.join(assetsDir, '60-Media', 'sample.png');
+  fs.writeFileSync(realImg, 'not-a-real-png', 'utf8');
+  if (!validateFiles([{ rel: 'assets-template/60-Media/sample.png', abs: realImg }]).some((e) => e.includes('Forbidden non-skeleton asset file'))) {
+    throw new Error('Expected real asset drop in assets-template to be blocked');
+  }
 }
 
 function runSelfTest() {
@@ -149,7 +227,8 @@ function runSelfTest() {
     if (!dbErrors.some((e) => e.includes('Forbidden binary/db extension'))) {
       throw new Error('Expected .db file to be blocked');
     }
-    process.stdout.write('pre-push-guard --self-test passed (4/4 vectors).\n');
+    runEcosystemSelfTestVectors(tmpDir);
+    process.stdout.write('pre-push-guard --self-test passed (9/9 vectors).\n');
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }

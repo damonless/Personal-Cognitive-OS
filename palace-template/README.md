@@ -3,7 +3,7 @@ id: palace-readme-root
 type: atlas
 title: Standard Memory Palace Template
 status: active
-updated: 2026-12-07
+updated: 2026-12-08
 summary: Overview of the 13 visible palace zones, dual-track config, and Obsidian/Git boundaries.
 tags:
   - palace-skeleton
@@ -41,3 +41,13 @@ editable: human-owned
 
 - `palace.yaml`（**Git 跟踪**）：声明 Schema 版本、Ring 1 Kits、Ring 2 Packs 逻辑挂载槽位（`mode: ro | gated-rw`）、Read-Time Schema Adapter 映射及多后端 `AssetProvider` URI 策略（`local://${ASSETS_ROOT}`/`feishu://`/个人非密级 `gdrive://`，H3-A）。换电脑 clone 后结构 100% 保留。
 - `.pcos/`（**Git 忽略**）：本机运行态目录，包含 `local.yaml`（本机绝对路径映射）、`palace.db`（100% 可从 Markdown 无损重建的检索索引库）、`telemetry.db`（独立审计与偏好 1 秒撤销库）、`trash/`（30 天 CLI 软删回收站）与 `cache/`。
+
+## 3. 生态外接预留位与工作台协同（Phase 1 ~ Phase 3 演进接口）
+
+本模板专注承载纯文本记忆宫殿真源；面向人类阅读、冷资产归档与异构资料加工的外围能力通过母仓预留目录解耦协同：
+
+| 协同方向 | 母仓预留目录 | 本宫殿对接约定 | 计划落地阶段 |
+| :--- | :--- | :--- | :---: |
+| **Obsidian 工作台预设** | [`../integrations/obsidian/`](../integrations/obsidian/README.md) | 锁定 4 款核心插件 + 原生 `Bases`/CSS Snippets；运行态 `.obsidian/graph.json` 纳入 `.gitignore` 防噪音，图谱分组预设经初始化脚本下发；`95-Templates/` 补齐 Core 6 与 Templater 兼容 | Phase 1 (`E1-B`) |
+| **不可变档案原件库** | [`../assets-template/`](../assets-template/README.md) | 在宫殿兄弟目录实例化 `${ASSETS_ROOT}`（8 语义分区 + `manifest.yaml` SHA-256 锁定），经 `.pcos/local.yaml` 绑定并由笔记通过 `local://${ASSETS_ROOT}/...` 单向引用 | Phase 3A (`E3-B`) |
+| **图书编目加工台** | [`../integrations/cataloging-workbench/`](../integrations/cataloging-workbench/README.md) | 原始资料经 `00-Intake/` 或 `05-Inbox/incoming/` 进入 L1 轻量提取 / L2 多模态兜底，锁定原件后调用 `pcos ingest` 输出 4 行编目单上架至目标宫区 | Phase 3B (`E3-C`) |

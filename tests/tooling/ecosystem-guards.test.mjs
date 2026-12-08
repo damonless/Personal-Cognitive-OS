@@ -1,0 +1,155 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import test from 'node:test';
+import { ALLOWED_PACKAGE_DEPS, runLimitsAndDagCheck } from '../../scripts/check-file-limits.mjs';
+import { gatherCandidateFiles, validateFiles } from '../../scripts/pre-push-guard.mjs';
+
+const REPO_ROOT = path.resolve(import.meta.dirname, '../..');
+
+function withTempRoot(fn) {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'pcos-eco-guard-'));
+  try {
+    return fn(tmp);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+}
+
+function writeFile(root, rel, content) {
+  const abs = path.join(root, rel);
+  fs.mkdirSync(path.dirname(abs), { recursive: true });
+  fs.writeFileSync(abs, content, 'utf8');
+  return abs;
+}
+
+test('check-file-limits preserves 11-package DAG and enforces limits/boundaries in integrations and assets-template', () => {
+  assert.equal(Object.keys(ALLOWED_PACKAGE_DEPS).length, 11);
+
+  withTempRoot((tmp) => {
+    // Clean integration scripts (including third-party imports allowed outside microkernel)
+    writeFile(tmp, 'integrations/obsidian/scripts/apply-preset.mjs', "import chalk from 'chalk';\nexport const ok = Boolean(chalk);\n");
+    writeFile(tmp, 'integrations/cataloging-workbench/src/extract.py', 'def extract() -> str:\n    return "ok"\n');
+    writeFile(tmp, 'integrations/obsidian/scripts/install.ps1', 'Write-Output "ok"\n');
+    // Soft target warning (>400, <=600) still passes
+    writeFile(tmp, 'integrations/cataloging-workbench/src/warn_size.py', 'a = 1\n'.repeat(405));
+    // Virtualenv / cache dirs are skipped
+    writeFile(tmp, 'integrations/cataloging-workbench/.venv/lib/huge.py', 'x = 1\n'.repeat(750));
+    writeFile(tmp, 'integrations/cataloging-workbench/__pycache__/huge.py', 'x = 1\n'.repeat(750));
+
+    const clean = runLimitsAndDagCheck(tmp);
+    assert.equal(clean.ok, true, `Expected clean integrations tree to pass, got blocks: ${clean.blocks.join('; ')}`);
+    assert.equal(
+      clean.warnings.some((w) => w.includes('integrations/cataloging-workbench/src/warn_size.py')),
+      true,
+      'Expected >400L integration file to emit soft-target warning'
+    );
+
+    // >600L python script without ADR exemption blocks
+    writeFile(tmp, 'integrations/cataloging-workbench/src/oversized.py', 'x = 1\n'.repeat(601));
+    const overRes = runLimitsAndDagCheck(tmp);
+    assert.equal(overRes.ok, false);
+    assert.equal(overRes.blocks.some((b) => b.includes('oversized.py') && b.includes('hard ceiling')), true);
+
+    // Shebang + '#' ADR exemption with missing ADR still blocks, then passes when ADR exists
+    writeFile(
+      tmp,
+      'integrations/cataloging-workbench/src/oversized.py',
+      `#!/usr/bin/env python3\n# pcos-limit-exempt: docs/adr/0099-table.md -- static mapping\n${'x = 1\n'.repeat(601)}`
+    );
+    const missingAdr = runLimitsAndDagCheck(tmp);
+    assert.equal(missingAdr.blocks.some((b) => b.includes('missing file')), true);
+
+    writeFile(tmp, 'docs/adr/0099-table.md', '# ADR 0099\n');
+    const validExempt = runLimitsAndDagCheck(tmp);
+    assert.equal(validExempt.ok, true, `Expected valid ADR exemption to pass, got: ${validExempt.blocks.join('; ')}`);
+
+    // Trash-can basenames, microkernel relative imports, deep imports, and assets-template scripts all block
+    writeFile(tmp, 'integrations/cataloging-workbench/src/utils.py', 'x = 1\n');
+    writeFile(tmp, 'integrations/obsidian/scripts/rel-leak.mjs', "import { x } from '../../../packages/palace-fs/src/yaml.js';\n");
+    writeFile(tmp, 'integrations/obsidian/scripts/deep-leak.mjs', "import { y } from '@pcos/palace-fs/src/yaml.js';\n");
+    writeFile(tmp, 'assets-template/helpers.mjs', 'export const bad = 1;\n');
+    writeFile(tmp, 'assets-template/big.sh', 'echo ok\n'.repeat(601));
+
+    const bad = runLimitsAndDagCheck(tmp);
+    assert.equal(bad.ok, false);
+    assert.equal(bad.blocks.some((b) => b.includes('trash-can') && b.includes('utils.py')), true);
+    assert.equal(bad.blocks.some((b) => b.includes('forbidden relative import into microkernel')), true);
+    assert.equal(bad.blocks.some((b) => b.includes('deep package import')), true);
+    assert.equal(bad.blocks.some((b) => b.includes('assets-template/helpers.mjs')), true);
+    assert.equal(bad.blocks.some((b) => b.includes('assets-template/big.sh') && b.includes('hard ceiling')), true);
+  });
+});
+
+test('pre-push-guard validates integrations and enforces zero real assets in assets-template', () => {
+  withTempRoot((tmp) => {
+    const cleanEntries = [
+      { rel: 'integrations/README.md', abs: writeFile(tmp, 'integrations/README.md', '# Integrations\n') },
+      { rel: 'integrations/obsidian/bases/home.base', abs: writeFile(tmp, 'integrations/obsidian/bases/home.base', 'views: []\n') },
+      { rel: 'integrations/obsidian/canvas/map.canvas', abs: writeFile(tmp, 'integrations/obsidian/canvas/map.canvas', '{"nodes":[]}\n') },
+      { rel: 'integrations/cataloging-workbench/pyproject.toml', abs: writeFile(tmp, 'integrations/cataloging-workbench/pyproject.toml', '[project]\nname = "workbench"\n') },
+      { rel: 'assets-template/README.md', abs: writeFile(tmp, 'assets-template/README.md', '# Assets Template\n') },
+      { rel: 'assets-template/manifest.yaml', abs: writeFile(tmp, 'assets-template/manifest.yaml', 'schema_version: 1\nentries: []\n') },
+      { rel: 'assets-template/00-Intake/.gitkeep', abs: writeFile(tmp, 'assets-template/00-Intake/.gitkeep', '') },
+      { rel: 'assets-template/.gitignore', abs: writeFile(tmp, 'assets-template/.gitignore', '*.tmp\n') },
+    ];
+    assert.deepEqual(validateFiles(cleanEntries), []);
+
+    // Hardcoded user paths across Windows/macOS/Linux blocked in integrations & assets-template
+    const winLeak = writeFile(tmp, 'integrations/obsidian/README.md', `root: ${'C:\\Users\\' + 'alice\\Palace'}\n`);
+    const docLeak = writeFile(tmp, 'assets-template/README.md', `root: ${'D:\\Doc\\' + 'Example-Assets'}\n`);
+    const nixLeak = writeFile(tmp, 'integrations/cataloging-workbench/pyproject.toml', `dir = "${'/home/' + 'alice/vault'}"\n`);
+    const secretToml = writeFile(tmp, 'integrations/cataloging-workbench/secret.toml', `token = "${'gho'}_1234567890abcdefghij1234"\n`);
+
+    assert.equal(validateFiles([{ rel: 'integrations/obsidian/README.md', abs: winLeak }]).some((e) => e.includes('Hardcoded user/employer path')), true);
+    assert.equal(validateFiles([{ rel: 'assets-template/README.md', abs: docLeak }]).some((e) => e.includes('Hardcoded user/employer path')), true);
+    assert.equal(validateFiles([{ rel: 'integrations/cataloging-workbench/pyproject.toml', abs: nixLeak }]).some((e) => e.includes('Hardcoded user/employer path')), true);
+    assert.equal(validateFiles([{ rel: 'integrations/cataloging-workbench/secret.toml', abs: secretToml }]).some((e) => e.includes('Potential secret')), true);
+
+    // Volatile runtime & Obsidian session/graph state blocked
+    const runtimePaths = [
+      'integrations/obsidian/.obsidian/graph.json',
+      'integrations/obsidian/.obsidian/workspace.json',
+      'integrations/obsidian/.obsidian/workspace-mobile.json',
+      'integrations/cataloging-workbench/.venv/pyvenv.cfg',
+      'integrations/cataloging-workbench/__pycache__/extract.cpython-312.pyc',
+    ];
+    for (const rel of runtimePaths) {
+      const abs = writeFile(tmp, rel, 'runtime\n');
+      const errs = validateFiles([{ rel, abs }]);
+      assert.equal(errs.some((e) => e.includes('Forbidden local/runtime path')), true, `Expected runtime block for ${rel}`);
+    }
+
+    // Real assets & non-skeleton files blocked inside assets-template/
+    const forbiddenAssetDrops = [
+      'assets-template/60-Media/diagram.png',
+      'assets-template/50-Lab-Waveforms/scope.csv',
+      'assets-template/20-Datasheets/spec.pdf',
+      'assets-template/30-Hardware-CAD/board.step',
+      'assets-template/10-Documents/binaryblob',
+      'assets-template/ingest.py',
+    ];
+    for (const rel of forbiddenAssetDrops) {
+      const abs = writeFile(tmp, rel, 'payload\n');
+      const errs = validateFiles([{ rel, abs }]);
+      assert.equal(
+        errs.some((e) => e.includes('Forbidden non-skeleton asset file in assets-template/')),
+        true,
+        `Expected assets-template skeleton block for ${rel}`
+      );
+    }
+  });
+});
+
+test('repository integrations and assets-template pass live file-limits and pre-push-guard checks', () => {
+  const limits = runLimitsAndDagCheck(REPO_ROOT);
+  assert.equal(limits.ok, true, `check-file-limits failed: ${limits.blocks.join('; ')}`);
+
+  const candidates = gatherCandidateFiles(REPO_ROOT, true).filter(
+    (entry) => entry.rel.startsWith('integrations/') || entry.rel.startsWith('assets-template/')
+  );
+  assert.equal(candidates.length >= 4, true, `Expected >=4 reserved placeholder files, found ${candidates.length}`);
+  const guardErrors = validateFiles(candidates);
+  assert.deepEqual(guardErrors, []);
+});
