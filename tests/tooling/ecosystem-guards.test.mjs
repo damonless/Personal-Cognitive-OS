@@ -201,6 +201,9 @@ test('pre-push-guard blocks hardcoded paths and privacy codenames across docs/ a
       ['palace-template/palace.yaml', `chip: ${'TMS320' + 'F2810'}\n`],
       ['palace-template/palace.yaml', `board: ${'STM32' + 'G474'}\n`],
       ['palace-template/palace.yaml', `model: ${'Dev' + '_' + 'ZeTa'}\n`],
+      ['docs/notes.md', `owner: ${'damon' + 'less'}\n`],
+      ['docs/notes.md', `repo: https://github.com/${'damon' + 'less'}/other-repo\n`],
+      ['docs/notes.md', `repo: https://github.com/${'damon' + 'less'}/Personal-Cognitive-OS-private\n`],
     ];
     for (const [rel, body] of privacyContentTargets) {
       const abs = writeFile(tmp, rel, body);
@@ -231,6 +234,22 @@ test('pre-push-guard blocks hardcoded paths and privacy codenames across docs/ a
       {
         rel: '.gitmessage',
         abs: writeFile(tmp, '.gitmessage', '<type>(<scope>): <subject>\n'),
+      },
+      {
+        rel: 'README.md',
+        abs: writeFile(
+          tmp,
+          'README.md',
+          `![CI](https://github.com/${'damon' + 'less'}/Personal-Cognitive-OS/actions/workflows/ci.yml/badge.svg)\n`
+        ),
+      },
+      {
+        rel: 'package.json',
+        abs: writeFile(
+          tmp,
+          'package.json',
+          `{"repository":{"url":"https://github.com/${'damon' + 'less'}/Personal-Cognitive-OS.git"}}\n`
+        ),
       },
     ];
     assert.deepEqual(validateFiles(cleanEntries), []);

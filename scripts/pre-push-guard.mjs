@@ -53,7 +53,7 @@ const PRIVACY_REGRESSION_PATTERNS = [
   {
     label: 'legacy employer KB codename',
     re: new RegExp(
-      `\\b(?:${'jo'}${'wi'}(?:-v1|_kb_path|_root)?|${'damon'}${'ooooh'}|${'damon'}${'less'}|${'eng'}-k${'b'}|${'eng'}_k${'b'}|pcos_live_${'jo'}${'wi'}_root|${'Knowledge'}${'Base'})\\b`,
+      `\\b(?:${'jo'}${'wi'}(?:-v1|_kb_path|_root)?|${'damon'}${'ooooh'}|${'damon'}${'less'}(?!\\/Personal-Cognitive-OS(?:\\.git)?(?=$|[^A-Za-z0-9_-]))|${'eng'}-k${'b'}|${'eng'}_k${'b'}|pcos_live_${'jo'}${'wi'}_root|${'Knowledge'}${'Base'})\\b`,
       'i'
     ),
   },
