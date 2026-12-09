@@ -43,7 +43,7 @@ export function detectConcreteProductModels(text: string): string[] {
   const patterns = [
     /\b\d{1,3}(?:-\d{1,3})?K(?:U|VA|-UPS|-INV)\b/g,
     /\b(?:UPS|INV|PCS|ESS|BMS|MPPT|OBC|DCDC|PDU)-[A-Z0-9]{2,}(?:-[A-Z0-9]+)*\b/g,
-    /\b(?:Jowi|STM32[FGHWLU]\d{3}[A-Z0-9]*|TMS320F28\d{2,4}[A-Z0-9]*|DSP28\d{2,3})\b/g,
+    /\b(?:STM32[FGHWLU]\d{3}[A-Z0-9]*|TMS320F28\d{2,4}[A-Z0-9]*|DSP28\d{2,3})\b/g,
   ];
   for (const re of patterns) {
     for (const m of text.matchAll(re)) found.add(m[0].trim());

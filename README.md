@@ -11,7 +11,7 @@
 - **双平面解耦**：
   - **存储面（Memory Palace Storage Plane）**：100% 纯文本 Markdown + YAML Frontmatter + Obsidian 原生可见布局（Visible Layout），作为穿越 10–30 年工具与 AI 模型更迭的唯一真源（SSOT）。
   - **执行与治理面（EvoKernel v2 Microkernel Plane）**：由 EvoKernel v0.5 拆解重构的轻量微内核（`@pcos/*`），负责多源挂载、双 FTS5 增量索引、Gatekeeper 防毒化门禁、AST 代码锚点验鲜、受控微工具沙盒与宿主同步（Phase 2 抽象 `HostAdapter` 深度支持 Antigravity 与 Ring 3 实体镜像，Phase 3 扩展多宿主）。
-- **双仓隔离**：用户真实的终身记忆宫殿是独立私有数据仓（由 `palace-template/` 实例化），通过 `palace.yaml`（Git 跟踪）与 `.pcos/local.yaml`（本机忽略）挂载个人终身核心（Ring 0）与可热插拔的雇主/行业数据包（Ring 2，如 `D:\KnowledgeBase`），严禁将个人或雇主数据混入本 OS 源码仓。
+- **双仓隔离**：用户真实的终身记忆宫殿是独立私有数据仓（由 `palace-template/` 实例化），通过 `palace.yaml`（Git 跟踪）与 `.pcos/local.yaml`（本机忽略）挂载个人终身核心（Ring 0）与可热插拔的雇主/行业数据包（Ring 2，如 `${EMPLOYER_KB_ROOT}`），严禁将个人或雇主数据混入本 OS 源码仓。
 
 ```mermaid
 flowchart TD
@@ -29,7 +29,7 @@ flowchart TD
     subgraph Palace["记忆宫殿存储面（Palace Plane · Ring 0 ~ Ring 3）"]
         R0["Ring 0 Personal Core（终身主宫殿 · 13 可见宫区）"]
         R1["Ring 1 Domain Kits（本仓 kits/ 通用套件）"]
-        R2["Ring 2 Domain/Employer Packs（可插拔数据卷，如 Jowi）"]
+        R2["Ring 2 Domain/Employer Packs（可插拔数据卷，如 employer-kb）"]
         R3["Ring 3 Workspace Live Instance（单仓 PROFILE / PROJECT_STATE / AST 锚点）"]
     end
 
@@ -57,7 +57,7 @@ flowchart TD
 | **Step 3** | [`docs/03-UX-INTERACTION.md`](docs/03-UX-INTERACTION.md) | **已冻结（v1.0）** | 人类（Obsidian/CLI）与 AI（MCP/对话/Librarian 4 行编目/偏好 1 秒撤销）交互协议与体验规范 |
 | **Step 4** | [`docs/04-ENGINEERING-STANDARDS.md`](docs/04-ENGINEERING-STANDARDS.md) | **已冻结（v1.0）** | Commit Message 协议、15 个 Canonical Scopes、`tsconfig.base.json`、600 物理行/DAG 门禁与 CI 流水线 |
 | **Step 5** | [`docs/05-EVOKERNEL-MIGRATION-PLAN.md`](docs/05-EVOKERNEL-MIGRATION-PLAN.md) | **已冻结（v1.0）** | EvoKernel v0.5 模块拆解迁移清单、S14 双跑对照验证与 5 项一次性切换验收路线 |
-| **Step 6** | [`docs/06-TEST-AND-ACCEPTANCE.md`](docs/06-TEST-AND-ACCEPTANCE.md) | **已冻结（v1.0）** | 量化验收标准（`AC-01`~`AC-24`）、Jowi 6 组黄金回归、万级基准与跨平台测试矩阵 |
+| **Step 6** | [`docs/06-TEST-AND-ACCEPTANCE.md`](docs/06-TEST-AND-ACCEPTANCE.md) | **已冻结（v1.0）** | 量化验收标准（`AC-01`~`AC-24`）、`employer-kb` 6 组黄金回归、万级基准与跨平台测试矩阵 |
 | **Step 7** | [`docs/07-DEVELOPMENT-PLAN.md`](docs/07-DEVELOPMENT-PLAN.md) | **Phase 1 (3/3) 已闭环** | S1–S18 全周期开发总控盘、防漂移天花板、启动读白名单与退出门禁（下一激活：**S4**） |
 
 完整文档导航与阅读顺序见 [`docs/README.md`](docs/README.md)。
@@ -91,7 +91,7 @@ Personal Cognitive OS/
 │   └── cli/                     # @pcos/cli           — 薄命令行入口（pcos 子命令）
 ├── kits/                        # 内置可组合领域套件（Ring 1，与内核解耦）
 │   ├── software-engineering/    # 通用软件工程（Greenfield/Brownfield、ADR、Commit 协议）
-│   ├── embedded-power-firmware/ # 电力电子固件套件与 Jowi Pack 适配桥接
+│   ├── embedded-power-firmware/ # 电力电子固件套件与 employer-kb Pack 适配桥接
 │   ├── research-learning/       # 模糊探索、深度调研与费曼学习协议套件
 │   └── deliverable-qa/          # 独立交付件（.xlsx/.docx）质量校验套件
 ├── palace-template/             # 标准记忆宫殿可见骨架模板（13 宫区 + palace.yaml）

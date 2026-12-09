@@ -122,11 +122,11 @@ describe('@pcos/gatekeeper schema, confidentiality, authority, and Gate 1.5', ()
 
   it('enforces ro mounts, Ring 2 gated-rw whitelist & validator, and 3-tier editable', async () => {
     const roMount: ResolvedMount = {
-      id: 'jowi',
+      id: 'emp-ro',
       ring: 'ring-2',
       mode: 'ro',
       visibility: 'employer',
-      root_path: '/tmp/jowi',
+      root_path: '/tmp/emp-ro',
     };
     const gatedMount: ResolvedMount = {
       id: 'pack',
@@ -146,8 +146,8 @@ describe('@pcos/gatekeeper schema, confidentiality, authority, and Gate 1.5', ()
 
     const roRes = await pipeline.run(
       makeBaseContext({
-        doc_key: 'jowi:ro-doc',
-        mount_id: 'jowi',
+        doc_key: 'emp-ro:ro-doc',
+        mount_id: 'emp-ro',
         ring: 'ring-2',
         mount: roMount,
         rel_path: 'notes/ro-doc.md',
@@ -343,7 +343,7 @@ describe('@pcos/gatekeeper schema, confidentiality, authority, and Gate 1.5', ()
     const pipeline = GatePipeline.createDefault({ requireSnapshotOnMutate: false });
 
     const productLeak = await pipeline.run(
-      makeBaseContext({ body: 'Applies to 3KU and 12KU inverter firmware.' })
+      makeBaseContext({ body: 'Applies to INV-X100 and UPS-X200 inverter firmware.' })
     );
     assert.equal(productLeak.reason_code, 'PCOS_ERR_GATE_1_5_ABSTRACTION');
 
@@ -363,7 +363,7 @@ describe('@pcos/gatekeeper schema, confidentiality, authority, and Gate 1.5', ()
           'Parameterize protection thresholds in device configuration.',
           '',
           '## Case Anchor',
-          '- 3KU tripped at 420V on `wBusVolt` in `calcPwmDuty()`.',
+          '- INV-X100 tripped at 420V on `wBusVolt` in `calcPwmDuty()`.',
         ].join('\n'),
       })
     );
@@ -374,7 +374,7 @@ describe('@pcos/gatekeeper schema, confidentiality, authority, and Gate 1.5', ()
         ring: 'ring-3',
         rel_path: '70-Projects/demo/notes.md',
         target_zone: '70-Projects',
-        body: 'Project 3KU bus limit is 420V on `wBusVolt`.',
+        body: 'Project INV-X100 bus limit is 420V on `wBusVolt`.',
       })
     );
     assert.equal(ring3Allowed.verdict.passed, true);

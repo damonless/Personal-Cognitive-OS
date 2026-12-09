@@ -11,4 +11,4 @@
 | `git-context.mjs` | 面向 1,000+ 提交的 O(1) Git 上下文引擎（`--brief`/`--scope`/`--path`/`--invariants`/`--decisions`/`--lint-history`/`--budget`，自动按 `Supersedes:` 折叠失效决策） |
 | `setup-git-hooks.mjs` | 通过 `package.json` `prepare` 自动配置 `core.hooksPath=.githooks` 与 `commit.template=.gitmessage` |
 | `check-file-limits.mjs` | CI 与本地反巨石化门禁：扫描 `packages/*/src/**` 与 `scripts/**` 强制校验单文件 ≤ 600 物理行（`wc -l`/`ReadAllLines`，软目标 ≤ 400 行，`tests/**` 豁免按场景拆分）与 11 包 DAG 无环依赖 |
-| `pre-push-guard.mjs` | 推送前安全拦截（参考 `D:\KnowledgeBase` `pre_push_guard.py`）：阻断 >2MB 文件、误提交二进制产物与密钥泄露 |
+| `pre-push-guard.mjs` | 推送前安全拦截（参考 `${EMPLOYER_KB_ROOT}` `pre_push_guard.py`）：阻断 >2MB 文件、误提交二进制产物与密钥泄露 |

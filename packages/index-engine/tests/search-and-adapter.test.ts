@@ -8,23 +8,23 @@ import { IndexEngine } from '@pcos/index-engine';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
 
-function createBilingualPalace(t: { after: (fn: () => void) => void }): { palaceDir: string; jowiDir: string } {
+function createBilingualPalace(t: { after: (fn: () => void) => void }): { palaceDir: string; packDir: string } {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'pcos-search-test-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const palaceDir = path.join(root, 'palace');
-  const jowiDir = path.join(root, 'external-pack');
+  const packDir = path.join(root, 'external-pack');
   fs.mkdirSync(path.join(palaceDir, '70-Projects'), { recursive: true });
   fs.mkdirSync(path.join(palaceDir, '.pcos'), { recursive: true });
-  fs.mkdirSync(path.join(jowiDir, '30-Cases'), { recursive: true });
-  fs.mkdirSync(path.join(jowiDir, '90-Templates'), { recursive: true });
+  fs.mkdirSync(path.join(packDir, '30-Cases'), { recursive: true });
+  fs.mkdirSync(path.join(packDir, '90-Templates'), { recursive: true });
 
   const tpl = fs
     .readFileSync(path.join(REPO_ROOT, 'palace-template', 'palace.yaml'), 'utf8')
-    .replace('enabled: false\n    local_binding_key: jowi_kb_path', 'enabled: true\n    local_binding_key: jowi_kb_path');
+    .replace('enabled: false\n    local_binding_key: employer_kb_path', 'enabled: true\n    local_binding_key: employer_kb_path');
   fs.writeFileSync(path.join(palaceDir, 'palace.yaml'), tpl, 'utf8');
   fs.writeFileSync(
     path.join(palaceDir, '.pcos', 'local.yaml'),
-    `schema_version: 1\nmachine_id: test-win\nbindings:\n  jowi_kb_path: "${jowiDir.replace(/\\/g, '\\\\')}"\n`,
+    `schema_version: 1\nmachine_id: test-win\nbindings:\n  employer_kb_path: "${packDir.replace(/\\/g, '\\\\')}"\n`,
     'utf8'
   );
 
@@ -43,7 +43,7 @@ function createBilingualPalace(t: { after: (fn: () => void) => void }): { palace
   // Bilingual & camelCase docs
   fs.writeFileSync(
     path.join(palaceDir, '70-Projects', 'ocp-en.md'),
-    '---\nid: ocp-en\ntype: memory\ntitle: Hardware OCP Trip Analysis\nstatus: active\nupdated: 2026-12-02\nsummary: Overcurrent comparator trip threshold.\n---\nThe cBusSoftFault flag triggers when OCP comparator latches.\n',
+    '---\nid: ocp-en\ntype: memory\ntitle: Hardware OCP Trip Analysis\nstatus: active\nupdated: 2026-12-02\nsummary: Overcurrent comparator trip threshold.\n---\nThe busSoftFaultFlag flag triggers when OCP comparator latches.\n',
     'utf8'
   );
   fs.writeFileSync(
@@ -59,17 +59,17 @@ function createBilingualPalace(t: { after: (fn: () => void) => void }): { palace
 
   // External schema-adapter docs (must remain 0 bytes modified)
   fs.writeFileSync(
-    path.join(jowiDir, '30-Cases', 'fault-01.md'),
-    '---\nid: Fault-01-cBusSoftFault\ntype: field-case\nproduct: DEV-A\nsource_type: local-code\neducation: none\neditable: auto-generated\ntags: [fault, cBusSoftFault]\nsupersedes: 旧版文档A22.pdf\n---\n# Fault 01\n\ncBusSoftFault 触发与母线电容检测。\n',
+    path.join(packDir, '30-Cases', 'fault-01.md'),
+    '---\nid: Fault-01-busSoftFaultFlag\ntype: field-case\nproduct: DEV-A\nsource_type: local-code\neducation: none\neditable: auto-generated\ntags: [fault, busSoftFaultFlag]\nsupersedes: 旧版文档A01.pdf\n---\n# Fault 01\n\nbusSoftFaultFlag 触发与母线电容检测。\n',
     'utf8'
   );
   fs.writeFileSync(
-    path.join(jowiDir, '90-Templates', 'ignored-template.md'),
+    path.join(packDir, '90-Templates', 'ignored-template.md'),
     '---\nid: tmpl-ignored\ntype: template\n---\n风扇模板不应入索。\n',
     'utf8'
   );
 
-  return { palaceDir, jowiDir };
+  return { palaceDir, packDir };
 }
 
 test('Dual FTS5, <3 CJK weighting, bilingual expansion, camelCase split, and status ranking', async (t) => {
@@ -86,7 +86,7 @@ test('Dual FTS5, <3 CJK weighting, bilingual expansion, camelCase split, and sta
     // Long CJK trigram
     const longCjk = await engine.search({ level: 'L1', query: '母线电容' });
     assert.ok(longCjk.results.some((r) => r['doc_key'] === 'ring0:ocp-zh'));
-    assert.ok(longCjk.results.some((r) => r['doc_key'] === 'employer-eng-kb-example:fault-01-cbussoftfault'));
+    assert.ok(longCjk.results.some((r) => r['doc_key'] === 'employer-kb-example:fault-01-bussoftfaultflag'));
 
     // Bilingual two-way recall: Chinese query -> English doc, English query -> Chinese doc
     const zhToEn = await engine.search({ level: 'L1', query: '过流保护' });
@@ -95,24 +95,24 @@ test('Dual FTS5, <3 CJK weighting, bilingual expansion, camelCase split, and sta
     assert.ok(enToZh.results.some((r) => r['doc_key'] === 'ring0:ocp-zh'));
 
     // CamelCase splitting
-    const camelExact = await engine.search({ level: 'L1', query: 'cBusSoftFault' });
+    const camelExact = await engine.search({ level: 'L1', query: 'busSoftFaultFlag' });
     assert.ok(camelExact.results.length >= 1);
     const camelSplit = await engine.search({ level: 'L1', query: 'bus soft fault' });
-    assert.ok(camelSplit.results.some((r) => r['doc_key'] === 'employer-eng-kb-example:fault-01-cbussoftfault'));
+    assert.ok(camelSplit.results.some((r) => r['doc_key'] === 'employer-kb-example:fault-01-bussoftfaultflag'));
 
     // 90-Templates excluded for schema-adapted mount
-    assert.equal(engine.getDocument('employer-eng-kb-example:tmpl-ignored'), null);
+    assert.equal(engine.getDocument('employer-kb-example:tmpl-ignored'), null);
   } finally {
     engine.close();
   }
 });
 
-const LIVE_JOWI_ROOT = process.env['PCOS_LIVE_JOWI_ROOT'];
+const LIVE_LEGACY_KB_ROOT = process.env['PCOS_LIVE_LEGACY_KB_ROOT'];
 
-test('Live read-only Jowi mount: 0 source modifications, <5ms lazy check, and >=95% golden recall', {
-  skip: !LIVE_JOWI_ROOT,
+test('Live read-only legacy KB mount: 0 source modifications, <5ms lazy check, and >=95% golden recall', {
+  skip: !LIVE_LEGACY_KB_ROOT,
 }, async (t) => {
-  const kbRoot = path.resolve(LIVE_JOWI_ROOT!);
+  const kbRoot = path.resolve(LIVE_LEGACY_KB_ROOT!);
   const walkMd = (dir: string): string[] => {
     const out: string[] = [];
     for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -127,16 +127,16 @@ test('Live read-only Jowi mount: 0 source modifications, <5ms lazy check, and >=
     beforeFiles.map((f) => [f, { sha: computeSha256(fs.readFileSync(f)), mtime: fs.statSync(f).mtimeMs }])
   );
 
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'pcos-live-jowi-'));
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'pcos-live-legacy-'));
   t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
   fs.mkdirSync(path.join(tmp, '.pcos'), { recursive: true });
   const tpl = fs
     .readFileSync(path.join(REPO_ROOT, 'palace-template', 'palace.yaml'), 'utf8')
-    .replace('enabled: false\n    local_binding_key: jowi_kb_path', 'enabled: true\n    local_binding_key: jowi_kb_path');
+    .replace('enabled: false\n    local_binding_key: employer_kb_path', 'enabled: true\n    local_binding_key: employer_kb_path');
   fs.writeFileSync(path.join(tmp, 'palace.yaml'), tpl, 'utf8');
   fs.writeFileSync(
     path.join(tmp, '.pcos', 'local.yaml'),
-    `schema_version: 1\nmachine_id: live-jowi\nbindings:\n  jowi_kb_path: "${kbRoot.replace(/\\/g, '\\\\')}"\n`,
+    `schema_version: 1\nmachine_id: live-legacy\nbindings:\n  employer_kb_path: "${kbRoot.replace(/\\/g, '\\\\')}"\n`,
     'utf8'
   );
 
@@ -144,22 +144,31 @@ test('Live read-only Jowi mount: 0 source modifications, <5ms lazy check, and >=
   try {
     const initRes = await engine.sync();
     assert.equal(initRes.skipped_errors.length, 0);
-    assert.equal(initRes.upserted, 261);
+    const expectedDocsEnv = process.env['PCOS_LIVE_EXPECTED_DOCS'];
+    if (expectedDocsEnv !== undefined && expectedDocsEnv !== '') {
+      assert.equal(initRes.upserted, Number(expectedDocsEnv));
+    } else {
+      assert.ok(initRes.upserted >= 1);
+    }
 
     await engine.sync(); // warm OS/SQLite cache
     const lazyRes = await engine.sync();
     assert.equal(lazyRes.state, 'CLEAN');
     assert.ok(lazyRes.lazy_sync_ms < 5, `Expected < 5ms live lazy check, got ${lazyRes.lazy_sync_ms}ms`);
 
-    const goldenQueries = [
-      { query: '理士', expectAny: ['leoch', '理士'] },
+    const defaultGoldenQueries: { query: string; expectAny: string[] }[] = [
+      { query: '电芯', expectAny: ['cell', '电芯'] },
       { query: '风扇', expectAny: ['fan', '风扇'] },
       { query: '辅源激活', expectAny: ['sps', '辅源'] },
       { query: '母线电容', expectAny: ['bus', '母线', '电容'] },
-      { query: 'cBusSoftFault', expectAny: ['cbussoftfault'] },
-      { query: 'LCD-70', expectAny: ['lcd-70', 'cbatspsfail'] },
-      { query: 'STM32G473', expectAny: ['stm32g473'] },
+      { query: 'busSoftFaultFlag', expectAny: ['bussoftfaultflag'] },
+      { query: 'ERR-70', expectAny: ['err-70'] },
+      { query: 'MCU-X', expectAny: ['mcu-x'] },
     ];
+    const goldenQueriesJson = process.env['PCOS_LIVE_GOLDEN_QUERIES_JSON'];
+    const goldenQueries = goldenQueriesJson
+      ? (JSON.parse(goldenQueriesJson) as { query: string; expectAny: string[] }[])
+      : defaultGoldenQueries;
     let matched = 0;
     for (const g of goldenQueries) {
       const res = await engine.search({ level: 'L1', query: g.query, limit: 5 });

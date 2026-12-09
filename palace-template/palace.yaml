@@ -50,7 +50,7 @@ kits:
 #   - gated-rw  (controlled write-back ONLY; requires write_whitelist, write_schema_validator,
 #                @pcos/gatekeeper pass, expected_sha256 optimistic lock, and pre-write snapshot)
 mounts:
-  - id: employer-eng-kb-example
+  - id: employer-kb-example
     ring: ring-2
     mode: ro
     # Example for controlled write-back (switch mode to gated-rw only when needed):
@@ -59,13 +59,13 @@ mounts:
     #   - "30-Field-Cases/**"
     # write_schema_validator: embedded-power-v1
     enabled: false
-    local_binding_key: jowi_kb_path
+    local_binding_key: employer_kb_path
     visibility: employer
-    schema_adapter_ref: jowi-v1
+    schema_adapter_ref: legacy-kb-v1
 
 # Read-Time Schema Adapters (Level-1 Map -> Level-2 Adapter Map; flat scalar/array values only)
 schema_adapters:
-  jowi-v1:
+  legacy-kb-v1:
     id_field: id
     type_field: type
     type_default: domain

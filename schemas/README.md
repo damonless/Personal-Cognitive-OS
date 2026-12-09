@@ -10,7 +10,7 @@
 | **Core 6（核心标准字段）** | `id`、`type`、`title`、`status`、`updated`、`summary` | `status` 枚举：`inbox \| draft \| active \| superseded \| archived`；`summary` ≤ 120 字直供 L1 渐进披露。**人类在 Obsidian 手写缺省字段走 Auto-Hydration 虚拟补全（永不拒索）；Agent 写入与 Curator 晋升强制校验。** |
 | **标准可选治理与图谱字段** | `created`、`tags`、`links`、`caused_by`、`supersedes`、`visibility`、`editable`、`policy_level`、`code_anchors`、`asset_refs` | `visibility`: `personal \| employer \| public`；`editable`: `human-owned \| agent-managed \| generated`（三级权属语义，H4-A）；`policy_level`: `hard-invariant \| default-preference`（用于 Ring 0~3 冲突机械裁决，Ring 0 所有者保有编辑/退役权）；跨 Mount 寻址采用 `<mount_id>:<id>` 全限定 ID；冷资产统一用多后端 `AssetProvider` `asset_refs` URI（`local://${ASSETS_ROOT}/...`、`feishu://...`、个人非密级 `gdrive://...`，雇主资产硬禁 `gdrive://`，Q7 / H3-A）。 |
 | **Pack 扩展命名空间** | `ext.<pack_id>` | 如 `ext.code_anchor`、`ext.embedded_power`；严禁污染核心字段。 |
-| **外部 Pack 零改写兼容** | Read-Time Schema Adapter（声明于 `palace.yaml`） | 挂载历史库（如 `D:\KnowledgeBase` 267 篇 Jowi 必填 7 字段 `id/type/product/source_type/source_uri/editable/tags`）时在索引读时投影映射（含 `editable: auto-generated -> generated`），严禁强制批量改写存量文件。 |
+| **外部 Pack 零改写兼容** | Read-Time Schema Adapter（声明于 `palace.yaml`） | 挂载历史库（如 `${EMPLOYER_KB_ROOT}` 267 篇 `legacy-kb` 必填 7 字段 `id/type/product/source_type/source_uri/editable/tags`）时在索引读时投影映射（含 `editable: auto-generated -> generated`），严禁强制批量改写存量文件。 |
 
 ## 2. 已冻结 Schema 清单（Phase 1 S2 · Draft 2020-12 · 遵循 `PCOS-YAML-1.0`）
 

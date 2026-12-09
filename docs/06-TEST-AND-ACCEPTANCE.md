@@ -4,7 +4,7 @@ type: test-plan
 title: Personal Cognitive OS（PCOS）量化验收标准与跨平台测试矩阵
 status: active
 updated: 2026-12-02
-summary: 冻结 AC-01~AC-24 量化验收矩阵、Jowi 267 篇 6 组黄金回归基准、万级文档 SLA 压测规程与 Windows/POSIX 测试矩阵。
+summary: 冻结 AC-01~AC-24 量化验收矩阵、employer-kb 267 篇 6 组黄金回归基准、万级文档 SLA 压测规程与 Windows/POSIX 测试矩阵。
 tags:
   - testing
   - acceptance-criteria
@@ -12,7 +12,7 @@ tags:
   - benchmark
   - windows
   - posix
-  - jowi
+  - legacy-kb
   - s3-frozen
 visibility: personal
 editable: human-owned
@@ -30,7 +30,7 @@ editable: human-owned
 | 里程碑门禁 | 触发阶段 | 放行硬条件 | 签字责任方 |
 | :--- | :---: | :--- | :--- |
 | **Gate 1：蓝图冻结门禁** | `S3` | `01`–`07` 文档 + 6 份 JSON Schema 全部冻结，0 `[待展开]`，全仓相对链接 0 断链 | 用户签字 |
-| **Gate 2：MVP 与切换门禁** | `S14` | `AC-01` ~ `AC-22` 全绿、Jowi 6 组回归重合率 ≥95%（0 源文件改写）、5 项切换核查全绿 | 自动化测试 + 用户确认 |
+| **Gate 2：MVP 与切换门禁** | `S14` | `AC-01` ~ `AC-22` 全绿、`legacy-kb` 6 组回归重合率 ≥95%（0 源文件改写）、5 项切换核查全绿 | 自动化测试 + 用户确认 |
 | **Gate 3：`v1.0.0` 发布门禁** | `S18` | `AC-01` ~ `AC-24` 全绿、10,000 篇性能 SLA 全线达标、Windows/POSIX 双平台 CI 连续通过 | CI + 用户签字 |
 
 ---
@@ -46,13 +46,13 @@ editable: human-owned
 | **AC-03** | Agent-Native Commit 门禁 | 违规 Header/Scope/`Why:`/`Verify:` 或 Tier 2 缺 `[kebab-key]` 提交拦截率 **= 100%** | `S4` | Layer 3 |
 | **AC-04** | 冷启动 Git 上下文性能 | 300+ 提交 / 10+ Tag 下 `git-context.mjs --brief` 耗时 **≤ 1,000 ms** 且输出 **≤ 8,000 字符** | `S4` / `S18` | Layer 4 |
 
-### 2.2 存储平面与 Jowi 零改写兼容（AC-05 ~ AC-09）
+### 2.2 存储平面与 `legacy-kb` 零改写兼容（AC-05 ~ AC-09）
 
 | AC 编号 | 验收项 | 量化断言与硬阈值 | 目标阶段 | 测试层 |
 | :--- | :--- | :--- | :---: | :---: |
 | **AC-05** | `PCOS-YAML-1.0` 确定性 | 标量、数组、2 层 Map、`|`/`>` 块 100% 解析；锚点 `&`/`*`、流式 `{}`、`>2` 层 Map 抛 `PCOS_ERR_YAML_UNSUPPORTED` | `S5` | Layer 1 |
 | **AC-06** | 人类零摩擦 Auto-Hydration | 无 Frontmatter 笔记 100% 入索，默认 `status: inbox`、`editable: human-owned`；Agent 写入仍强制严检 | `S5` | Layer 1 |
-| **AC-07** | Jowi 267 篇零改写兼容 | 挂载 `D:\KnowledgeBase`（`mode: ro`）并执行全量投影与检索后，`git status` 变更文件数 **= 0** | `S5` / `S6` | Layer 2 |
+| **AC-07** | `employer-kb` 267 篇零改写兼容 | 挂载 `${EMPLOYER_KB_ROOT}`（`mode: ro`）并执行全量投影与检索后，`git status` 变更文件数 **= 0** | `S5` / `S6` | Layer 2 |
 | **AC-08** | Ring 2 物理卸载与 `gated-rw` | `pcos unmount` 后 Ring 0 与 `palace.db` 残余引用 **= 0**；`gated-rw` 缺白名单或校验器即拒载 | `S5` / `S14` | Layer 2–3 |
 | **AC-09** | `AssetProvider` 密级与原子写 | `employer` 关联 `gdrive://` 拦截率 **= 100%**；并发写入无 `expected_sha256` 必抛 `CONFLICT_SHA256`；软删入 `.pcos/trash/` 30 天 | `S5` | Layer 1–2 |
 
@@ -69,7 +69,7 @@ editable: human-owned
 
 | AC 编号 | 验收项 | 量化断言与硬阈值 | 目标阶段 | 测试层 |
 | :--- | :--- | :--- | :---: | :---: |
-| **AC-14** | 多语言 AST 精度与零拖累 | C/C++（含 STM32/C2000 宏与续行）、TS/JS、Python、Rust 提取 100% 通过；纯文档检索 AST 加载次数 **= 0** | `S7`–`S8` | Layer 1–2 |
+| **AC-14** | 多语言 AST 精度与零拖累 | C/C++（含 ARM MCU / 16-bit DSP 宏与续行）、TS/JS、Python、Rust 提取 100% 通过；纯文档检索 AST 加载次数 **= 0** | `S7`–`S8` | Layer 1–2 |
 | **AC-15** | Gatekeeper 8 段阻断覆盖 | 拦截伪抽象（Gate 1.5）、密钥/高危命令、ReDoS、`human-owned` 覆写与低环篡改 `hard-invariant` 命中率 **= 100%** | `S9` | Layer 1 |
 | **AC-16** | `hard-invariant` 防僵化 | Ring 0 所有者通过 `owner_invariant_override` 可显式编辑/降级/退役己方硬不变量并留审计记录 | `S9` / `S12` | Layer 2 |
 | **AC-17** | 微工具沙盒隔离与强杀 | 未通过 `--self-test` 拒载；敏感环境变量剥离；5s 超时（Extractor 30s）触发跨平台进程树强杀，无僵尸进程 | `S10` | Layer 1–3 |
@@ -87,24 +87,24 @@ editable: human-owned
 
 | AC 编号 | 验收项 | 量化断言与硬阈值 | 目标阶段 | 测试层 |
 | :--- | :--- | :--- | :---: | :---: |
-| **AC-22** | 实体镜像与 S14 5 项切换 | Ring 3 实体镜像 `isSymbolicLink() === false` 且 `--check` 0 漂移；S14 5 项切换全绿且 Jowi Top-5 重合率 ≥95% | `S11` / `S14` | Layer 3 |
+| **AC-22** | 实体镜像与 S14 5 项切换 | Ring 3 实体镜像 `isSymbolicLink() === false` 且 `--check` 0 漂移；S14 5 项切换全绿且 `legacy-kb` Top-5 重合率 ≥95% | `S11` / `S14` | Layer 3 |
 | **AC-23** | Ring 1 套件与客户查询 | `software-engineering`、`research-learning`、`embedded-power-firmware`（含 `kb_lookup_customer`）及 `deliverable-qa` E2E 通过 | `S15`–`S16` | Layer 2–3 |
 | **AC-24** | 多宿主与 `gdrive://` 联邦 | Claude/Codex/Cursor/Windsurf（≤6,000 字符）E2E 通过；个人 `gdrive://` 二级联邦只读 L1 返回、零污染 `palace.db` | `S17` | Layer 2–3 |
 
 ---
 
-## 3. Jowi 267 篇实盘黄金回归套件（锚定 `D:\KnowledgeBase` 6 组基准）
+## 3. `employer-kb` 267 篇实盘黄金回归套件（锚定 `${EMPLOYER_KB_ROOT}` 6 组基准）
 
-以只读方式对接 `D:\KnowledgeBase`（复用原 `test_mcp_regression.py` 6 组实盘回归样本），要求 `pcos_search` / `pcos_inspect` 与未来 `S16` 微工具达到 **Top-5 重合率 ≥ 95%** 且 **源文件改写字节数 = 0**：
+以只读方式对接 `${EMPLOYER_KB_ROOT}`（复用原 `test_mcp_regression.py` 6 组实盘回归样本），要求 `pcos_search` / `pcos_inspect` 与未来 `S16` 微工具达到 **Top-5 重合率 ≥ 95%** 且 **源文件改写字节数 = 0**：
 
 | 回归组 | 实盘测试输入 | PCOS 预期行为与通过断言 |
 | :--- | :--- | :--- |
-| **Group 1（`<3` 字中文短词）** | `"理士"`、`"风扇"` | 触发 `<3` 字符 CJK `LIKE` 加权回退，对应产品/器件文档稳定进入 **Top-3** |
+| **Group 1（`<3` 字中文短词）** | `"电芯"`、`"风扇"` | 触发 `<3` 字符 CJK `LIKE` 加权回退，对应产品/器件文档稳定进入 **Top-3** |
 | **Group 2（中文长子串）** | `"辅源激活"`、`"母线电容"` | 触发 `trigram` FTS5 精确子串匹配，命中文档进入 **Top-3** |
-| **Group 3（代码符号/故障码）** | `"cBusSoftFault"`、`"LCD-70"` | 驼峰拆分与精确词元命中：`Fault-01-cBusSoftFault` 与 `LCD-70-cBatSpsFail` 稳居 **Top-1** |
-| **Group 4（结构化过滤与客户查询）** | `query="默认参数", type="customer-release", customer="泽塔"`；`S16` `kb_lookup_customer("泽塔")` | Schema Adapter 映射 `ext.embedded_power.customer="泽塔"` 命中；`S16` 微工具返回 `branch=Dev_ZeTa` 与 `V4007_20260917` |
-| **Group 5（`L2` 章节精准切片）** | `pcos_inspect(id="jowi:cust-zeta-dev-zeta", section="软体修改记录")` | 仅返回该章节起止行切片与当前磁盘 `sha256`，不倾倒全文 |
-| **Group 6（冷资产定位吸收）** | `pcos_search("STM32G473")`、`pcos_search("CT3KU PCB")` | 核心 `AssetProvider` 返回解析后的本机真实存在路径（`exists === true`），完全承接原 `kb_asset_locate` |
+| **Group 3（代码符号/故障码）** | `"busSoftFaultFlag"`、`"ERR-70"` | 驼峰拆分与精确词元命中：`Fault-01-busSoftFaultFlag` 与 `ERR-70-auxRailFail` 稳居 **Top-1** |
+| **Group 4（结构化过滤与客户查询）** | `query="默认参数", type="customer-release", customer="星云"`；`S16` `kb_lookup_customer("星云")` | Schema Adapter 映射 `ext.embedded_power.customer="星云"` 命中；`S16` 微工具返回 `branch=Dev_Alpha` 与 `V1001_20260101` |
+| **Group 5（`L2` 章节精准切片）** | `pcos_inspect(id="legacy-kb:cust-alpha-dev-alpha", section="软体修改记录")` | 仅返回该章节起止行切片与当前磁盘 `sha256`，不倾倒全文 |
+| **Group 6（冷资产定位吸收）** | `pcos_search("MCU-X")`、`pcos_search("Model-Y PCB")` | 核心 `AssetProvider` 返回解析后的本机真实存在路径（`exists === true`），完全承接原 `kb_asset_locate` |
 
 ---
 

@@ -240,7 +240,7 @@ describe('@pcos/cli thin subcommands & exit codes', () => {
           updated: '2026-12-03',
           summary: 'Concrete model should be blocked in 90-Capabilities.',
           visibility: 'personal',
-        })}---\n\nAlways hardcode 3KU threshold.\n`,
+        })}---\n\nAlways hardcode INV-X100 threshold.\n`,
         'utf8'
       );
       const exit3 = await execCli(['ingest', badRule, '--palace', palaceDir, '--auto', '--json'], tmp);

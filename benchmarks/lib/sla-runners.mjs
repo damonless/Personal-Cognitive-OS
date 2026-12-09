@@ -155,12 +155,12 @@ async function measureIncrementalUpsert(palaceInfo, warmup, iterations) {
 
 async function measureSearchAndTokens(palaceRoot, warmup, iterations) {
   const queries = [
-    { label: 'short_cjk', input: { level: 'L1', query: '理士', limit: 5 } },
+    { label: 'short_cjk', input: { level: 'L1', query: '电芯', limit: 5 } },
     { label: 'short_cjk', input: { level: 'L1', query: '风扇', limit: 5 } },
     { label: 'long_cjk', input: { level: 'L1', query: '辅源激活', limit: 5 } },
     { label: 'long_cjk', input: { level: 'L1', query: '母线电容', limit: 5 } },
-    { label: 'code_symbol', input: { level: 'L1', query: 'cBusSoftFault', limit: 5 } },
-    { label: 'code_symbol', input: { level: 'L1', query: 'LCD-70', limit: 5 } },
+    { label: 'code_symbol', input: { level: 'L1', query: 'busSoftFaultFlag', limit: 5 } },
+    { label: 'code_symbol', input: { level: 'L1', query: 'ERR-70', limit: 5 } },
     { label: 'bilingual_lex', input: { level: 'L1', query: 'timeout 防漂移', limit: 5 } },
     { label: 'bilingual_lex', input: { level: 'L1', query: 'cache 缓存', limit: 5 } },
     { label: 'filtered', input: { level: 'L1', query: '辅源激活', statuses: ['active'], limit: 5 } },
@@ -185,7 +185,7 @@ async function measureSearchAndTokens(palaceRoot, warmup, iterations) {
     }
 
     const l0 = await engine.search({ level: 'L0', limit: 20 });
-    const l1 = await engine.search({ level: 'L1', query: 'cBusSoftFault', limit: 10 });
+    const l1 = await engine.search({ level: 'L1', query: 'busSoftFaultFlag', limit: 10 });
     const l0Overview = loadL0PalaceOverview(palaceRoot);
     const probe = await probePalaceLazy(palaceRoot);
     const hookInj = composeHookInjection({

@@ -64,11 +64,11 @@ test('recall_events, recall_hits, and gate_events record and query metrics', (t)
     verdict: 'block',
     gate_name: 'abstraction-gate',
     reason_code: 'PCOS_ERR_GATE_1_5_ABSTRACTION',
-    detail: { matched: '3KU' },
+    detail: { matched: 'INV-X100' },
   });
   const blocked = listGateEvents(db, { verdict: 'block' });
   assert.equal(blocked.length, 1);
-  assert.equal(blocked[0]?.detail['matched'], '3KU');
+  assert.equal(blocked[0]?.detail['matched'], 'INV-X100');
 });
 
 test('write_snapshots captures pre-write bytes and rolls back create and update', async (t) => {

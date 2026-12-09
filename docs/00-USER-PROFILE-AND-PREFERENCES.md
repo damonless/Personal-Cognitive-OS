@@ -27,7 +27,7 @@ editable: human-owned
 schema_version: 1
 profile_id: pcos-self-00-user-profile
 owner:
-  primary_domain: "嵌入式电力电子固件（逆变器 3KU/6KU + UPS 1-3K/6-10K，STM32 ARM + TI C2000 DSP TMS320F2810 16-bit CHAR_BIT==16）"
+  primary_domain: "嵌入式电力电子固件（逆变器与 UPS 拓扑，ARM MCU + 16-bit DSP CHAR_BIT==16）"
   secondary_domains:
     - "AI Agent 工程基础设施与个人认知系统（MCP / CLI / SQLite / 自动化治理）"
     - "飞书生态协同自动化与轻量化 Windows 桌面工程工具"
@@ -36,7 +36,7 @@ owner:
 
 runtime_preferences:
   nodejs: "Node >= 22.5 ESM + strict TypeScript + built-in node:sqlite & node:test; zero unnecessary runtime npm deps"
-  python: "零重框架标准库优先（参考 eng-kb / pre_push_guard.py）"
+  python: "零重框架标准库优先（参考 legacy-kb-mcp / pre_push_guard.py）"
   windows_desktop_tools: "极致轻量单文件原生（参考 C# 5.0 / .NET 4.5+ <1.2MB 单 .exe）"
   windows_pitfall_sensitivity:
     - "PowerShell ExecutionPolicy 阻断 npm.ps1（优先 node / npm.cmd）"
@@ -60,7 +60,7 @@ communication_style:
     - "先写代码后补文档，导致定位摇摆与单文件膨胀至 2,000–4,500+ 行"
     - "把知识写入 .evo/ 等点目录导致 Obsidian 不可见"
     - "把运行态遥测库与可重建知识索引混入同一个 SQLite 文件"
-    - "构造无人使用的重型 Web 表单式偏好管理页（实证：~/.evo/global/.evo/preferences/ 为空）"
+    - "构造无人使用的重型 Web 表单式偏好管理页（实证：旧引擎全局偏好目录为空）"
     - "在通用规则/抽象层混入具体产品型号、业务阈值或代码符号名（伪抽象）"
     - "在 Commit Message 中塞入 Model:/Assisted-by: 归因噪音或复述逐行 diff"
     - "未经授权顺手重构存量代码或跨越任务边界改码"
@@ -74,12 +74,12 @@ communication_style:
 
 | 资产路径 | 实盘现状与技术特征 | 提炼的用户习惯与系统设计约束 |
 | :--- | :--- | :--- |
-| `C:\Users\Administrator\Desktop\Tools\EvoKernel` | v0.5.0；TS ESM + Node `>=22.5` + `node:sqlite`；46 生产文件 **60,474 行**（12 个文件 >2,000 行，最大 `cli/index.ts` 4,580L、`handlers.ts` 4,081L）、18 测试套件 **31,256 行 / 410 用例** | 强需求：自演进治理、Gatekeeper、AST 防漂移、Meta-MCP。<br>硬教训：必须 Monorepo 分包 + 600 物理行硬门禁 + Visible Layout + 物理分库 + 剥离内嵌 WebUI。 |
-| `D:\KnowledgeBase` | 工程私仓 `damonOoooh/Jowi`；**267 篇 `.md`**；12 个可见数字目录（`00-Index`~`90-Templates`）；Python stdio MCP `eng-kb`（双 FTS5 + `<3` 字 CJK 回退）+ 24 条验收标准（AC-01~AC-24）+ `pre_push_guard.py` | 强习惯：Obsidian 可见数字分区、量化 AC 门禁、Git 推送前密钥/大文件拦截、读时零破坏兼容。<br>系统要求：作为 Ring 2 雇主 Pack 通过 Read-Time Schema Adapter 零改写挂载。 |
-| `C:\Users\Administrator\Desktop\Projects\feishu-agy-copilot` | Node `>=22` ESM + `node:sqlite` + `@larksuiteoapi/node-sdk`（215 单测 + 14/14 smoke）；`AGENTS.md` + `.gitmessage` + `.githooks/commit-msg` + `scripts/git-context.mjs` | 标杆规范：全套 **Agent-Native Commit & Git Context Protocol**（6 轮 `/grill-me` 拍板成果），直接作为 PCOS 原生工程规范。 |
-| `C:\Users\Administrator\Desktop\Inverter\*` | 5 个电力电子固件仓；`.shared-agents/plugins/embedded-power-firmware-kit` (v2.0.0) 为 SSOT，经 `sync-plugins.mjs --sync/--check` 实体镜像至各仓 `.agents/plugins/`，配各仓 `.agents/PROFILE.md` | 核心架构范式：**通用规约集中维护 + 单仓实例下沉 + 实体镜像绕过 Windows 跨根软链禁令**，直接升格为 PCOS Ring 1 Kit + Ring 3 Workspace 同步标准。 |
-| `C:\Users\Administrator\Desktop\Tools\Antigravity_Companion` & `BMS_Protocol_Simulator` | C# 5.0 / .NET 4.5+ 单文件 `.exe`（`<1.2MB`）；30 天统一回收站、`.bak` 自动历史、双级校验回滚与防误触置灰 | 工程美学：零冗余依赖、破坏性操作强可逆、防误触状态设计。 |
-| `C:\Users\Administrator\.gemini\` & `C:\Users\Administrator\.evo\global\.evo\` | `GEMINI.md`（34L）、`mcp_config.json`（`evo-kernel` + `eng-kb`）、插件套件、4 份 `handoffs/*/PROJECT_STATE.md`；**`~/.evo/global/.evo/preferences/` 当前为空** | 关键实证：重度依赖 `GEMINI.md` + 活态 `PROJECT_STATE.md` + 知识库，**不用**表单式 Profile Studio。偏好必须走「对话自然捕获 + 即时生效 + 1 秒撤销」。 |
+| `${WORKSPACE_ROOT}/EvoKernel` | v0.5.0；TS ESM + Node `>=22.5` + `node:sqlite`；46 生产文件 **60,474 行**（12 个文件 >2,000 行，最大 `cli/index.ts` 4,580L、`handlers.ts` 4,081L）、18 测试套件 **31,256 行 / 410 用例** | 强需求：自演进治理、Gatekeeper、AST 防漂移、Meta-MCP。<br>硬教训：必须 Monorepo 分包 + 600 物理行硬门禁 + Visible Layout + 物理分库 + 剥离内嵌 WebUI。 |
+| `${EMPLOYER_KB_ROOT}` | 工程私仓 `<private-org>/enterprise-kb`；**267 篇 `.md`**；12 个可见数字目录（`00-Index`~`90-Templates`）；Python stdio MCP `legacy-kb-mcp`（双 FTS5 + `<3` 字 CJK 回退）+ 24 条验收标准（AC-01~AC-24）+ `pre_push_guard.py` | 强习惯：Obsidian 可见数字分区、量化 AC 门禁、Git 推送前密钥/大文件拦截、读时零破坏兼容。<br>系统要求：作为 Ring 2 雇主 Pack 通过 Read-Time Schema Adapter 零改写挂载。 |
+| `${WORKSPACE_ROOT}/chat-copilot` | Node `>=22` ESM + `node:sqlite` + `@larksuiteoapi/node-sdk`（215 单测 + 14/14 smoke）；`AGENTS.md` + `.gitmessage` + `.githooks/commit-msg` + `scripts/git-context.mjs` | 标杆规范：全套 **Agent-Native Commit & Git Context Protocol**（6 轮 `/grill-me` 拍板成果），直接作为 PCOS 原生工程规范。 |
+| `${WORKSPACE_ROOT}/firmware-repos/*` | 5 个电力电子固件仓；`.shared-agents/plugins/embedded-power-firmware-kit` (v2.0.0) 为 SSOT，经 `sync-plugins.mjs --sync/--check` 实体镜像至各仓 `.agents/plugins/`，配各仓 `.agents/PROFILE.md` | 核心架构范式：**通用规约集中维护 + 单仓实例下沉 + 实体镜像绕过 Windows 跨根软链禁令**，直接升格为 PCOS Ring 1 Kit + Ring 3 Workspace 同步标准。 |
+| `${WORKSPACE_ROOT}/desktop-companion-tool` & `protocol-simulator` | C# 5.0 / .NET 4.5+ 单文件 `.exe`（`<1.2MB`）；30 天统一回收站、`.bak` 自动历史、双级校验回滚与防误触置灰 | 工程美学：零冗余依赖、破坏性操作强可逆、防误触状态设计。 |
+| `${HOME}/.gemini/` & `${HOME}/.evo/global/` | `GEMINI.md`（34L）、`mcp_config.json`（`evo-kernel` + `legacy-kb-mcp`）、插件套件、4 份 `handoffs/*/PROJECT_STATE.md`；**旧引擎全局偏好目录当前为空** | 关键实证：重度依赖 `GEMINI.md` + 活态 `PROJECT_STATE.md` + 知识库，**不用**表单式 Profile Studio。偏好必须走「对话自然捕获 + 即时生效 + 1 秒撤销」。 |
 
 ---
 
@@ -93,7 +93,7 @@ communication_style:
    - 支持宏观与微观跨尺度工作流并列为一级入口（模糊方向探索、产品设计 [新项目 vs 旧项目新需求 ↔ 技术选型反向回流]、深度调研、系统学习、新机型/新代码仓一键接入 SOP）；
    - 万级知识规模下维持低延迟与零上下文税（`L0 → L1 → L2` 渐进披露）。
 3. **源码级与工程级极致洁癖**：
-   - 提前规划 Commit Message 规范（继承《【feishu】Commit Message》拍板方案）、目录分层、每个源码文件的单一职责与行数上限、函数与变量命名规范以及自动化测试金字塔。
+   - 提前规划 Commit Message 规范（继承 Agent-Native Commit 拍板方案）、目录分层、每个源码文件的单一职责与行数上限、函数与变量命名规范以及自动化测试金字塔。
 4. **正面清算 EvoKernel 历史包袱**：明确 EvoKernel 在 PCOS 中的角色定位（微内核引擎而非全能平台），给出经过 410 测试锤炼模块的「拆解复用 / 重构重写 / 彻底剥离」清晰边界。
 
 ---

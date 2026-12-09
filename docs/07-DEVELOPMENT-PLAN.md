@@ -39,8 +39,8 @@ editable: human-owned
 ## 执行纪律（所有阶段通用）
 
 1. **单卡单会话**：每张执行卡独立开新会话执行，严格禁止顺手跨卡提前编码或顺手重构无关文件。
-2. **完工必更双锚**：每完成一张卡，必须同步更新本文件顶部总控盘与对应卡片进度行，并更新热交接单 `C:\Users\Administrator\.gemini\handoffs\Personal-Cognitive-OS\PROJECT_STATE.md`（≤ 120 行）指向下一张卡。
-3. **禁触现有目录红线**：全阶段严禁改动 `Desktop\documents`、`Desktop\提测`、`Desktop\Tools\EvoKernel`、`D:\KnowledgeBase`、`Desktop\Inverter`（S14 仅在用户显式核准后切换本机 `~/.gemini` 与 `feishu-agy-copilot` 配置文件，上述 5 个既有目录全程零触碰）。
+2. **完工必更双锚**：每完成一张卡，必须同步更新本文件顶部总控盘与对应卡片进度行，并更新热交接单 `${HOME}/.gemini/handoffs/Personal-Cognitive-OS/PROJECT_STATE.md`（≤ 120 行）指向下一张卡。
+3. **禁触现有目录红线**：全阶段严禁改动 `${WORKSPACE_ROOT}/legacy-docs`、`${WORKSPACE_ROOT}/staging`、`${WORKSPACE_ROOT}/EvoKernel`、`${EMPLOYER_KB_ROOT}`、`${WORKSPACE_ROOT}/firmware-repos`（S14 仅在用户显式核准后切换本机 `${HOME}/.gemini` 与 `chat-copilot` 配置文件，上述 5 个既有目录全程零触碰）。
 
 ---
 
@@ -65,10 +65,10 @@ editable: human-owned
 **详细技术架构（`02-ARCHITECTURE.md`）与 6 份 `schemas/*.schema.json` 冻结**
 | Phase | Status | Scope | Actual LOC | Old-Code Read | Tool Steps | Commit / Tag |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| Phase 1 | ✅ Completed | `docs`, `contracts` | 1,655 | 65L (Jowi schema.yaml) | 26 | pre-git (H10-A) |
+| Phase 1 | ✅ Completed | `docs`, `contracts` | 1,655 | 65L (legacy-kb schema.yaml) | 26 | pre-git (H10-A) |
 
 - **范围与交付**：将 [`02-ARCHITECTURE.md`](02-ARCHITECTURE.md) 展开为可编码定稿（受限 YAML 文法、Multi-Mount + `ro`/`gated-rw`、`AssetProvider` URI、`palace.db`/`telemetry.db` DDL、`<5ms` 惰性增量机、AST 按需接口、Gatekeeper 中间件、双脑 Librarian 原语、5 态动态演化、`HostAdapter` + `pcos-antigravity-hook`、Meta-MCP 5 工具契约）；落地 6 份正式 JSON Schema 至 `schemas/*.schema.json`（`core-frontmatter`、`palace-manifest`、`schema-adapter`、`kit-manifest`、`mcp-tools`、`git-commit-policy`）；**必须显式收敛 `palace-template/palace.yaml` 现有深度 3~5 嵌套（`asset_roots.ASSETS_ROOT.*` 与 `mounts[].schema_adapter.value_maps.editable.*`）与 H6-A 受限 YAML 2 层嵌套 Map 规则的兼容性**。
-- **防漂移天花板**：LOC ≤ 2,800｜旧代码精读 ≤ 3,500 行（仅按需只读 `D:\KnowledgeBase\_config\schema.yaml` 65L）｜工具步数 ≤ 35 步。
+- **防漂移天花板**：LOC ≤ 2,800｜旧代码精读 ≤ 3,500 行（仅按需只读 `${EMPLOYER_KB_ROOT}/_config/schema.yaml` 65L）｜工具步数 ≤ 35 步。
 - **启动读白名单**：`docs/07-DEVELOPMENT-PLAN.md`（L1–40 + `#S2`）、`docs/01-PRD.md`（§3/§4/§6/§9）、`docs/02-ARCHITECTURE.md`、`schemas/README.md`、`palace-template/palace.yaml`。
 - **退出门禁**：`02-ARCHITECTURE.md` 零 `[待展开]` 残留；6 份 `schemas/*.schema.json` 均通过 `JSON.parse` 与 Draft 2020-12 结构校验；`palace.yaml` 嵌套深度与 H6-A 文法达成零冲突收敛；11 包 DAG 严格无环且与 H12-A 一致；用户签字冻结。
 
@@ -82,7 +82,7 @@ editable: human-owned
 | Phase 1 | ✅ Completed | `docs` | 706 | 354L | 33 | pre-git (S4 init) |
 
 - **范围与交付**：展开冻结 [`03-UX-INTERACTION.md`](03-UX-INTERACTION.md)（Obsidian 视图、4 行编目单、1 行偏好回执 + 1 秒撤销、偏好冲突三选一、5 态演化、CLI 表格/`--json` 契约）；补齐冻结 [`04-ENGINEERING-STANDARDS.md`](04-ENGINEERING-STANDARDS.md)（`tsconfig.base.json` 严格选项、CI 流水线、600 行与 DAG 规则）；立项冻结 `docs/05-EVOKERNEL-MIGRATION-PLAN.md`（模块级迁移映射、双跑与 5 项一次性切换 SOP）与 `docs/06-TEST-AND-ACCEPTANCE.md`（AC 清单、万级 SLA、Win/POSIX 测试矩阵）。
-- **防漂移天花板**：LOC ≤ 2,800｜旧代码精读 ≤ 3,500 行（仅只读 `D:\KnowledgeBase` AC 文档摘要或目录清单 ≤ 500 行）｜工具步数 ≤ 35 步。
+- **防漂移天花板**：LOC ≤ 2,800｜旧代码精读 ≤ 3,500 行（仅只读 `${EMPLOYER_KB_ROOT}` AC 文档摘要或目录清单 ≤ 500 行）｜工具步数 ≤ 35 步。
 - **启动读白名单**：`docs/07-DEVELOPMENT-PLAN.md`（L1–40 + `#S3`）、`docs/01-PRD.md`（§5/§6/§7/§8）、`docs/02-ARCHITECTURE.md`（目录）、`docs/03-UX-INTERACTION.md`、`docs/04-ENGINEERING-STANDARDS.md`、`benchmarks/README.md`。
 - **退出门禁**：`03`/`04` 零 `[待展开]`；`05`/`06` 落地并在 `docs/README.md` 与 `README.md` 转为已冻结状态；全仓 0 断链；Phase 1 蓝图门禁闭环。
 
@@ -98,7 +98,7 @@ editable: human-owned
 | Phase 2 | ✅ Completed | `tooling`, `contracts` | 3,081 (incl. tests/CI) | 1,413L | 25 | `v0.1.0` |
 
 - **范围与交付**：执行 `git init`（H10-A）与 `.githooks/{commit-msg,pre-push}`（纯 LF）；配置根 `package.json` workspaces、`tsconfig.base.json`、`.github/workflows/ci.yml`；实现 5 个零依赖脚本（`validate-commit-msg.mjs`、`git-context.mjs`、`setup-git-hooks.mjs`、`check-file-limits.mjs` [600 物理行 + 11 包 DAG]、`pre-push-guard.mjs`）；编码 **Pkg Layer 0** `packages/contracts` 全部 TS 类型、错误码与 Schema 校验接口 + 单测。
-- **防漂移天花板**：LOC ≤ 2,800｜旧代码精读 ≤ 3,500 行（限定 `feishu-agy-copilot/scripts/{validate-commit-msg.mjs 547L, git-context.mjs 731L}` + `D:\KnowledgeBase\_tools\pre_push_guard.py 135L` = **1,413L**）｜工具步数 ≤ 35 步。
+- **防漂移天花板**：LOC ≤ 2,800｜旧代码精读 ≤ 3,500 行（限定 `chat-copilot/scripts/{validate-commit-msg.mjs 547L, git-context.mjs 731L}` + `${EMPLOYER_KB_ROOT}/_tools/pre_push_guard.py 135L` = **1,413L**）｜工具步数 ≤ 35 步。
 - **启动读白名单**：`docs/07-DEVELOPMENT-PLAN.md`（L1–40 + `#S4`）、`docs/04-ENGINEERING-STANDARDS.md`、`schemas/*.schema.json`、`scripts/README.md`、`packages/contracts/README.md`。
 - **退出门禁**：`tsc --noEmit` 0 错；`node --test packages/contracts/tests/*.test.ts` 全过；`check-file-limits.mjs` 与 `validate-commit-msg.mjs` 自测全过；首笔合规提交落地。
 
@@ -109,12 +109,12 @@ editable: human-owned
 **`@pcos/palace-fs` 与 `@pcos/telemetry`（Pkg Layer 1）**
 | Phase | Status | Scope | Actual LOC | Old-Code Read | Tool Steps | Commit / Tag |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| Phase 2 | ✅ Completed | `palace`, `telemetry` | 3,072 (incl. tests) | 65L (Jowi schema.yaml) | 18 | `a18086b`, `0448964` |
+| Phase 2 | ✅ Completed | `palace`, `telemetry` | 3,072 (incl. tests) | 65L (legacy-kb schema.yaml) | 18 | `a18086b`, `0448964` |
 
-- **范围与交付**：实现 `packages/palace-fs`（严格受限 YAML 子集解析器 [H6-A]、Core 6 Auto-Hydration、Multi-Mount Registry 含 Ring 2 `ro`/`gated-rw`、Read-Time Schema Adapter 兼容 Jowi 7 字段、多后端 `AssetProvider` URI 吸收 `kb_asset_locate` [H3-A/H8-A]、Windows 原子写 + `expected_sha256` 乐观锁、30 天 `.pcos/trash/`）；实现 `packages/telemetry`（独立 `.pcos/telemetry.db`：召回、门禁审计、写前快照与偏好 1 秒撤销链表）+ 双包单测。
-- **防漂移天花板**：LOC ≤ 2,800｜旧代码精读 ≤ 3,500 行（仅读 `D:\KnowledgeBase\_config\schema.yaml` **65L**；不读旧 `storage.ts`/`telemetry.ts` 巨石）｜工具步数 ≤ 35 步。
+- **范围与交付**：实现 `packages/palace-fs`（严格受限 YAML 子集解析器 [H6-A]、Core 6 Auto-Hydration、Multi-Mount Registry 含 Ring 2 `ro`/`gated-rw`、Read-Time Schema Adapter 兼容 `legacy-kb` 7 字段、多后端 `AssetProvider` URI 吸收 `kb_asset_locate` [H3-A/H8-A]、Windows 原子写 + `expected_sha256` 乐观锁、30 天 `.pcos/trash/`）；实现 `packages/telemetry`（独立 `.pcos/telemetry.db`：召回、门禁审计、写前快照与偏好 1 秒撤销链表）+ 双包单测。
+- **防漂移天花板**：LOC ≤ 2,800｜旧代码精读 ≤ 3,500 行（仅读 `${EMPLOYER_KB_ROOT}/_config/schema.yaml` **65L**；不读旧 `storage.ts`/`telemetry.ts` 巨石）｜工具步数 ≤ 35 步。
 - **启动读白名单**：`docs/07-DEVELOPMENT-PLAN.md`（L1–40 + `#S5`）、`docs/02-ARCHITECTURE.md`（§3.1/§3.2）、`schemas/{core-frontmatter,palace-manifest,schema-adapter}.schema.json`、`palace-template/palace.yaml`、`packages/contracts/src/**`。
-- **退出门禁**：双包 `node:test` 全绿（含 Jowi 7 字段零改写投影、`employer` 禁 `gdrive://`、`expected_sha256` 冲突拦截、30 天回收站与偏好撤销回放）；`check-file-limits.mjs` 0 违规。
+- **退出门禁**：双包 `node:test` 全绿（含 `legacy-kb` 7 字段零改写投影、`employer` 禁 `gdrive://`、`expected_sha256` 冲突拦截、30 天回收站与偏好撤销回放）；`check-file-limits.mjs` 0 违规。
 
 ---
 
@@ -125,10 +125,10 @@ editable: human-owned
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | Phase 2 | ✅ Completed | `index` | 2,174 (incl. tests) | 1,664L | 26 | `2d29612`, `32f7632` |
 
-- **范围与交付**：实现 `packages/index-engine`（独立可重建 `.pcos/palace.db`、`<5ms` 惰性 `mtime/size` + SHA-256 单文件增量 UPSERT/DELETE [H11-A]、双 FTS5 `unicode61`+`trigram`、`<3` 字 CJK 加权回退、双语词典与驼峰拆分、图谱边表 `links`/`caused_by`/`supersedes`、`L0 ≤ 500` / `L1 ≤ 2,000` Token 预算裁切）+ 单测与 Jowi 只读召回对齐夹具测试。
-- **防漂移天花板**：LOC ≤ 2,800｜旧代码精读 ≤ 3,500 行（限定 `EvoKernel/src/core/lexicon.ts` 707L + `D:\KnowledgeBase\_tools\{build_index.py 227L, mcp_server.py 730L}` = **1,664L**）｜工具步数 ≤ 35 步。
+- **范围与交付**：实现 `packages/index-engine`（独立可重建 `.pcos/palace.db`、`<5ms` 惰性 `mtime/size` + SHA-256 单文件增量 UPSERT/DELETE [H11-A]、双 FTS5 `unicode61`+`trigram`、`<3` 字 CJK 加权回退、双语词典与驼峰拆分、图谱边表 `links`/`caused_by`/`supersedes`、`L0 ≤ 500` / `L1 ≤ 2,000` Token 预算裁切）+ 单测与 `legacy-kb` 只读召回对齐夹具测试。
+- **防漂移天花板**：LOC ≤ 2,800｜旧代码精读 ≤ 3,500 行（限定 `EvoKernel/src/core/lexicon.ts` 707L + `${EMPLOYER_KB_ROOT}/_tools/{build_index.py 227L, mcp_server.py 730L}` = **1,664L**）｜工具步数 ≤ 35 步。
 - **启动读白名单**：`docs/07-DEVELOPMENT-PLAN.md`（L1–40 + `#S6`）、`docs/02-ARCHITECTURE.md`（§3.2）、`packages/contracts/src/**`、`packages/palace-fs/src/index.ts`。
-- **退出门禁**：单测全过；单文件增量更新 ≤ 50ms；无变更惰性检测 `< 5ms`；Jowi 267 篇只读挂测 0 源文件修改且核心查询 Top-5 对齐 ≥ 95%；`check-file-limits.mjs` 0 违规。
+- **退出门禁**：单测全过；单文件增量更新 ≤ 50ms；无变更惰性检测 `< 5ms`；`employer-kb` 267 篇只读挂测 0 源文件修改且核心查询 Top-5 对齐 ≥ 95%；`check-file-limits.mjs` 0 违规。
 
 ---
 
@@ -139,7 +139,7 @@ editable: human-owned
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | Phase 2 | ✅ Completed | `ast` | 3,938 (incl. tests) | 2,914L | 22 | `a66eccb` |
 
-- **范围与交付**：拆解迁移 EvoKernel 词法掩码与符号提取，按语言拆分为独立 ≤ 600 物理行模块（`lexical-mask.ts`、`extract-c-cpp.ts` [含 STM32/TI C2000 宏与续行注释]、`extract-ts-js.ts`、`extract-python.ts`、`extract-rust.ts`、`symbol-registry.ts`）+ 多语言回归单测。
+- **范围与交付**：拆解迁移 EvoKernel 词法掩码与符号提取，按语言拆分为独立 ≤ 600 物理行模块（`lexical-mask.ts`、`extract-c-cpp.ts` [含 ARM MCU / 16-bit DSP 宏与续行注释]、`extract-ts-js.ts`、`extract-python.ts`、`extract-rust.ts`、`symbol-registry.ts`）+ 多语言回归单测。
 - **防漂移天花板**：LOC ≤ 2,800｜旧代码精读 ≤ 3,500 行（严格限定 `EvoKernel/src/core/memory/lexical-mask.ts` 925L + `symbol-extractor.ts` 1,989L = **2,914L**；禁止读 `freshness-verifier.ts`）｜工具步数 ≤ 35 步。
 - **启动读白名单**：`docs/07-DEVELOPMENT-PLAN.md`（L1–40 + `#S7`）、`docs/02-ARCHITECTURE.md`（§3.3）、`packages/anchor-ast/README.md`、`packages/contracts/src/**`。
 - **退出门禁**：C/C++/TS/JS/Py/Rust 符号提取与注释续行边界单测 100% 通过；所有源文件 ≤ 600 物理行；仅依赖 `@pcos/contracts`。
@@ -196,7 +196,7 @@ editable: human-owned
 | Phase 2 | ✅ Completed | `host-sync` | 2,446 (incl. tests) | 3,104L | 28 | `b5743e1` |
 
 - **范围与交付**：定义抽象 `HostAdapter` 接口（Q8-B / H10-A）；Phase 2 深度实现 **Antigravity Adapter**（标记块精准 upsert/clean/rollback）、**模块化 `pcos-antigravity-hook`**（按职责拆分 ≤ 600 物理行/文件，彻底替代现网 2,105L `evo_antigravity_hook.mjs` [H7-A]，含 `<5ms` 惰性 `05-Inbox/incoming/` 与增量索引触发 [H1-A/H11-A]）以及 **Ring 3 确定性实体镜像 + `--check` 漂移检测**（严禁跨根 symlink/Junction）+ 单测。
-- **防漂移天花板**：LOC ≤ 2,800｜旧代码精读 ≤ 3,500 行（限定 `profile-sync.ts` 596L + `Inverter/.shared-agents/sync-plugins.mjs` 403L + `~/.gemini/config/evo_antigravity_hook.mjs` 2,105L = **3,104L**）｜工具步数 ≤ 35 步。
+- **防漂移天花板**：LOC ≤ 2,800｜旧代码精读 ≤ 3,500 行（限定 `profile-sync.ts` 596L + `${WORKSPACE_ROOT}/firmware-repos/.shared-agents/sync-plugins.mjs` 403L + `${HOME}/.gemini/config/evo_antigravity_hook.mjs` 2,105L = **3,104L**）｜工具步数 ≤ 35 步。
 - **启动读白名单**：`docs/07-DEVELOPMENT-PLAN.md`（L1–40 + `#S11`）、`docs/02-ARCHITECTURE.md`（§3.5）、`packages/host-sync/README.md`、`packages/contracts/src/**`。
 - **退出门禁**：Antigravity 标记块往返幂等、Hook `< 5ms` 惰性扫描 `05-Inbox/incoming/`、Ring 3 实体镜像 `--sync`/`--check` 零软链检测单测全过；单文件 ≤ 600 物理行。
 
@@ -237,10 +237,10 @@ editable: human-owned
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | Phase 2 | ✅ Completed | `multi` | 1,361 (incl. tests) | ≤300L | ≤35 | `4701912`, `f7ec2d6`, `c7f560f`, `v0.2.0` |
 
-- **范围与交付**：编写 `tests/integration/`（Multi-Mount、Jowi 267 篇只读零改写、5 态演化、Gatekeeper、Meta-MCP Token 预算）与 `tests/e2e/`（Windows PowerShell、Hooks、实体镜像 `--check`、30 天回收站与偏好 1 秒撤销）；用 `pcos init` 实例化用户独立 Ring 0 个人私有宫殿并迁入 `10-Self/` 0 号种子；执行短期双跑对照验证；达标后按 Q3-A / H7-A 5 项切换清单一次性切换（`mcp_config.json`、`hooks.json` -> `pcos-antigravity-hook`、`GEMINI.md`、`feishu-agy-copilot` 白名单、停用旧 `evo-kernel`/`eng-kb`）；打 Phase 2 Annotated Milestone Tag。
-- **防漂移天花板**：LOC ≤ 2,800｜旧代码精读 ≤ 3,500 行（仅核查 `mcp_config.json`/`hooks.json`/`GEMINI.md`/`feishu-agy-copilot` 白名单处 ≤ 300 行）｜工具步数 ≤ 35 步。
+- **范围与交付**：编写 `tests/integration/`（Multi-Mount、`employer-kb` 267 篇只读零改写、5 态演化、Gatekeeper、Meta-MCP Token 预算）与 `tests/e2e/`（Windows PowerShell、Hooks、实体镜像 `--check`、30 天回收站与偏好 1 秒撤销）；用 `pcos init` 实例化用户独立 Ring 0 个人私有宫殿并迁入 `10-Self/` 0 号种子；执行短期双跑对照验证；达标后按 Q3-A / H7-A 5 项切换清单一次性切换（`mcp_config.json`、`hooks.json` -> `pcos-antigravity-hook`、`GEMINI.md`、`chat-copilot` 白名单、停用旧 `evo-kernel`/`legacy-kb-mcp`）；打 Phase 2 Annotated Milestone Tag。
+- **防漂移天花板**：LOC ≤ 2,800｜旧代码精读 ≤ 3,500 行（仅核查 `mcp_config.json`/`hooks.json`/`GEMINI.md`/`chat-copilot` 白名单处 ≤ 300 行）｜工具步数 ≤ 35 步。
 - **启动读白名单**：`docs/07-DEVELOPMENT-PLAN.md`（L1–40 + `#S14`）、`docs/05-EVOKERNEL-MIGRATION-PLAN.md`、`docs/06-TEST-AND-ACCEPTANCE.md`、`tests/README.md`。
-- **退出门禁**：全部单测/集成/Windows E2E 100% 通过；Jowi Top-5 召回重合 ≥ 95% 且 0 源文件修改；Ring 2 `unmount` 后 Ring 0 残余引用 = 0；5 项切换清单实测全绿。
+- **退出门禁**：全部单测/集成/Windows E2E 100% 通过；`employer-kb` Top-5 召回重合 ≥ 95% 且 0 源文件修改；Ring 2 `unmount` 后 Ring 0 残余引用 = 0；5 项切换清单实测全绿。
 
 ---
 
@@ -267,8 +267,8 @@ editable: human-owned
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | Phase 3 | ✅ Completed | `kits` | 2,240 (incl. tests) | 2,272L | ≤35 | `836ddb7`, `b317d73` |
 
-- **范围与交付**：落地 `kits/embedded-power-firmware`（`kit.yaml`、Jowi Read-Time Schema Adapter 预设、新机型 `.agents/PROFILE.md` Bootstrap 模板、**`kb_lookup_customer` 受控 `pcos_run` 微工具 [H8-A]**，零硬编码雇主密级）；将原 EvoKernel `tools/deliverable.ts` 拆解剥离落地至 `kits/deliverable-qa`（独立 `.xlsx/.docx` 交付件校验微工具，带 `--self-test`）+ 套件回归测试。
-- **防漂移天花板**：LOC ≤ 2,800｜旧代码精读 ≤ 3,500 行（限定 `EvoKernel/src/tools/deliverable.ts` 2,096L + `eng-kb` `kb_lookup_customer` 片段 ~150L = **~2,246L**）｜工具步数 ≤ 35 步。
+- **范围与交付**：落地 `kits/embedded-power-firmware`（`kit.yaml`、`legacy-kb` Read-Time Schema Adapter 预设、新机型 `.agents/PROFILE.md` Bootstrap 模板、**`kb_lookup_customer` 受控 `pcos_run` 微工具 [H8-A]**，零硬编码雇主密级）；将原 EvoKernel `tools/deliverable.ts` 拆解剥离落地至 `kits/deliverable-qa`（独立 `.xlsx/.docx` 交付件校验微工具，带 `--self-test`）+ 套件回归测试。
+- **防漂移天花板**：LOC ≤ 2,800｜旧代码精读 ≤ 3,500 行（限定 `EvoKernel/src/tools/deliverable.ts` 2,096L + `legacy-kb-mcp` `kb_lookup_customer` 片段 ~150L = **~2,246L**）｜工具步数 ≤ 35 步。
 - **启动读白名单**：`docs/07-DEVELOPMENT-PLAN.md`（L1–40 + `#S16`）、`kits/{embedded-power-firmware,deliverable-qa}/README.md`、`schemas/kit-manifest.schema.json`。
 - **退出门禁**：`kb_lookup_customer` 与交付件校验器均通过 `--self-test` 沙盒实测；Gate 1.5 验证套件内 0 雇主密级与 0 具体产品型号硬编码；单文件 ≤ 600 物理行。
 

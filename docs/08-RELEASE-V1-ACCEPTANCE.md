@@ -19,7 +19,7 @@ editable: human-owned
 # 08 — PCOS `v1.0.0` 发布验收报告（Phase 3 S18）
 
 > **发布基线**：`v1.0.0`（`main` 分支）· Node `>= 22.5` ESM + strict TS + `node:sqlite` + `node:test` · 11 包严格无环 DAG（`packages/*` 零三方运行时依赖）
-> **全量测试结果**：实盘 `PCOS_LIVE_JOWI_ROOT=D:\KnowledgeBase` + `PCOS_LIVE_ASSETS_ROOT=C:\Users\Administrator\Desktop` 运行 `npm.cmd test` **158/158 通过**（`118 + 40`，0 fail，0 skipped）；`D:\KnowledgeBase` `git status --porcelain` 为空（0 字节改写）。
+> **全量测试结果**：实盘 `PCOS_LIVE_LEGACY_KB_ROOT=${EMPLOYER_KB_ROOT}` + `PCOS_LIVE_ASSETS_ROOT=${ASSETS_ROOT}` 运行 `npm.cmd test` **158/158 通过**（`118 + 40`，0 fail，0 skipped）；`${EMPLOYER_KB_ROOT}` `git status --porcelain` 为空（0 字节改写）。
 
 ---
 
@@ -48,9 +48,9 @@ editable: human-owned
 | **AC-03** | Agent-Native Commit 门禁 | `npm.cmd run check:commits`（51/51 OK）+ `governance-scripts.test.mjs` | **PASS** |
 | **AC-04** | 冷启动 Git 上下文性能 | `SLA-6`（305 提交 / 12 Tag：P95 `750.848 ms`，`7,960 chars`） | **PASS** |
 | **AC-05** | `PCOS-YAML-1.0` 确定性 | `packages/palace-fs/tests/yaml.test.ts` | **PASS** |
-| **AC-06** | 人类零摩擦 Auto-Hydration | `hydration-and-jowi.test.ts` + `SLA-1` 10k 语料库 | **PASS** |
-| **AC-07** | Jowi 267 篇零改写兼容 | `search-and-jowi.test.ts` + `multi-mount-and-jowi.test.ts`（`D:\KnowledgeBase` `git status` 为空） | **PASS** |
-| **AC-08** | Ring 2 物理卸载与 `gated-rw` | `multi-mount-and-jowi.test.ts` + `real-project-lifecycle.test.ts` | **PASS** |
+| **AC-06** | 人类零摩擦 Auto-Hydration | `hydration-and-adapter.test.ts` + `SLA-1` 10k 语料库 | **PASS** |
+| **AC-07** | `employer-kb` 267 篇零改写兼容 | `search-and-adapter.test.ts` + `multi-mount-and-adapter.test.ts`（`${EMPLOYER_KB_ROOT}` `git status` 为空） | **PASS** |
+| **AC-08** | Ring 2 物理卸载与 `gated-rw` | `multi-mount-and-adapter.test.ts` + `real-project-lifecycle.test.ts` | **PASS** |
 | **AC-09** | `AssetProvider` 密级与原子写 | `assets-atomic-trash.test.ts` + `real-project-lifecycle.test.ts` | **PASS** |
 | **AC-10** | 物理分库隔离与无损重建 | `index-engine.test.ts` + `telemetry.test.ts` | **PASS** |
 | **AC-11** | 零守护 `<5ms` 惰性检测 | `SLA-2`（10k 规模 P95 `3.876 ms`）+ `hook.test.ts` | **PASS** |
@@ -65,7 +65,7 @@ editable: human-owned
 | **AC-20** | 180 天衰变与冲突三选一 | `audits.test.ts` + `preferences.test.ts` | **PASS** |
 | **AC-21** | 偏好 1 秒撤销 | `SLA-7`（P95 `70.273 ms`，CLI `62.127 ms`）+ `antigravity-adapter.test.ts` | **PASS** |
 | **AC-22** | 实体镜像与 S14 5 项切换 | `mirror.test.ts` + `windows-hooks-mirror-sandbox.test.ts` + S14 5 项实盘切换已生效 | **PASS** |
-| **AC-23** | Ring 1 套件与客户查询 | `ring1-kits-s15.test.ts` + `ring1-kits-s16.test.ts`（含 live `kb_lookup_customer("泽塔")`） | **PASS** |
+| **AC-23** | Ring 1 套件与客户查询 | `ring1-kits-s15.test.ts` + `ring1-kits-s16.test.ts`（含 live `kb_lookup_customer("星云")`） | **PASS** |
 | **AC-24** | 多宿主与 `gdrive://` 联邦 | `multi-host-adapters.test.ts` + `federated-search.test.ts` + `multi-host-and-gdrive-federation.test.ts` | **PASS** |
 
 ---
@@ -99,7 +99,7 @@ editable: human-owned
 
 | 旧版资产路径 | 当前状态 | 建议处置时机与动作 |
 | :--- | :--- | :--- |
-| `C:\Users\Administrator\.gemini\backups\`（`2026-12-03` 备份） | 保留未动 | 双门禁达标并经用户终审后归档或清理 |
-| `C:\Users\Administrator\.gemini\config\evo_antigravity_hook.mjs`（75 KB） | 停用未删（`hooks.json` 已切至 PCOS） | 双门禁达标并经用户终审后归档备份并移除 |
+| `${HOME}/.gemini/backups/`（`2026-12-03` 备份） | 保留未动 | 双门禁达标并经用户终审后归档或清理 |
+| `${HOME}/.gemini/config/evo_antigravity_hook.mjs`（75 KB） | 停用未删（`hooks.json` 已切至 PCOS） | 双门禁达标并经用户终审后归档备份并移除 |
 | 外部旧临时知识库与各仓历史 `.evo/` 目录 | 已完成全量迁移至私有 Ring 0 宫殿并解绑外挂，原目录只读保留 | 用户在 Obsidian 与实盘会话核验无误并显式签字后再执行移除 |
-| `C:\Users\Administrator\Desktop\Tools\EvoKernel`（v0.5.0） | 50 篇历史记忆与规则已归档迁入个人宫殿，原源码仓保留未删 | 用户终审确认后可只读封存归档或按需删除 |
+| `${WORKSPACE_ROOT}/EvoKernel`（v0.5.0） | 50 篇历史记忆与规则已归档迁入个人宫殿，原源码仓保留未删 | 用户终审确认后可只读封存归档或按需删除 |

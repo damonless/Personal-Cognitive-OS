@@ -21,6 +21,7 @@ const TEXT_EXTS = new Set([
   '.mjs', '.cjs', '.js', '.ts', '.mts', '.cts',
   '.ps1', '.sh', '.bat', '.cmd', '.cfg', '.ini', '.txt', '.css', '.html', '.py',
 ]);
+const TEXT_BASENAMES = new Set(['.gitmessage', '.gitignore', '.gitattributes', 'commit-msg', 'pre-push']);
 
 const ASSETS_TEMPLATE_ALLOWED_NAMES = new Set(['.gitkeep', '.gitignore']);
 const ASSETS_TEMPLATE_ALLOWED_EXTS = new Set(['.md', '.yaml', '.yml', '.json', '.txt']);
@@ -41,7 +42,43 @@ const SECRET_PATTERNS = [
   { label: 'Feishu CLI secret', re: new RegExp(`cli${'_'}[a-z0-9]{12,}['"]?\\s*[,:]\\s*['"]?[A-Za-z0-9]{20,}`) },
 ];
 
-const HARDCODED_USER_PATH_RE = /(?:[A-Za-z]:[\\/]+(?:KnowledgeBase|Users[\\/]+|Doc[\\/]+)|(?<![A-Za-z0-9_.-])\/(?:Users|home)\/[A-Za-z0-9._-]+(?:\/|['"`\s]|$))/i;
+// Build path and privacy regexes dynamically so this script does not self-match literal tokens.
+const HARDCODED_USER_PATH_RE = new RegExp(
+  `(?:[A-Za-z]:[\\\\/]+(?:${'Knowledge'}${'Base'}|${'Us'}${'ers'}[\\\\/]+|${'D'}${'oc'}[\\\\/]+|${'Desk'}${'top'}[\\\\/]+|${'Proj'}${'ects'}[\\\\/]+${'Inv'}${'erter'}[\\\\/]|${'Cold'}${'Assets'})|(?<![A-Za-z0-9_.-])/(?:${'Us'}${'ers'}|${'ho'}${'me'})/[A-Za-z0-9._-]+(?:/|['"\`\\s]|$)|~[\\\\/]\\.e${'vo'}[\\\\/])`,
+  'i'
+);
+
+const PRIVACY_REGRESSION_PATTERNS = [
+  {
+    label: 'legacy employer KB codename',
+    re: new RegExp(
+      `\\b(?:${'jo'}${'wi'}(?:-v1|_kb_path|_root)?|${'damon'}${'ooooh'}|${'damon'}${'less'}|${'eng'}-k${'b'}|${'eng'}_k${'b'}|pcos_live_${'jo'}${'wi'}_root|${'Knowledge'}${'Base'})\\b`,
+      'i'
+    ),
+  },
+  {
+    label: 'employer tenant or ticket identifier',
+    re: new RegExp(`\\b(?:${'cv'}${'te'}|${'DL'}${'DZGS'}\\d*)\\b`, 'i'),
+  },
+  {
+    label: 'private business repo codename',
+    re: new RegExp(
+      `\\b(?:${'feishu'}-${'agy'}-copilot|${'Antigravity'}_${'Companion'}|${'BMS'}_Protocol_${'Simulator'})\\b`,
+      'i'
+    ),
+  },
+  {
+    label: 'private palace codename',
+    re: new RegExp(`(?<![A-Za-z0-9-])${'Personal'}-${'Palace'}\\b`),
+  },
+  {
+    label: 'concrete customer or employer model codename',
+    re: new RegExp(
+      `\\b(?:${'Dev'}_${'ZeTa'}|cust-${'ze'}${'ta'}-dev-${'ze'}${'ta'}|${'CT'}${'3K'}${'U'}|${'3K'}${'U'}|${'6K'}${'U'}|${'INV1'}-${'5KVA'}|${'V40'}${'07'}(?:_20260917)?|${'TMS320'}${'F2810'}|${'STM32'}${'G47'}[34]|${'cBat'}${'SpsFail'}|${'leo'}${'ch'}|${'li'}${'shi'})\\b|(?:${'泽'}${'塔'}|${'理'}${'士'})`,
+      'i'
+    ),
+  },
+];
 
 function runGitNullList(cwd, args) {
   try {
@@ -114,13 +151,25 @@ function isAllowedAssetsTemplateFile(normRel) {
   return ext.length > 0 && ASSETS_TEMPLATE_ALLOWED_EXTS.has(ext);
 }
 
-function isHardcodedPathChecked(normRelLower) {
-  return (
-    (normRelLower.startsWith('packages/') && normRelLower.includes('/src/')) ||
-    (normRelLower.startsWith('kits/') && !normRelLower.endsWith('.md')) ||
-    normRelLower.startsWith('integrations/') ||
-    normRelLower.startsWith('assets-template/')
-  );
+function isTextCandidate(normLower, ext) {
+  return TEXT_EXTS.has(ext) || TEXT_BASENAMES.has(path.posix.basename(normLower));
+}
+
+function validateTextContent(rel, abs, errors) {
+  const content = fs.readFileSync(abs, 'utf8');
+  for (const { label, re } of SECRET_PATTERNS) {
+    if (re.test(content)) {
+      errors.push(`Potential secret (${label}) in: ${rel}`);
+    }
+  }
+  if (HARDCODED_USER_PATH_RE.test(content)) {
+    errors.push(`Hardcoded user/employer path in ${rel}`);
+  }
+  for (const { label, re } of PRIVACY_REGRESSION_PATTERNS) {
+    if (re.test(content)) {
+      errors.push(`Privacy regression (${label}) in: ${rel}`);
+    }
+  }
 }
 
 export function validateFiles(entries) {
@@ -142,19 +191,16 @@ export function validateFiles(entries) {
     if (FORBIDDEN_EXTS.has(ext)) {
       errors.push(`Forbidden binary/db extension (${ext}): ${rel}`);
     }
+    for (const { label, re } of PRIVACY_REGRESSION_PATTERNS) {
+      if (re.test(rel)) {
+        errors.push(`Privacy regression in filename (${label}): ${rel}`);
+      }
+    }
     if (st.size > MAX_FILE_BYTES) {
       errors.push(`File exceeds 2MB (${(st.size / (1024 * 1024)).toFixed(2)} MB): ${rel}`);
     }
-    if (TEXT_EXTS.has(ext) && st.size <= MAX_FILE_BYTES) {
-      const content = fs.readFileSync(abs, 'utf8');
-      for (const { label, re } of SECRET_PATTERNS) {
-        if (re.test(content)) {
-          errors.push(`Potential secret (${label}) in: ${rel}`);
-        }
-      }
-      if (isHardcodedPathChecked(normLower) && HARDCODED_USER_PATH_RE.test(content)) {
-        errors.push(`Hardcoded user/employer path in ${rel}`);
-      }
+    if (isTextCandidate(normLower, ext) && st.size <= MAX_FILE_BYTES) {
+      validateTextContent(rel, abs, errors);
     }
   }
 
@@ -179,7 +225,7 @@ function runEcosystemSelfTestVectors(tmpDir) {
   }
 
   const leakToml = path.join(wbDir, 'pyproject.toml');
-  fs.writeFileSync(leakToml, `path = "${'C:/Users/' + 'demo/palace'}"\n`, 'utf8');
+  fs.writeFileSync(leakToml, `path = "${'C:/Us' + 'ers/demo/palace'}"\n`, 'utf8');
   if (!validateFiles([{ rel: 'integrations/cataloging-workbench/pyproject.toml', abs: leakToml }]).some((e) => e.includes('Hardcoded user/employer path'))) {
     throw new Error('Expected hardcoded path in integrations pyproject.toml to be blocked');
   }
@@ -197,7 +243,7 @@ function runEcosystemSelfTestVectors(tmpDir) {
   }
 
   const jsonLeak = path.join(obsDir, 'preset.json');
-  fs.writeFileSync(jsonLeak, `{"vault":"${'C:\\\\Users\\\\' + 'demo\\\\palace'}"}\n`, 'utf8');
+  fs.writeFileSync(jsonLeak, `{"vault":"${'C:\\\\Us' + 'ers\\\\demo\\\\palace'}"}\n`, 'utf8');
   if (!validateFiles([{ rel: 'integrations/obsidian/preset.json', abs: jsonLeak }]).some((e) => e.includes('Hardcoded user/employer path'))) {
     throw new Error('Expected JSON double-backslash hardcoded path to be blocked');
   }
@@ -206,6 +252,49 @@ function runEcosystemSelfTestVectors(tmpDir) {
   fs.writeFileSync(realImg, 'not-a-real-png', 'utf8');
   if (!validateFiles([{ rel: 'assets-template/60-Media/sample.png', abs: realImg }]).some((e) => e.includes('Forbidden non-skeleton asset file'))) {
     throw new Error('Expected real asset drop in assets-template to be blocked');
+  }
+}
+
+function runDocsAndTemplateGuardSelfTests(tmpDir) {
+  const docsDir = path.join(tmpDir, 'docs');
+  const tplDir = path.join(tmpDir, 'palace-template', '80-Domains');
+  fs.mkdirSync(docsDir, { recursive: true });
+  fs.mkdirSync(tplDir, { recursive: true });
+
+  const docPathLeak = path.join(docsDir, 'sample.md');
+  fs.writeFileSync(docPathLeak, `root: ${'C:/Us' + 'ers/demo/palace'}\n`, 'utf8');
+  if (!validateFiles([{ rel: 'docs/sample.md', abs: docPathLeak }]).some((e) => e.includes('Hardcoded user/employer path'))) {
+    throw new Error('Expected hardcoded path in docs/sample.md to be blocked');
+  }
+
+  const docPrivLeak = path.join(docsDir, 'sample-priv.md');
+  fs.writeFileSync(docPrivLeak, `legacy: ${'jo' + 'wi'}-v1\n`, 'utf8');
+  if (!validateFiles([{ rel: 'docs/sample-priv.md', abs: docPrivLeak }]).some((e) => e.includes('Privacy regression'))) {
+    throw new Error('Expected legacy codename in docs/sample-priv.md to be blocked');
+  }
+
+  const tplPrivLeak = path.join(tmpDir, 'palace-template', 'palace.yaml');
+  fs.writeFileSync(tplPrivLeak, `id: ${'eng' + '-kb'}\n`, 'utf8');
+  if (!validateFiles([{ rel: 'palace-template/palace.yaml', abs: tplPrivLeak }]).some((e) => e.includes('Privacy regression'))) {
+    throw new Error('Expected legacy codename in palace-template/palace.yaml to be blocked');
+  }
+
+  const tplPathLeak = path.join(tplDir, 'README.md');
+  fs.writeFileSync(tplPathLeak, `dir: ${'D:/' + 'Knowledge' + 'Base'}\n`, 'utf8');
+  if (!validateFiles([{ rel: 'palace-template/80-Domains/README.md', abs: tplPathLeak }]).some((e) => e.includes('Hardcoded user/employer path'))) {
+    throw new Error('Expected hardcoded path in palace-template/80-Domains/README.md to be blocked');
+  }
+
+  const sensName = `${'jo' + 'wi'}-notes.md`;
+  const sensFile = path.join(docsDir, sensName);
+  fs.writeFileSync(sensFile, '# clean body\n', 'utf8');
+  if (!validateFiles([{ rel: `docs/${sensName}`, abs: sensFile }]).some((e) => e.includes('Privacy regression in filename'))) {
+    throw new Error('Expected sensitive filename to be blocked');
+  }
+
+  fs.writeFileSync(tplPrivLeak, 'id: my-personal-palace\nrefs: [employer-kb-example, employer_kb_path, legacy-kb-v1]\n', 'utf8');
+  if (validateFiles([{ rel: 'palace-template/palace.yaml', abs: tplPrivLeak }]).length !== 0) {
+    throw new Error('Expected clean palace-template/palace.yaml to pass');
   }
 }
 
@@ -228,7 +317,7 @@ function runSelfTest() {
     }
 
     const pathFile = path.join(srcDir, 'hardcoded.ts');
-    fs.writeFileSync(pathFile, `export const p = '${'D:/' + 'KnowledgeBase'}';\n`, 'utf8');
+    fs.writeFileSync(pathFile, `export const p = '${'D:/' + 'Knowledge' + 'Base'}';\n`, 'utf8');
     const pathErrors = validateFiles([{ rel: 'packages/demo/src/hardcoded.ts', abs: pathFile }]);
     if (!pathErrors.some((e) => e.includes('Hardcoded user/employer path'))) {
       throw new Error('Expected hardcoded path to be blocked');
@@ -241,7 +330,8 @@ function runSelfTest() {
       throw new Error('Expected .db file to be blocked');
     }
     runEcosystemSelfTestVectors(tmpDir);
-    process.stdout.write('pre-push-guard --self-test passed (10/10 vectors).\n');
+    runDocsAndTemplateGuardSelfTests(tmpDir);
+    process.stdout.write('pre-push-guard --self-test passed (16/16 vectors).\n');
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }

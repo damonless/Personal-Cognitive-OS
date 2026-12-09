@@ -32,7 +32,7 @@ test('C/C++ line comment continuation swallows next line except Windows drive pa
   assert.equal(maskedCrlf.includes('FakeCRLF'), false);
   assert.equal(maskedCrlf.includes('RealCRLF'), true);
 
-  const winPath = '// See C:\\Projects\\Inverter\\\nvoid RealAfterWinPath(void) {}\n';
+  const winPath = '// See C:\\Workspace\\Firmware\\\nvoid RealAfterWinPath(void) {}\n';
   const maskedWin = maskSourceLexical(winPath, '.c');
   assert.equal(maskedWin.includes('RealAfterWinPath'), true);
 

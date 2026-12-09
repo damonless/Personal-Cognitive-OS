@@ -56,11 +56,11 @@ editable: human-owned
 #### 问题二：EvoKernel 在其中扮演什么角色？如何根治历史乱象？
 
 - **精准角色定位**：EvoKernel **不再是试图包办 UI、IDE 插件与行业校验的“全能应用平台”**，而是收拢回归为 PCOS 的 **认知执行与治理微内核（EvoKernel v2，`packages/*`）**。
-- **历史病灶实盘复盘**：当前 `C:\Users\Administrator\Desktop\Tools\EvoKernel`（v0.5.0）虽沉淀了 410 个高质量测试用例，但暴露出 6 大结构性失控：
+- **历史病灶实盘复盘**：当前 `${WORKSPACE_ROOT}/EvoKernel`（v0.5.0）虽沉淀了 410 个高质量测试用例，但暴露出 6 大结构性失控：
   1. **定位摇摆与巨石化**：46 个生产文件总计 **60,474 行**，12 个文件超过 2,000 行（`src/cli/index.ts` 4,580L、`src/mcp/handlers.ts` 4,081L、`src/core/gatekeeper/evaluator.ts` 2,930L、`src/core/telemetry.ts` 2,917L、`src/core/storage.ts` 2,651L），平铺 `src/` 混入约 9,100 行字符串拼接 WebUI、VS Code 扩展与 `.xlsx/.docx` 交付件逻辑。
-  2. **对人类隐身**：硬编码 `.evo/` 点目录，Obsidian 原生忽略，迫使用户另建 `D:\KnowledgeBase`（267 篇文档 + Python `eng-kb`），导致记忆与知识物理割裂。
+  2. **对人类隐身**：硬编码 `.evo/` 点目录，Obsidian 原生忽略，迫使用户另建 `${EMPLOYER_KB_ROOT}`（267 篇文档 + Python `legacy-kb-mcp`），导致记忆与知识物理割裂。
   3. **架构不抗规模**：`syncFromDisk()` 全量遍历重读、遥测与知识索引混存单一 `telemetry.db`、`sharedEvoDir` 仅支持 1:1 重定向。
-  4. **交互错配**：重型 Web 表单式 Profile Studio 无人使用（实盘 `~/.evo/global/.evo/preferences/` 为空）。
+  4. **交互错配**：重型 Web 表单式 Profile Studio 无人使用（实盘旧引擎全局偏好目录为空）。
 - **根治之道**：通过 **自顶向下文档冻结（00→07）+ 11 包严格 DAG 解耦 + CI 600 物理行单文件红线（软目标 ≤400 行）+ 彻底剥离 UI/业务插件 + Visible Layout 与双库分离**，从物理结构上锁死失控路径。
 
 #### 问题三：“终身（10–30 年）”与“极致可扩展性”究竟体现在哪？
@@ -68,7 +68,7 @@ editable: human-owned
 | 维度 | 必须穿越的现实变迁 | PCOS 的架构级保证（非口号） |
 | :--- | :--- | :--- |
 | **跨设备 / 换电脑** | Windows ↔ macOS/Linux，盘符与外置存储变化 | 宫殿根 `palace.yaml`（Git 跟踪）仅存逻辑槽位与多后端 `AssetProvider` URI（`local://${ASSETS_ROOT}` / `feishu://` / 个人非密级 `gdrive://`）；本机绝对路径隔离在 `.pcos/local.yaml`（Git 忽略）。新机 clone 后 1 条绑定命令全量恢复。 |
-| **跨雇主 / 换工作** | 离职交接、客户密级隔离、行业切换 | 个人终身主宫殿（`Ring 0`）严禁落盘雇主密级；雇主知识库（如 `D:\KnowledgeBase` Jowi）作为 `Ring 2 Pack` 挂载，雇主冷资产硬锁 `local://${ASSETS_ROOT}` / `feishu://`。换工作执行 `pcos unmount` 物理卸载，零机密残留、个人方法论 100% 带走。 |
+| **跨雇主 / 换工作** | 离职交接、客户密级隔离、行业切换 | 个人终身主宫殿（`Ring 0`）严禁落盘雇主密级；雇主知识库（如 `${EMPLOYER_KB_ROOT}` `employer-kb`）作为 `Ring 2 Pack` 挂载，雇主冷资产硬锁 `local://${ASSETS_ROOT}` / `feishu://`。换工作执行 `pcos unmount` 物理卸载，零机密残留、个人方法论 100% 带走。 |
 | **跨 AI 模型与宿主** | Antigravity 主力及未来 Claude Code / Codex / Cursor / Windsurf 轮替 | 知识与偏好以纯文本 SSOT 存在，通过 `@pcos/host-sync` 抽象 `HostAdapter`（Phase 2 深度支持 Antigravity，Phase 3 扩展多宿主）、薄 Meta-MCP（`pcos_*`）与 Git `Supersedes` 决策上下文实现换模型零失忆。 |
 | **跨软件与内核代际** | 10 年后 Obsidian 停更或 TS 内核重写为 Rust | `schemas/` 开放契约向后兼容；`.pcos/palace.db` 100% 可从纯文本无损重建。即使整个微内核报废重写，30 年沉淀的 Markdown 资产零损失可读。 |
 | **跨尺度与跨规模扩展** | 从单仓 1 行 bug 修复到宏观产品设计；从 300 篇扩展到 10,000+ 篇 | **尺度上**：宏观（探索/产品/调研/学习）与微观（单仓 Delta Spec/AST 验鲜/Bootstrap SOP）并列一级工作流；**规模上**：单文件增量索引 + `L0 → L1 → L2` 渐进披露维持固定 Token 预算，增长不带来上下文税。 |
@@ -84,7 +84,7 @@ editable: human-owned
 1. **绝不自造笔记编辑器或重型内嵌 WebUI**：人类读写工作台全面复用 **Obsidian 原生生态**；废弃 EvoKernel 约 9,100 行字符串 SPA 与表单式 Profile Studio。
 2. **绝不做云端封闭 SaaS 或强制托管数据库**：本地文件系统 + Git 永远是唯一真源，拒绝任何需要专有云账号才能解码的格式。
 3. **绝不在微内核中硬编码行业逻辑**：电力电子固件参数、飞书卡片逻辑、`.xlsx/.docx` 交付件校验一律外置为 `Ring 1 Kits` 或 `Ring 2 Packs`。
-4. **绝不强制批量改写外部存量知识库**：挂载 `D:\KnowledgeBase`（267 篇 Jowi）等历史库时，通过读时 Schema Adapter 投影兼容，严禁强改源文件 Frontmatter。
+4. **绝不强制批量改写外部存量知识库**：挂载 `${EMPLOYER_KB_ROOT}`（267 篇 `employer-kb`）等历史库时，通过读时 Schema Adapter 投影兼容，严禁强改源文件 Frontmatter。
 5. **绝不将个人/雇主数据混入 OS 源码仓**：`Personal Cognitive OS/` 永远只包含引擎源码、契约、通用套件与空白模板。
 6. **绝不追求“全自动无监督写入知识库”**：未经防毒化门禁与人类/Curator 确认的 AI 推断，严禁直接污染长期记忆区。
 
@@ -97,11 +97,11 @@ editable: human-owned
 | 已捕获的用户画像 / 本轮明示偏好 | 实盘溯源依据 | 转化后的 PCOS 产品级硬约束 |
 | :--- | :--- | :--- |
 | **自顶向下、先蓝图后落码** | 本轮原话：先定 PRD、大框架、架构/交互/工程文档，逐条拍板再开发 | 建立 `00 → 01 → 02 → 03 → 04 → 05/06 → 07` 串行文档门禁；本 PRD 第 9 章冻结 Q1~Q10 与 H1~H12 全量拍板结论。 |
-| **极简运行时与 Windows 优先** | `EvoKernel`、`feishu-agy-copilot`、`Inverter/*`、`Antigravity_Companion` 实盘 | Node `>= 22.5` ESM + strict TS + 内置 `node:sqlite` / `node:test`，微内核 `packages/*` 零三方运行时依赖（含 H5-A 提取器外置、H6-A 受限 YAML 子集解析器）；零后台常驻守护进程（H11-A）；Ring 3 强制实体镜像（零跨根 symlink/Junction）；Hook 锁死 LF；Commit 走 `git commit -F`。 |
-| **人类 Obsidian 可见 + AI 渐进披露** | `D:\KnowledgeBase`（12 数字目录 + Dataview/Omnisearch）+ `eng-kb` 切片 + EvoKernel L0/L1/L2 | 全部知识落盘为 13 个可见数字宫区（零知识入点目录）；人类手写缺省 Frontmatter 永不拒索（Auto-Hydration）；AI 强制沿 `L0 → L1 → L2` 切片按需读取。 |
+| **极简运行时与 Windows 优先** | `EvoKernel`、`chat-copilot`、`firmware-repos/*`、`desktop-companion-tool` 实盘 | Node `>= 22.5` ESM + strict TS + 内置 `node:sqlite` / `node:test`，微内核 `packages/*` 零三方运行时依赖（含 H5-A 提取器外置、H6-A 受限 YAML 子集解析器）；零后台常驻守护进程（H11-A）；Ring 3 强制实体镜像（零跨根 symlink/Junction）；Hook 锁死 LF；Commit 走 `git commit -F`。 |
+| **人类 Obsidian 可见 + AI 渐进披露** | `${EMPLOYER_KB_ROOT}`（12 数字目录 + Dataview/Omnisearch）+ `legacy-kb-mcp` 切片 + EvoKernel L0/L1/L2 | 全部知识落盘为 13 个可见数字宫区（零知识入点目录）；人类手写缺省 Frontmatter 永不拒索（Auto-Hydration）；AI 强制沿 `L0 → L1 → L2` 切片按需读取。 |
 | **SSOT、正交分层与防伪抽象** | `embedded-power-firmware-kit` + `.agents/PROFILE.md`、`inductive-abstraction-over-case-logs` 规则 | 通用规约收归 Ring 1 Kit，实例参数下沉 Ring 3；Gatekeeper 内置防伪抽象门禁，通用规则禁止出现具体产品型号、业务阈值或代码符号。 |
-| **拒绝填表、偏好即时生效且可撤回** | 实盘 `~/.evo/global/.evo/preferences/` 为空；`Antigravity_Companion` 30 天回收站与回滚美学 | 废弃表单式 Profile Studio；明确偏好指令走「对话自然捕获 → 即时写入 `10-Self/` 并同步宿主 → 1 行回执 + 1 秒撤销」，模糊推测先问后写（Q4-A）；CLI 软删除入 `.pcos/trash/` 留存 30 天；`pre-push` 硬拦密钥与 `>2MB` 大文件。 |
-| **源码级洁癖与 Agent-Native Commit** | 《【feishu】Commit Message》6 轮拍板成果 + 本轮要求前置规划文件/函数/变量/测试 | Day 0 落地 15 个无重叠 Canonical Scopes、Tier 1/2 分级与 `[kebab-key]` Trailers、Annotated Milestone Tags；物理总行数软目标 ≤400 行、CI 硬上限 600 行、单函数 ≤50 行（覆盖 `packages/*/src/**` 与 `scripts/**`，`tests/**` 豁免按场景拆分，Q6-C / H9-A）。 |
+| **拒绝填表、偏好即时生效且可撤回** | 实盘旧引擎全局偏好目录为空；`desktop-companion-tool` 30 天回收站与回滚美学 | 废弃表单式 Profile Studio；明确偏好指令走「对话自然捕获 → 即时写入 `10-Self/` 并同步宿主 → 1 行回执 + 1 秒撤销」，模糊推测先问后写（Q4-A）；CLI 软删除入 `.pcos/trash/` 留存 30 天；`pre-push` 硬拦密钥与 `>2MB` 大文件。 |
+| **源码级洁癖与 Agent-Native Commit** | Agent-Native Commit 规范 6 轮拍板成果 + 本轮要求前置规划文件/函数/变量/测试 | Day 0 落地 15 个无重叠 Canonical Scopes、Tier 1/2 分级与 `[kebab-key]` Trailers、Annotated Milestone Tags；物理总行数软目标 ≤400 行、CI 硬上限 600 行、单函数 ≤50 行（覆盖 `packages/*/src/**` 与 `scripts/**`，`tests/**` 豁免按场景拆分，Q6-C / H9-A）。 |
 | **客观直言、对抗式验收与范围收敛** | `GEMINI.md` 全局规则（STE-Lite、置信度标注、四步范围收敛、存量缺陷三级分流） | Brownfield 流程原生强制 Delta Spec 与影响半径声明；评审与调研强制输出反论证、置信度与否决备选方案。 |
 
 ---
@@ -130,7 +130,7 @@ flowchart TD
     subgraph Palace["存储面（Memory Palace Storage Plane · Ring 0 ~ Ring 3）"]
         R0["Ring 0 Personal Core（独立个人终身 Git 仓 · 13 可见宫区 · palace.yaml）"]
         R1["Ring 1 Domain Kits（OS 仓 kits/ 或外部通用方法论插件）"]
-        R2["Ring 2 Domain/Employer Packs（可热插拔独立卷，如 D:/KnowledgeBase Jowi）"]
+        R2["Ring 2 Domain/Employer Packs（可热插拔独立卷，如 ${EMPLOYER_KB_ROOT} employer-kb）"]
         R3["Ring 3 Workspace Live Instance（各代码仓 .agents/PROFILE.md · PROJECT_STATE · AST 锚点）"]
     end
 
@@ -156,7 +156,7 @@ flowchart TD
 | :--- | :--- | :--- | :--- | :--- |
 | **Ring 0** | **Personal Core（个人终身核心）** | `10-Self/` 偏好与原则、个人跨领域心智模型、通用工程方法、个人探索与学习资产 | 独立个人私有 Git 仓；**绝对禁止**写入雇主代码、客户信息与机密凭证；终身随人迁徙 | **最高安全特权**：Ring 0 声明的安全红线与个人反模式原则，低环（Ring 1–3）**严禁覆写**；但 Ring 0 所有者本人始终保留显式编辑、降级或退役任何 `hard-invariant` 的全权（防僵化，H4-A）。 |
 | **Ring 1** | **Composable Domain Kits（可组合领域套件）** | `kits/software-engineering`、`embedded-power-firmware`、`research-learning`、`deliverable-qa` | 随 OS 仓或插件源分发；只含通用规约、工作流模板与提取/校验微工具，零业务实例参数 | 提供领域默认工作流与规则；业务默认参数可被 Ring 2 / Ring 3 细化。 |
-| **Ring 2** | **Pluggable Domain / Employer Packs（可插拔领域/雇主包）** | 雇主工程库（如 `D:\KnowledgeBase` Jowi 267 篇）、特定行业协议库、合规知识卷 | 物理独立目录/仓库，通过 `palace.yaml` 逻辑槽位 + `.pcos/local.yaml` 本机路径挂载；默认只读（`mode: ro`），支持显式启用受控回写（`mode: gated-rw`，H4-A） | 换工作一键 `pcos unmount` 彻底拔除，Ring 0 零数据残留；`gated-rw` 仅放行白名单路径并强制过写入 Schema 校验器 + Gatekeeper + 回滚快照；领域事实高于 Ring 1 默认模板。 |
+| **Ring 2** | **Pluggable Domain / Employer Packs（可插拔领域/雇主包）** | 雇主工程库（如 `${EMPLOYER_KB_ROOT}` `employer-kb` 267 篇）、特定行业协议库、合规知识卷 | 物理独立目录/仓库，通过 `palace.yaml` 逻辑槽位 + `.pcos/local.yaml` 本机路径挂载；默认只读（`mode: ro`），支持显式启用受控回写（`mode: gated-rw`，H4-A） | 换工作一键 `pcos unmount` 彻底拔除，Ring 0 零数据残留；`gated-rw` 仅放行白名单路径并强制过写入 Schema 校验器 + Gatekeeper + 回滚快照；领域事实高于 Ring 1 默认模板。 |
 | **Ring 3** | **Workspace Live Instance（项目/代码仓活态实例）** | 单代码仓 `.agents/PROFILE.md`、`PROJECT_STATE.md`、仓内 ADR、AST 锚点记忆（默认落于个人宫殿 `70-Projects/<slug>/memories/`，零污染雇主仓） | 随具体代码仓生命周期存在；规则/插件通过确定性实体镜像 + `--check` 同步（禁跨根软链） | **最高业务实例精度**：项目级事实与硬件参数（如 MCU 型号、寄存器基址）按 `Ring 3 > Ring 2 > Ring 1 > Ring 0` 生效，检索结果必带 `<mount_id>:<id>` 与相对路径溯源。 |
 
 #### 冲突裁决可执行机制与跨源唯一寻址
@@ -165,20 +165,20 @@ flowchart TD
 
 1. **策略分级字段（`policy_level`）与所有者防僵化权（H4-A）**：每条规则与偏好声明均携带 `policy_level: hard-invariant | default-preference`：
    - **`hard-invariant`（高环硬不变量，严禁低环覆写）**：凡在 Ring 0 标为 `hard-invariant` 的安全与底线约束（**正例**：严禁 `git commit --no-verify`、严禁将雇主密级或密钥写入 `10-Self/`、CLI 删除必须进 30 天回收站），Ring 1–3 任何企图降级或覆盖的声明均由 `@pcos/gatekeeper` 拦截并报错。同时为防止长期僵化，**Ring 0 所有者本人**始终保留通过 `pcos_propose` / `pcos_curate` 对任意 `hard-invariant` 执行显式编辑、降级为 `default-preference`、`supersede` 或 `retire` 的全权。
-   - **`default-preference`（默认偏好/参数，允许低环细化）**：凡标为 `default-preference` 的工程默认选项（**合法覆写示例**：Ring 0 默认偏好 Node `>= 22.5` ESM，而进入 Ring 3 的 STM32 / TI C2000 电力电子固件仓时，其 `.agents/PROFILE.md` 可合法覆写为 16-bit C99 / C2000 嵌入式工具链），严格按 **`Ring 3 > Ring 2 > Ring 1 > Ring 0`** 生效。
-2. **跨 Mount 重名 `id` 防碰撞寻址**：所有跨源检索、双链与 `pcos_inspect` 均采用 **`<mount_id>:<id>` 全限定逻辑寻址**（缺省前缀默认解析至 Ring 0 个人主宫殿，如 `ring0:pcos-doc-01-prd` 区分于 `jowi:inv-3ku-ocp-001`），彻底消除历史外部 Pack 与个人卡片重名冲突。
+   - **`default-preference`（默认偏好/参数，允许低环细化）**：凡标为 `default-preference` 的工程默认选项（**合法覆写示例**：Ring 0 默认偏好 Node `>= 22.5` ESM，而进入 Ring 3 的 ARM MCU / 16-bit DSP 电力电子固件仓时，其 `.agents/PROFILE.md` 可合法覆写为 16-bit C99 / 16-bit DSP 嵌入式工具链），严格按 **`Ring 3 > Ring 2 > Ring 1 > Ring 0`** 生效。
+2. **跨 Mount 重名 `id` 防碰撞寻址**：所有跨源检索、双链与 `pcos_inspect` 均采用 **`<mount_id>:<id>` 全限定逻辑寻址**（缺省前缀默认解析至 Ring 0 个人主宫殿，如 `ring0:pcos-doc-01-prd` 区分于 `legacy-kb:model-x-ocp-001`），彻底消除历史外部 Pack 与个人卡片重名冲突。
 
 ### 3.3 双轨配置契约与多后端冷资产路由（Q7 / H3-A）
 
 为防止换电脑后丢失挂载声明，同时避免把本机盘符或大体积二进制提交到 Git，宫殿根目录强制拆分为双轨配置，并采用 **本地唯一主索引 + 多后端 `AssetProvider` URI**：
 
 1. **`palace.yaml`（Git 跟踪，可迁移逻辑契约）**：声明 `schema_version`、启用的 Ring 1 Kits、Ring 2 Pack 逻辑挂载槽位（含 `mode: ro | gated-rw` 与 Read-Time Schema Adapter 规则）以及冷资产逻辑根占位符（`${ASSETS_ROOT}`）与后端白名单策略。**严禁出现绝对路径与密钥。**
-2. **`.pcos/local.yaml`（Git 忽略，本机物理绑定）**：仅将逻辑槽位绑定至当前设备的真实路径（如 `jowi_kb_path: D:\KnowledgeBase`、`ASSETS_ROOT: E:\ColdAssets`）。同目录下物理隔离运行态索引 `.pcos/palace.db`、遥测库 `.pcos/telemetry.db` 与 30 天软删回收站 `.pcos/trash/`。
+2. **`.pcos/local.yaml`（Git 忽略，本机物理绑定）**：仅将逻辑槽位绑定至当前设备的真实路径（如 `employer_kb_path: ${EMPLOYER_KB_ROOT}`、`ASSETS_ROOT: ${ASSETS_ROOT}`）。同目录下物理隔离运行态索引 `.pcos/palace.db`、遥测库 `.pcos/telemetry.db` 与 30 天软删回收站 `.pcos/trash/`。
 3. **多后端 `AssetProvider` URI 路由与密级隔离（Q7 / H3-A）**：
    - **唯一主索引铁律**：本地 `.pcos/palace.db` 永远是全宫殿唯一主索引；Git 宫殿内仅存 Markdown 摘要卡与 `asset_refs` URI，严禁将大体积二进制载荷穿过 MCP 通道传输。
    - **雇主/保密资产硬锁定（`visibility: employer`）**：仅允许 `local://${ASSETS_ROOT}/...` 与 `feishu://...` 协议，严禁关联或上传至个人网盘；`@pcos/gatekeeper` 硬拦截跨保密边界引用。
    - **个人非密级大体积资产（`visibility: personal`）**：支持 `local://${ASSETS_ROOT}/...` 与 `gdrive://...`（经 Google Drive Desktop 本地挂载或 `gwscli` 带外传输，绝不经 MCP 传大文件）；**Phase 3** 可选通过 `gwscli` / `drivemcp` 的 `fullText` 接口对个人 `gdrive://` 执行按需二级联邦检索，仅以 L1 摘要形式呈现，不污染本地主索引 `palace.db`。
-   - **资产定位收口（H8-A）**：原 `eng-kb` 的 `kb_asset_locate` 能力由核心 `AssetProvider` 吸收，通过 `pcos_search` / `pcos_inspect` 统一返回解析后的可用本地路径或外链 URI。
+   - **资产定位收口（H8-A）**：原 `legacy-kb-mcp` 的 `kb_asset_locate` 能力由核心 `AssetProvider` 吸收，通过 `pcos_search` / `pcos_inspect` 统一返回解析后的可用本地路径或外链 URI。
 
 ---
 
@@ -219,24 +219,24 @@ flowchart TD
 3. **三级 `editable` 权属语义契约（H4-A / Q9）**：
    - **`human-owned`**：人类主导编写（如个人原则、冻结 PRD、手写笔记）；Agent 严禁静默覆写，仅可提议变更或获人类显式确认后携带 `expected_sha256` 乐观锁与写前快照更新。
    - **`agent-managed`**：允许 Agent 按三通道路由与 Gatekeeper 门禁执行 5 态动态演化（`create`/`update`/`supersede`/`move`/`retire`），全程强制 `expected_sha256` 乐观锁 + 写前快照保护，人类随时可在 Obsidian 中接管编辑。
-   - **`generated`**：机器确定性派生视图（如自动统计 MOC、Jowi `auto-generated` 投影卡），允许内核幂等重建，禁止在其中手写孤立事实。
+   - **`generated`**：机器确定性派生视图（如自动统计 MOC、`legacy-kb` `auto-generated` 投影卡），允许内核幂等重建，禁止在其中手写孤立事实。
 4. **Pack 扩展命名空间**：所有领域专属元数据一律挂载于 `ext.<pack_id>`（如 `ext.embedded_power`、`ext.code_anchor`），严禁污染顶层核心字段。
 5. **零依赖解析与现实双兼容硬机制（不可妥协）**：
    - **受限 YAML 子集解析器（H6-A）**：`@pcos/palace-fs` 内置严格受限 YAML 子集解析器（支持标量、数组、2 层嵌套 Map 与多行块 `|`/`>`），永久保持微内核零三方运行时依赖。
    - **Auto-Hydration 人类零摩擦降级**：用户在 Obsidian 中手写缺少 Frontmatter 或缺少 `summary`/`id` 的纯 Markdown 笔记时，索引器**绝不拒绝收录**，而是读时自动虚拟补全（路径哈希作临时 `id`、H1/文件名作 `title`、文件 `mtime` 作 `updated`、首段前 120 字作 `summary`、默认 `status: inbox`）；仅对 Agent 写入与 Curator 晋升强制严检。
-   - **Read-Time Schema Adapter 存量零改写兼容**：实盘核验 `D:\KnowledgeBase\_config\schema.yaml` 强制 7 字段为 `id / type / product / source_type / source_uri / editable / tags`（另含可选 `status`，且 `editable` 枚举为 `auto-generated | human-owned`）。挂载外部 Ring 2 Pack 时，通过 `palace.yaml` 中声明的 Schema Adapter 在索引读时投影为 Core 6 + 标准可选字段（保留已有 `status` 再回退 `active`，并将 `editable: auto-generated` 映射为 `generated`）+ `ext.embedded_power`，**零批量改写 267 篇存量文件**。
+   - **Read-Time Schema Adapter 存量零改写兼容**：实盘核验 `${EMPLOYER_KB_ROOT}/_config/schema.yaml` 强制 7 字段为 `id / type / product / source_type / source_uri / editable / tags`（另含可选 `status`，且 `editable` 枚举为 `auto-generated | human-owned`）。挂载外部 Ring 2 Pack 时，通过 `palace.yaml` 中声明的 Schema Adapter 在索引读时投影为 Core 6 + 标准可选字段（保留已有 `status` 再回退 `active`，并将 `editable: auto-generated` 映射为 `generated`）+ `ext.embedded_power`，**零批量改写 267 篇存量文件**。
 
 ### 4.3 万级文档零上下文税路由与 Meta-MCP 系统调用边界
 
 #### 4.3.1 三层渐进披露路由（`L0 → L1 → L2`）与零守护进程惰性增量同步
 
-彻底根除 EvoKernel `syncFromDisk()` 全量重读与 Jowi `build_index.py` 全量 `DROP TABLE` 瓶颈，并坚持 **零独立后台常驻守护进程（H11-A）**：在 MCP 启动/查询及 Antigravity `PreInvocation` hook 执行 `<5ms` 惰性 `mtime/sha256` 增量变更检测（会话内可选轻量 `fs.watch`），确保知识库增长至 **10,000+ 篇** 时 AI 每次交互仍维持固定低 Token 预算：
+彻底根除 EvoKernel `syncFromDisk()` 全量重读与 `legacy-kb` `build_index.py` 全量 `DROP TABLE` 瓶颈，并坚持 **零独立后台常驻守护进程（H11-A）**：在 MCP 启动/查询及 Antigravity `PreInvocation` hook 执行 `<5ms` 惰性 `mtime/sha256` 增量变更检测（会话内可选轻量 `fs.watch`），确保知识库增长至 **10,000+ 篇** 时 AI 每次交互仍维持固定低 Token 预算：
 
 | 披露层级 | 触发接口 | 返回载荷与 Token 预算上限 | 底层机制约束 |
 | :--- | :--- | :--- | :--- |
 | **`L0`（总图大厅）** | 启动加载 `00-Atlas` / `pcos_search(level="L0")` | 宫区统计、当前挂载的 Ring 0–3 列表、活跃项目清单（`≤ 500 tokens`） | 纯元数据统计，零正文读取 |
 | **`L1`（摘要检索）** | `pcos_search(query, rings, types, limit)` | Top-K 命中卡的全限定 ID（`<mount_id>:<id>`）、`title`、`summary`（≤120 字）、`tags`、相关度、资产 URI 与新鲜度标记（`≤ 2,000 tokens`） | 基于增量 `palace.db`（`<5ms` 惰性 `mtime/size` 预检 + SHA-256 确认 + 原子 UPSERT/DELETE），融合双 FTS5（`unicode61` + `trigram`）+ `<3` 字符 CJK 加权回退 + `lexicon` 双语同义词/驼峰拆分；Phase 3 可选串联个人 `gdrive://` `fullText` 二级联邦检索 |
-| **`L2`（精确切片）** | `pcos_inspect(id, tier="L2", section?, line_range?)` | 仅返回指定标题章节或起止行号片段（默认单片 `≤ 1,500 tokens`），并按需附带该卡 `code_anchors` 的实时 AST 验鲜结果与解析后的 `asset_refs` 路径/URI | 融合 `eng-kb` 的 `section/line` 精准切片、`AssetProvider`（吸收 `kb_asset_locate`，H8-A）与 `@pcos/anchor-ast` 按需验鲜（非代码卡片零 AST 开销） |
+| **`L2`（精确切片）** | `pcos_inspect(id, tier="L2", section?, line_range?)` | 仅返回指定标题章节或起止行号片段（默认单片 `≤ 1,500 tokens`），并按需附带该卡 `code_anchors` 的实时 AST 验鲜结果与解析后的 `asset_refs` 路径/URI | 融合 `legacy-kb-mcp` 的 `section/line` 精准切片、`AssetProvider`（吸收 `kb_asset_locate`，H8-A）与 `@pcos/anchor-ast` 按需验鲜（非代码卡片零 AST 开销） |
 
 #### 4.3.2 Meta-MCP 五大系统调用能力与 5 态动态演化映射（H4-A / Q9）
 
@@ -311,7 +311,7 @@ flowchart LR
 
 #### B.2 下游衔接与「架构 → 产品」反向回流闭环
 
-当 PRD 或 Delta Spec 冻结进入 `40-Architecture/` 技术选型与架构评估后，若技术调研、原型验证或物理平台限制（例如：Windows 下 Antigravity `filterConfinedDiscoveredPaths` 禁止跨根软链；或 TI C2000 DSP `CHAR_BIT==16` 导致内存模型与原协议假设冲突）**证伪了上游产品需求的前提假设**，系统强制执行以下**反向回流协议**，严禁“口头变通、代码与 PRD 永久劈叉”：
+当 PRD 或 Delta Spec 冻结进入 `40-Architecture/` 技术选型与架构评估后，若技术调研、原型验证或物理平台限制（例如：Windows 下 Antigravity `filterConfinedDiscoveredPaths` 禁止跨根软链；或 16-bit DSP `CHAR_BIT==16` 导致内存模型与原协议假设冲突）**证伪了上游产品需求的前提假设**，系统强制执行以下**反向回流协议**，严禁“口头变通、代码与 PRD 永久劈叉”：
 
 ```mermaid
 sequenceDiagram
@@ -357,7 +357,7 @@ sequenceDiagram
 
 #### C3 新机型 / 新代码仓一键接入 SOP（Bootstrap Workflow）
 面向用户高频的 **新硬件机型仓（如新逆变器/UPS 型号）** 与 **新软件工程仓** 接入需求，提供标准 5 步确定性接入流水线（`pcos bootstrap`）：
-1. **识别与选配套件**：判定项目类别并绑定适用的 Ring 1 Kits（如 `embedded-power-firmware` 或 `software-engineering`）及所需 Ring 2 Pack（如 Jowi 只读挂载）。
+1. **识别与选配套件**：判定项目类别并绑定适用的 Ring 1 Kits（如 `embedded-power-firmware` 或 `software-engineering`）及所需 Ring 2 Pack（如 `employer-kb` 只读挂载）。
 2. **生成实例画像**：在目标仓生成 `.agents/PROFILE.md`，隔离填入该机型/该仓专属硬件约束、编译工具链与范围边界，严禁回污染 Ring 1 通用套件。
 3. **实体镜像分发（Windows 红线）**：调用 `@pcos/host-sync` 将选中 Kit 规则以**确定性实体镜像**写入仓内目标路径，并运行 `--check` 校验零漂移（严禁跨根 symlink/Junction）。
 4. **注册项目活态枢纽**：在个人宫殿 `70-Projects/<slug>/` 创建初始 `PROJECT_STATE.md` 与双链索引。
@@ -432,16 +432,16 @@ flowchart TD
 
 ### 6.1 痛点清算与资产处置矩阵
 
-基于本机对 `C:\Users\Administrator\Desktop\Tools\EvoKernel`（v0.5.0，46 生产文件 **60,474 行**，18 测试套件 **31,256 行 / 410 用例**；另含现网 2,105 行 `evo_antigravity_hook.mjs`）与 `D:\KnowledgeBase`（`eng-kb`，**267 篇文档**）的实盘核验，明确全部存量模块的去留与归属目标（含 H7-A / H8-A / H12-A）：
+基于本机对 `${WORKSPACE_ROOT}/EvoKernel`（v0.5.0，46 生产文件 **60,474 行**，18 测试套件 **31,256 行 / 410 用例**；另含现网 2,105 行 `evo_antigravity_hook.mjs`）与 `${EMPLOYER_KB_ROOT}`（`legacy-kb-mcp`，**267 篇文档**）的实盘核验，明确全部存量模块的去留与归属目标（含 H7-A / H8-A / H12-A）：
 
 | 处置策略 | 现有资产精确锚点 | PCOS 目标归属 | 核心迁移理由与改造要求 |
 | :--- | :--- | :--- | :--- |
 | **拆解迁移复用** | `EvoKernel/src/core/gatekeeper/{abstraction-gates.ts(707L), security-patterns.ts(635L), redos-guard.ts(452L), workspace-snapshot.ts(1318L)}` | `packages/gatekeeper` (`@pcos/gatekeeper`) | 保留经过 410 测试验证的防伪抽象、密钥/危险命令、ReDoS 扫描与快照回滚原语；按 600 物理行硬上限（软目标 ≤400 行）拆细；**彻底废弃 2,930L `evaluator.ts` 巨石，重写为可插拔中间件管线**。 |
 | **拆解迁移复用** | `EvoKernel/src/core/memory/{lexical-mask.ts(925L), symbol-extractor.ts(1989L), freshness-verifier.ts(2705L), git-utils.ts(580L)}` | `packages/anchor-ast` (`@pcos/anchor-ast`) | 极高价值（含 C/C++/Rust/TS/Py 注释续行与符号指纹历史修复）；拆分为按语言独立文件（≤600 物理行），仅对含 `code_anchors` 的卡片按需触发，零拖累纯文档检索。 |
-| **融合升级重构** | `EvoKernel/src/core/lexicon.ts(707L)` + `D:\KnowledgeBase\_tools\{build_index.py(227L), mcp_server.py(730L)}` | `packages/index-engine` (`@pcos/index-engine`) | 融合 EvoKernel 双语同义词/驼峰拆分/词干提取与 Jowi 双 FTS5（`unicode61` + `trigram`）+ `<3` 字符 CJK 加权回退；彻底改为 **单文件增量 UPSERT/DELETE + `<5ms` 惰性检测**（零后台守护进程，H11-A），消灭全量重读与 `DROP TABLE`。 |
-| **抽象+分期迁移** | `EvoKernel/src/core/profile-sync.ts(596L)`、`profile-import.ts(602L)`、`evo_antigravity_hook.mjs(2105L)` + `Inverter/.shared-agents/sync-plugins.mjs(403L)` 范式 | `packages/host-sync` (`@pcos/host-sync`) | 抽象 `HostAdapter` 接口（Q8-B / H10-A）：**Phase 2** 深度实现 Antigravity Adapter、模块化 **`pcos-antigravity-hook`**（单文件 ≤600 行替代 2,105L 巨石，H7-A）与 Ring 3 确定性实体镜像 + `--check`；**Phase 3** 扩展 Claude Code / Codex / Cursor / Windsurf（复用 6,000 字符守卫与 Token 预算仪）。 |
+| **融合升级重构** | `EvoKernel/src/core/lexicon.ts(707L)` + `${EMPLOYER_KB_ROOT}/_tools/{build_index.py(227L), mcp_server.py(730L)}` | `packages/index-engine` (`@pcos/index-engine`) | 融合 EvoKernel 双语同义词/驼峰拆分/词干提取与 `legacy-kb` 双 FTS5（`unicode61` + `trigram`）+ `<3` 字符 CJK 加权回退；彻底改为 **单文件增量 UPSERT/DELETE + `<5ms` 惰性检测**（零后台守护进程，H11-A），消灭全量重读与 `DROP TABLE`。 |
+| **抽象+分期迁移** | `EvoKernel/src/core/profile-sync.ts(596L)`、`profile-import.ts(602L)`、`evo_antigravity_hook.mjs(2105L)` + `${WORKSPACE_ROOT}/firmware-repos/.shared-agents/sync-plugins.mjs(403L)` 范式 | `packages/host-sync` (`@pcos/host-sync`) | 抽象 `HostAdapter` 接口（Q8-B / H10-A）：**Phase 2** 深度实现 Antigravity Adapter、模块化 **`pcos-antigravity-hook`**（单文件 ≤600 行替代 2,105L 巨石，H7-A）与 Ring 3 确定性实体镜像 + `--check`；**Phase 3** 扩展 Claude Code / Codex / Cursor / Windsurf（复用 6,000 字符守卫与 Token 预算仪）。 |
 | **拆解迁移复用** | `EvoKernel/src/core/sandbox.ts(755L)`、`hook-engine.ts(309L)` | `packages/runtime-exec` (`@pcos/runtime-exec`) | 复用 `--self-test` 协议、5s 超时、环境净化、Windows/POSIX 进程树清理与双语纠偏信号识别；拆分满足 600 物理行红线（软目标 ≤400 行）。 |
-| **协议复用+代码重写** | `EvoKernel/src/mcp/handlers.ts:49-280`（5 工具协议）+ `eng-kb` `kb_asset_locate` / `kb_lookup_customer` | `packages/mcp-server` / `packages/palace-fs` / `kits/embedded-power-firmware` | 保留低工具数与 `L0/L1/L2` 渐进披露，映射 5 态动态演化至 `pcos_search`/`pcos_inspect`/`pcos_run`/`pcos_propose`/`pcos_curate`（废弃 4,081L `handlers.ts`）；**`kb_asset_locate` 吸收进核心 `AssetProvider` + `pcos_search`/`pcos_inspect`**，**`kb_lookup_customer` 归属 Phase 3 `kits/embedded-power-firmware` 作为 `pcos_run` 微工具**（H8-A）。 |
+| **协议复用+代码重写** | `EvoKernel/src/mcp/handlers.ts:49-280`（5 工具协议）+ `legacy-kb-mcp` `kb_asset_locate` / `kb_lookup_customer` | `packages/mcp-server` / `packages/palace-fs` / `kits/embedded-power-firmware` | 保留低工具数与 `L0/L1/L2` 渐进披露，映射 5 态动态演化至 `pcos_search`/`pcos_inspect`/`pcos_run`/`pcos_propose`/`pcos_curate`（废弃 4,081L `handlers.ts`）；**`kb_asset_locate` 吸收进核心 `AssetProvider` + `pcos_search`/`pcos_inspect`**，**`kb_lookup_customer` 归属 Phase 3 `kits/embedded-power-firmware` 作为 `pcos_run` 微工具**（H8-A）。 |
 | **重写为薄 CLI 命令** | `EvoKernel/src/cli/{bootstrap.ts(814L), audit.ts(1938L), score.ts(1350L)}` | `packages/cli` (`@pcos/cli`) | 按 H12-A 拆解为独立薄子命令文件（`pcos bootstrap` / `pcos doctor` / `pcos stats` / `pcos ingest` 等），核心诊断、评分与建档逻辑下沉至 `@pcos/curator` 与 `@pcos/gatekeeper`。 |
 | **推倒重来** | `storage.ts(2651L)`、`telemetry.ts(2917L)`、`cli/index.ts(4580L)`、`cli/init.ts(2448L)`、`cli/harness.ts(2446L)` | `packages/{contracts, palace-fs, telemetry, curator, cli}` | 按 Visible Layout、受限 YAML 子集解析器（H6-A）、Multi-Mount、Read-Time Schema Adapter、多后端 `AssetProvider`、物理分库（`palace.db` vs `telemetry.db`）与薄入口全量重构。 |
 | **彻底剥离 / 废弃** | `src/templates/ui/*(~9,100L)`、`cli/ui.ts(1927L)`、`workbench-actions.ts(2718L)`、`ide/vscode-extension.ts(680L)`、`tools/deliverable.ts(2096L)`、**`mcp/proxy.ts(549L)`、`cli/virtualize.ts(905L)`、`cli/visualizer.ts(894L)`** | 人类工作台回归 **Obsidian**；交付件校验剥离至 `kits/deliverable-qa`；其余永久废弃（H12-A） | 永久禁止将前端 SPA、IDE 插件、MCP 代理转发、虚拟化/可视化实验命令及行业交付件校验塞回核心微内核。 |
@@ -452,7 +452,7 @@ flowchart TD
 2. **Visible Layout 不可逆转**：废除 `.evo/` 存知识的全部假定；所有人类与 AI 资产存放于 13 个可见目录，`.pcos/` 仅存可忽略的运行态产物。
 3. **Multi-Mount 取代 1:1 重定向**：废除 `sharedEvoDir` 单字符串映射，全面升级为支持 Ring 0 + 多 Ring 1 Kits + 多 Ring 2 Packs（`ro` / `gated-rw`）+ Ring 3 Workspace 的层叠挂载表。
 4. **11 包严格 DAG 隔离（含 H12-A 向下依赖边）**：源码按 [`02-ARCHITECTURE.md`](02-ARCHITECTURE.md) 定义的 5 层严格无环 DAG 划分（`Pkg Layer 0` `contracts` → `Pkg Layer 1` `palace-fs`/`telemetry` → `Pkg Layer 2` `index-engine`/`anchor-ast`/`gatekeeper`/`runtime-exec`/`host-sync` → `Pkg Layer 3` `curator` [含向下边 `curator -> host-sync`] → `Pkg Layer 4` `mcp-server`/`cli` [含向下边 `mcp-server -> host-sync` 与 `mcp-server -> anchor-ast`]），CI 强制检测循环依赖与越层引用。
-5. **双跑验证与一次性切换清单（Q3-A / H7-A / H8-A）**：Phase 2 验收期支持新 `pcos_*` 与旧 `evo_*` / `eng-kb` 短期双跑对照验证（召回与门禁零回退）；验收达标后**一次性切换**至主力 `pcos_*`（5 工具）并停用旧 `evo-kernel` / `eng-kb`。**强制切换核查清单（5 项全绿）**：① 全局 `mcp_config.json` 切换为 `pcos`；② 全局 `hooks.json` 切换为模块化 `pcos-antigravity-hook`；③ `GEMINI.md` 全局指令切换至 `pcos_*` 协议；④ `feishu-agy-copilot` 只读 MCP 白名单同步更新为 `pcos_search`/`pcos_inspect`；⑤ `kb_asset_locate` 由核心 `AssetProvider` 承接、`kb_lookup_customer` 纳入 Phase 3 `kits/embedded-power-firmware` 排期。
+5. **双跑验证与一次性切换清单（Q3-A / H7-A / H8-A）**：Phase 2 验收期支持新 `pcos_*` 与旧 `evo_*` / `legacy-kb-mcp` 短期双跑对照验证（召回与门禁零回退）；验收达标后**一次性切换**至主力 `pcos_*`（5 工具）并停用旧 `evo-kernel` / `legacy-kb-mcp`。**强制切换核查清单（5 项全绿）**：① 全局 `mcp_config.json` 切换为 `pcos`；② 全局 `hooks.json` 切换为模块化 `pcos-antigravity-hook`；③ `GEMINI.md` 全局指令切换至 `pcos_*` 协议；④ `chat-copilot` 只读 MCP 白名单同步更新为 `pcos_search`/`pcos_inspect`；⑤ `kb_asset_locate` 由核心 `AssetProvider` 承接、`kb_lookup_customer` 纳入 Phase 3 `kits/embedded-power-firmware` 排期。
 
 ---
 
@@ -480,7 +480,7 @@ flowchart TD
 
 ### 7.3 四层自动化测试金字塔与全文档套件路线
 
-- **测试金字塔**：`Test Layer 1` 包内确定性单测（`packages/*/tests/`，`node:test`，零网络）→ `Test Layer 2` 跨包集成测试（`tests/integration/`：Multi-Mount、增量索引、Jowi Adapter、Gatekeeper、Meta-MCP）→ `Test Layer 3` 平台 E2E 测试（`tests/e2e/`：Windows PowerShell、Hook 拦截、实体镜像 `--check`）→ `Test Layer 4` 万级文档性能基准（`benchmarks/`）。
+- **测试金字塔**：`Test Layer 1` 包内确定性单测（`packages/*/tests/`，`node:test`，零网络）→ `Test Layer 2` 跨包集成测试（`tests/integration/`：Multi-Mount、增量索引、`legacy-kb` Adapter、Gatekeeper、Meta-MCP）→ `Test Layer 3` 平台 E2E 测试（`tests/e2e/`：Windows PowerShell、Hook 拦截、实体镜像 `--check`）→ `Test Layer 4` 万级文档性能基准（`benchmarks/`）。
 - **自顶向下全文档门禁**（导航见 [`docs/README.md`](README.md) 与 [`docs/07-DEVELOPMENT-PLAN.md`](07-DEVELOPMENT-PLAN.md)）：
   - `00-USER-PROFILE-AND-PREFERENCES.md`（已完成）→ `01-PRD.md`（**已冻结 v1.2**）→ `02-ARCHITECTURE.md`（S2 展开）→ `03-UX-INTERACTION.md`（S3 展开）→ `04-ENGINEERING-STANDARDS.md`（规范草案就绪，S3 冻结）→ `05-EVOKERNEL-MIGRATION-PLAN.md`（S3 立项冻结）→ `06-TEST-AND-ACCEPTANCE.md`（S3 立项冻结）→ `07-DEVELOPMENT-PLAN.md`（**S1–S18 执行总表与防漂移工作卡，已建立**）。
 
@@ -494,7 +494,7 @@ flowchart TD
 | :--- | :--- | :--- | :--- |
 | **Phase 0：考古摸底与基线定界** | **已完成** | 本机 6 大资产实盘核验、EvoKernel 痛点清算、[`00-USER-PROFILE-AND-PREFERENCES.md`](00-USER-PROFILE-AND-PREFERENCES.md) 落地、Monorepo 与 `palace-template/` 物理骨架创建。 | 全仓事实核验 100% 实证对齐、零虚构路径、0 断链。 |
 | **Phase 1：自顶向下蓝图对齐与契约冻结（S1 ~ S3）** | **进行中（S1 已完成）** | **S1 已完成**：冻结本 PRD v1.2（Q1~Q10 & H1~H12）、同步全仓文档与建立 `07-DEVELOPMENT-PLAN.md`。**S2–S3**：依次展开冻结 [`02-ARCHITECTURE.md`](02-ARCHITECTURE.md)、`schemas/*.schema.json`、[`03-UX-INTERACTION.md`](03-UX-INTERACTION.md)、[`04-ENGINEERING-STANDARDS.md`](04-ENGINEERING-STANDARDS.md)、`05-EVOKERNEL-MIGRATION-PLAN.md` 与 `06-TEST-AND-ACCEPTANCE.md`。 | 架构、交互、工程规范、迁移计划、验收矩阵及 6 份 JSON Schema 全部签字冻结。 |
-| **Phase 2：微内核 MVP、双库增量引擎与核心切换（S4 ~ S14）** | 未开始 | S4 执行 `git init` 与 Commit/600 行/DAG/密钥守卫脚本（H10-A）；按 DAG 编码 11 个 `@pcos/*` 包（受限 YAML、物理分库、`<5ms` 惰性增量双 FTS5、Jowi Adapter、`AssetProvider`、Gatekeeper、AST 按需验鲜、双脑 Librarian 原语、5 态动态演化、`HostAdapter` 抽象 + Antigravity 深度支持与模块化 `pcos-antigravity-hook`、Ring 3 实体镜像、Meta-MCP `pcos_*`）；实例化 Ring 0 个人主宫殿；双跑对照验收后执行 5 项切换清单一次性切至 `pcos_*`。 | 核心单测与 Windows E2E 100% 通过；Jowi 267 篇零改写挂载召回率 ≥95% 对齐 `eng-kb`；CI 600 物理行与 DAG 检查 0 违规；旧 `evo-kernel`/`eng-kb` 安全下线。 |
+| **Phase 2：微内核 MVP、双库增量引擎与核心切换（S4 ~ S14）** | 未开始 | S4 执行 `git init` 与 Commit/600 行/DAG/密钥守卫脚本（H10-A）；按 DAG 编码 11 个 `@pcos/*` 包（受限 YAML、物理分库、`<5ms` 惰性增量双 FTS5、`legacy-kb` Adapter、`AssetProvider`、Gatekeeper、AST 按需验鲜、双脑 Librarian 原语、5 态动态演化、`HostAdapter` 抽象 + Antigravity 深度支持与模块化 `pcos-antigravity-hook`、Ring 3 实体镜像、Meta-MCP `pcos_*`）；实例化 Ring 0 个人主宫殿；双跑对照验收后执行 5 项切换清单一次性切至 `pcos_*`。 | 核心单测与 Windows E2E 100% 通过；`employer-kb` 267 篇零改写挂载召回率 ≥95% 对齐 `legacy-kb-mcp`；CI 600 物理行与 DAG 检查 0 违规；旧 `evo-kernel`/`legacy-kb-mcp` 安全下线。 |
 | **Phase 3：全有环工作流、多宿主与云盘联邦、万级压测（S15 ~ S18）** | 未开始 | 落地 4 个内置 Ring 1 `kits/`（含新仓 Bootstrap SOP、有环 PRD⇄ADR、调研/学习套件、PDF/Office Extractor、`kb_lookup_customer` 微工具与 `deliverable-qa`）；基于 `HostAdapter` 扩展 Claude Code / Codex / Cursor / Windsurf（Q8-B）；接入个人非密级 `gdrive://` `fullText` 二级联邦检索（H3-A）；完成 10,000 篇基准压测与可选外部只读可视化壳评估（Q10-A）。 | 万级性能基准全线达标；多宿主 E2E 通过；端到端实测通过 1 个真实项目全周期闭环；发布 `v1.0.0` Milestone Tag。 |
 
 ### 8.2 可量化核心验收指标（North Star SLA）
@@ -507,7 +507,7 @@ flowchart TD
 | **冷启动无损重建** | 10,000 篇文档全量从纯文本无损重建 `.pcos/palace.db` 耗时 | **< 15 s** | `benchmarks/` 自动化压测 |
 | **零上下文税** | AI 冷启动 `L0` + 首轮 `L1` 召回总消耗 Token 上限 | **≤ 2,500 tokens**（与库总文档数无关，O(1)） | `tests/integration/` Token 预算仪 |
 | **冷启动 Git 上下文** | `scripts/git-context.mjs --brief`（300+ 提交 / 10+ Tag）耗时与体积 | **≤ 1,000 ms** 且严格受控于 **≤ 8,000 字符**预算内 | `scripts/git-context.mjs` 基准 |
-| **存量零破坏兼容** | 挂载 `D:\KnowledgeBase`（267 篇 Jowi）后源文件变更数 & 核心查询召回对齐度 | 源文件改写数 **= 0**；与原 `eng-kb` Top-5 召回重合率 **≥ 95%** | `tests/integration/` Jowi 夹具回归 |
+| **存量零破坏兼容** | 挂载 `${EMPLOYER_KB_ROOT}`（267 篇 `employer-kb`）后源文件变更数 & 核心查询召回对齐度 | 源文件改写数 **= 0**；与原 `legacy-kb-mcp` Top-5 召回重合率 **≥ 95%** | `tests/integration/` `legacy-kb` 夹具回归 |
 | **物理隔离与可逆性** | Ring 2 雇主 Pack 卸载后 Ring 0 残余引用数；偏好撤销延迟 | 残余引用 **= 0**；`pcos undo-pref` 耗时 **≤ 1 s** | `tests/e2e/` 隔离与回滚测试 |
 | **代码治理底线** | `packages/*/src/**` 与 `scripts/**` 超 600 物理行文件数；DAG 环数；跨根软链数 | 全部 **= 0** | CI 静态门禁 + Windows E2E |
 
@@ -527,18 +527,18 @@ flowchart TD
 - **影响范围**：`palace-template/` 目录规范、场景 B 工作流、Obsidian Dataview 视图设计。
 - `[x] 用户拍板：方案 A（已冻结）`
 
-#### Q2：个人终身主宫殿数据仓的落地策略（新建独立仓 vs. 原地改造 `D:\KnowledgeBase`）
+#### Q2：个人终身主宫殿数据仓的落地策略（新建独立仓 vs. 原地改造 `${EMPLOYER_KB_ROOT}`）
 
-- **核心矛盾**：`D:\KnowledgeBase` 现存 267 篇电力电子工程知识库（含雇主产品线强绑定内容），若直接原地改造为个人终身主仓，未来换工作极难物理剥离雇主资产。
-- **方案 A（已采纳）**：新建独立个人私有 Git 仓作为 **Ring 0 个人终身主宫殿**（由 `palace-template/` 初始化，零雇主密级）；将现有 `D:\KnowledgeBase` 原样作为 **Ring 2 Pack** 通过 Read-Time Schema Adapter 零改写挂载。
-- **已否决备选**：方案 B（原地重构 `D:\KnowledgeBase`，Git 历史难剥离雇主密级）。
+- **核心矛盾**：`${EMPLOYER_KB_ROOT}` 现存 267 篇电力电子工程知识库（含雇主产品线强绑定内容），若直接原地改造为个人终身主仓，未来换工作极难物理剥离雇主资产。
+- **方案 A（已采纳）**：新建独立个人私有 Git 仓作为 **Ring 0 个人终身主宫殿**（由 `palace-template/` 初始化，零雇主密级）；将现有 `${EMPLOYER_KB_ROOT}` 原样作为 **Ring 2 Pack** 通过 Read-Time Schema Adapter 零改写挂载。
+- **已否决备选**：方案 B（原地重构 `${EMPLOYER_KB_ROOT}`，Git 历史难剥离雇主密级）。
 - **影响范围**：`palace.yaml`、`00-USER-PROFILE` 迁移目标、Multi-Mount 首批验收场景。
 - `[x] 用户拍板：方案 A（已冻结）`
 
-#### Q3：新旧 MCP 切换策略（`pcos_*` vs. 现存 `evo_*` 与 `eng-kb`）
+#### Q3：新旧 MCP 切换策略（`pcos_*` vs. 现存 `evo_*` 与 `legacy-kb-mcp`）
 
-- **核心矛盾**：本机当前全局 `mcp_config.json` 已注册 `evo-kernel` 与 `eng-kb`，一步硬切有工作流中断风险，长期并行又会增加 Agent 工具选择混淆。
-- **方案 A（已采纳）**：Phase 2 验收期短期双跑对照验证（召回率与门禁零回退），验收达标后**一次性切换**为主力 `pcos_*`（5 工具）并停用旧 `evo-kernel` / `eng-kb` 服务；切换核查清单覆盖 `mcp_config.json`、`hooks.json` + 模块化 `pcos-antigravity-hook`、`GEMINI.md`、`feishu-agy-copilot` 白名单，以及 `kb_asset_locate`（入核）与 `kb_lookup_customer`（入 Phase 3 Kit）。
+- **核心矛盾**：本机当前全局 `mcp_config.json` 已注册 `evo-kernel` 与 `legacy-kb-mcp`，一步硬切有工作流中断风险，长期并行又会增加 Agent 工具选择混淆。
+- **方案 A（已采纳）**：Phase 2 验收期短期双跑对照验证（召回率与门禁零回退），验收达标后**一次性切换**为主力 `pcos_*`（5 工具）并停用旧 `evo-kernel` / `legacy-kb-mcp` 服务；切换核查清单覆盖 `mcp_config.json`、`hooks.json` + 模块化 `pcos-antigravity-hook`、`GEMINI.md`、`chat-copilot` 白名单，以及 `kb_asset_locate`（入核）与 `kb_lookup_customer`（入 Phase 3 Kit）。
 - **已否决备选**：方案 B（在微内核永久保留 `evo_*` 兼容别名）。
 - **影响范围**：`packages/mcp-server`、`packages/host-sync`、`docs/05-EVOKERNEL-MIGRATION-PLAN.md`、全局配置。
 - `[x] 用户拍板：方案 A（已冻结）`
@@ -614,8 +614,8 @@ flowchart TD
 | **H4** | 全生命周期 5 态动态演化与防僵化（升级 Q9） | `create`/`update`/`supersede`/`move`/`retire` 映射于现有 5 Meta-MCP；`expected_sha256` 乐观锁 + 写前快照 + 30 天 `.pcos/trash/` + 180 天衰变审计 + 偏好冲突三选一；三级 `editable`（`human-owned`/`agent-managed`/`generated`）；Ring 0 所有者可编辑/退役 `hard-invariant`；Ring 2 新增 `mode: gated-rw`。 | Phase 2 S5, S9, S12–S13 |
 | **H5** | PDF / Office 文档提取依赖边界 | 微内核 `packages/*` 严守零三方运行时依赖；PDF/Office 提取外置至 Ring 1 Extractor 微工具（`pcos_run`）或直接复用 Antigravity 原生多模态 `read_file`。 | Phase 2 S10 / Phase 3 S15 |
 | **H6** | 零依赖 Frontmatter 与配置解析 | `@pcos/palace-fs` 实现严格受限 YAML 子集解析器（标量、数组、2 层嵌套 Map、多行块 `|`/`>`），永久保持零三方运行时依赖。 | Phase 2 S5 |
-| **H7** | Antigravity Hook 重构与全量切换清单 | Phase 2 `@pcos/host-sync` 实现模块化 **`pcos-antigravity-hook`**（≤600 物理行/文件）替代现网 2,105 行 `evo_antigravity_hook.mjs`；切换时同步更新 `mcp_config.json`、`hooks.json`、`GEMINI.md` 与 `feishu-agy-copilot` 白名单。 | Phase 2 S11, S14 |
-| **H8** | 原 `eng-kb` 工具能力收口 | `kb_asset_locate` 吸收进核心 `AssetProvider` + `pcos_search`/`pcos_inspect`；`kb_lookup_customer` 归属 Phase 3 `kits/embedded-power-firmware` 作为 `pcos_run` 微工具。 | Phase 2 S5, S13 / Phase 3 S16 |
+| **H7** | Antigravity Hook 重构与全量切换清单 | Phase 2 `@pcos/host-sync` 实现模块化 **`pcos-antigravity-hook`**（≤600 物理行/文件）替代现网 2,105 行 `evo_antigravity_hook.mjs`；切换时同步更新 `mcp_config.json`、`hooks.json`、`GEMINI.md` 与 `chat-copilot` 白名单。 | Phase 2 S11, S14 |
+| **H8** | 原 `legacy-kb-mcp` 工具能力收口 | `kb_asset_locate` 吸收进核心 `AssetProvider` + `pcos_search`/`pcos_inspect`；`kb_lookup_customer` 归属 Phase 3 `kits/embedded-power-firmware` 作为 `pcos_run` 微工具。 | Phase 2 S5, S13 / Phase 3 S16 |
 | **H9** | 反巨石行数口径固化（细化 Q6-C） | 以物理总行数（`wc -l` / `ReadAllLines`）统计：软目标 ≤400 行、CI 硬上限 **600 物理行**、单函数 ≤50 行；作用域 `packages/*/src/**` 与 `scripts/**`；`tests/**` 豁免但按场景拆分。 | Phase 2 S4 |
 | **H10** | 宿主适配分期与 `git init` 时机（细化 Q8-B） | Phase 2 抽象 `HostAdapter` 并深度实现 Antigravity + Ring 3 实体镜像；`Personal Cognitive OS` 仓库 **`git init` 推迟至 Phase 2 S4** 随 `.githooks/` 同期落地。 | Phase 2 S4, S11 / Phase 3 S17 |
 | **H11** | 零独立后台常驻守护进程 | 严禁常驻后台守护进程；在 MCP 启动/查询及 Antigravity `PreInvocation` hook 中执行 `<5ms` 惰性 `mtime/sha256` 增量检测（会话内可选轻量 `fs.watch`）。 | Phase 2 S6, S11 |

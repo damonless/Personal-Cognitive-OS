@@ -171,7 +171,7 @@ S4 落地的零依赖脚本 `scripts/check-file-limits.mjs` 执行以下 4 项�
 | 层级 | 目录位置 | 运行器与环境约束 | 核心覆盖范围 |
 | :--- | :--- | :--- | :--- |
 | **Test Layer 1（包内单测）** | `packages/*/tests/*.test.ts` | `node --test`，零网络、零外部盘依赖、内存/临时目录隔离 | `PCOS-YAML-1.0` 解析、Auto-Hydration、双库 DDL、词法掩码、各 Gate 中间件、沙盒超时 |
-| **Test Layer 2（跨包集成）** | `tests/integration/*.test.ts` | `node --test`，挂载受控夹具与只读 `D:\KnowledgeBase`（可选环境开关） | Multi-Mount 冲突裁决、Jowi Schema Adapter 零改写投影、双 FTS5 + `<3` CJK、Meta-MCP 5 工具切片 |
+| **Test Layer 2（跨包集成）** | `tests/integration/*.test.ts` | `node --test`，挂载受控夹具与只读 `${EMPLOYER_KB_ROOT}`（可选环境开关） | Multi-Mount 冲突裁决、`legacy-kb` Schema Adapter 零改写投影、双 FTS5 + `<3` CJK、Meta-MCP 5 工具切片 |
 | **Test Layer 3（E2E 与平台）** | `tests/e2e/*.test.ts` | 真实子进程调用 `pcos` CLI 与 Git Hooks（Win + POSIX 双跑） | PowerShell `--json`、`.githooks/commit-msg` 拦截、`pre-push` 守卫、Ring 3 实体镜像 `--check`、1 秒偏好回滚 |
 | **Test Layer 4（万级基准）** | `benchmarks/*.mjs` | 固定种子生成 10,000 篇模拟宫殿（P95 统计） | 增量更新 `≤50ms`、惰性检测 `<5ms`、双 FTS5 `≤100ms`、冷重建 `<15s`、`L0+L1 ≤2,500 tokens` |
 
@@ -209,5 +209,5 @@ S4 落地的零依赖脚本 `scripts/check-file-limits.mjs` 执行以下 4 项�
   PCOS Milestone v0.5.0 — Phase 2 Microkernel MVP & Cutover
   Architecture: 11-package DAG complete; dual SQLite (palace.db + telemetry.db)
   Key-Shifts: [cutover-5-items] switched global MCP/Hooks/GEMINI.md to pcos_*
-  Active-Invariants: [600-line-ceiling], [zero-cross-root-symlink], [ro-jowi-mount]
+  Active-Invariants: [600-line-ceiling], [zero-cross-root-symlink], [ro-employer-mount]
   ```

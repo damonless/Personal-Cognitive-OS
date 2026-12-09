@@ -28,7 +28,7 @@ editable: human-owned
 1. **双平面解耦**：记忆宫殿存储面（纯文本 Markdown + YAML）与认知微内核面（`@pcos/*`）通过 6 份 `schemas/*.schema.json` 契约通信；内核整体可重写而不损伤任何知识资产。
 2. **术语正交**：继承与挂载层级独占 **`Ring 0 ~ Ring 3`**；渐进披露深度独占 **`L0 / L1 / L2`**。
 3. **物理分库铁律**：`.pcos/palace.db`（100% 可从 Markdown 无损重建的纯检索索引与图谱）与 `.pcos/telemetry.db`（召回审计、门禁拦截、写前快照与偏好 1 秒撤销链表）物理分库，严禁混表。
-4. **零全量重读与零常驻守护进程（H11-A）**：废弃 EvoKernel `syncFromDisk()` 全量扫描与 Jowi 全量 `DROP TABLE`；在 MCP 启动/查询及 Antigravity `PreInvocation` hook 中执行 **`<5ms` 惰性 `mtime/size` + SHA-256 增量检测**与单文档原子 `UPSERT/DELETE`（会话内可选轻量 `fs.watch`）。
+4. **零全量重读与零常驻守护进程（H11-A）**：废弃 EvoKernel `syncFromDisk()` 全量扫描与 `legacy-kb` 全量 `DROP TABLE`；在 MCP 启动/查询及 Antigravity `PreInvocation` hook 中执行 **`<5ms` 惰性 `mtime/size` + SHA-256 增量检测**与单文档原子 `UPSERT/DELETE`（会话内可选轻量 `fs.watch`）。
 5. **配置双轨隔离与多后端冷资产（Q7 / H3-A）**：`palace.yaml`（Git 跟踪，声明逻辑挂载槽位、`mode: ro | gated-rw`、Schema 版本、`schema_adapters` 与 `asset_policy`）与 `.pcos/local.yaml`（Git 忽略，映射本机物理路径与 `${ASSETS_ROOT}`）严格分离；雇主资产硬锁 `local://${ASSETS_ROOT}` / `feishu://`，个人非密级支持 `gdrive://` 带外传输与 Phase 3 `fullText` 二级联邦搜索。
 6. **Windows 确定性约束**：Ring 3 代码仓规则/套件分发强制采用「确定性实体镜像 + `--check` 漂移校验」，严禁跨根 symlink/Junction（规避 Antigravity `language_server` `filterConfinedDiscoveredPaths` 限制）。
 7. **防巨石拓扑与零三方依赖（H5-A / H6-A / H9-A / H12-A）**：11 个 `@pcos/*` 包组成严格有向无环图（DAG），禁止跨层逆向引用与循环依赖；`packages/*/src/**` 与 `scripts/**` 严守 **600 物理行 CI 硬上限（软目标 ≤400 行 / 单函数 ≤50 行）**；微内核零三方运行时依赖（Node `>= 22.5` ESM、`node:sqlite`、`node:test`；`@pcos/palace-fs` 内置 `PCOS-YAML-1.0` 解析器；PDF/Office 提取外置 Ring 1 Extractor 或原生多模态 `read_file`）。
@@ -131,7 +131,7 @@ Scalar      := QuotedString | Boolean | Number | Null | UnquotedString ;
 | 原 `palace.yaml` 嵌套路径 | 原深度 | S2 收敛后结构 | 收敛后 Map 深度 | 解析器合规性 |
 | :--- | :---: | :--- | :---: | :--- |
 | `asset_roots.ASSETS_ROOT.*` | 3 层 Map | `asset_roots: [{ id: ASSETS_ROOT, description, required }]` + 顶层 `asset_policy`（1 层 Map） | 1 层（对象数组项） | ✅ 100% 兼容 |
-| `mounts[].schema_adapter.value_maps.editable.*` | 5 层嵌套 | `mounts[].schema_adapter_ref: jowi-v1` → 顶层 `schema_adapters.jowi-v1`（2 层 Map）+ `value_maps: ["field:from=to"]`（标量数组） | 2 层（无数组内嵌 Map） | ✅ 100% 兼容 |
+| `mounts[].schema_adapter.value_maps.editable.*` | 5 层嵌套 | `mounts[].schema_adapter_ref: legacy-kb-v1` → 顶层 `schema_adapters.legacy-kb-v1`（2 层 Map）+ `value_maps: ["field:from=to"]`（标量数组） | 2 层（无数组内嵌 Map） | ✅ 100% 兼容 |
 | `core-frontmatter` `ext.<pack_id>.*` | 2 层 Map | `ext`（1 层）→ `<pack_id>`（2 层标量/标量数组） | ≤ 2 层 | ✅ 100% 兼容 |
 
 #### 3.1.3 Multi-Mount、全限定寻址与冲突机械裁决
@@ -147,7 +147,7 @@ Scalar      := QuotedString | Boolean | Number | Null | UnquotedString ;
 | :--- | :--- | :--- | :--- |
 | **`human-owned`** | 自由编辑 | 禁静默覆写；仅允许提议至 `05-Inbox/` 或获人类显式确认并带 `expected_sha256` 更新 | `10-Self/` 原则、冻结 PRD、手写笔记 |
 | **`agent-managed`** | 随时接管 | 允许按 5 态演化 + Gatekeeper + `expected_sha256` + 写前快照更新 | `70-Projects/` 记忆卡、`80-Domains/` 摘要卡 |
-| **`generated`** | 禁手写孤立事实 | 允许内核幂等重建覆盖（仍记录快照） | `00-Atlas/` 统计 MOC、Jowi `auto-generated` 投影卡 |
+| **`generated`** | 禁手写孤立事实 | 允许内核幂等重建覆盖（仍记录快照） | `00-Atlas/` 统计 MOC、`legacy-kb` `auto-generated` 投影卡 |
 
 #### 3.1.4 Core 6 Auto-Hydration 降级算法与 Read-Time Schema Adapter
 - **Auto-Hydration（仅用于只读索引；Agent 写入与 Curator 晋升禁用）**：
@@ -157,8 +157,8 @@ Scalar      := QuotedString | Boolean | Number | Null | UnquotedString ;
   4. `status` 缺失 → `inbox`；`updated` 缺失 → 文件 `stat.mtime` 转 ISO-8601；
   5. `summary` 缺失 → 剥离 Frontmatter、标题行与代码块后的首段纯文本截断至 120 字符；
   6. `editable` 缺失 → 默认 `human-owned`，保护人类手写笔记不被 Agent 误覆写。
-- **Read-Time Schema Adapter（Jowi `D:\KnowledgeBase` 267 篇零改写投影）**：
-  基于实盘 [`D:\KnowledgeBase\_config\schema.yaml`](file:///D:/KnowledgeBase/_config/schema.yaml)（必填 7 字段 `id/type/product/source_type/source_uri/editable/tags` + 11 可选字段 + 2 种 `editable` 枚举），读时按 `schema_adapters.jowi-v1` 执行内存投影：**保留原始 `type` 至 `ext.embedded_power.raw_type`**，将 `value_maps`（如 `editable:auto-generated=generated`）映射至 Core 6 标准枚举，`status` 优先保留原值再回退 `active`，`source_uri` 映射入 `asset_refs`（按 `visibility: employer` 校验合法性），其余领域字段收拢至 `ext.embedded_power.*`，**源文件写入字节数 = 0**。
+- **Read-Time Schema Adapter（`employer-kb` `${EMPLOYER_KB_ROOT}` 267 篇零改写投影）**：
+  基于实盘 `${EMPLOYER_KB_ROOT}/_config/schema.yaml`（必填 7 字段 `id/type/product/source_type/source_uri/editable/tags` + 11 可选字段 + 2 种 `editable` 枚举），读时按 `schema_adapters.legacy-kb-v1` 执行内存投影：**保留原始 `type` 至 `ext.embedded_power.raw_type`**，将 `value_maps`（如 `editable:auto-generated=generated`）映射至 Core 6 标准枚举，`status` 优先保留原值再回退 `active`，`source_uri` 映射入 `asset_refs`（按 `visibility: employer` 校验合法性），其余领域字段收拢至 `ext.embedded_power.*`，**源文件写入字节数 = 0**。
 
 #### 3.1.5 Windows 原子写、多后端 `AssetProvider` 与 30 天回收站
 - **原子写协议**：写入同目录临时文件 `<target>.pcos-tmp-<pid>-<rand>` → `fsync` → 校验磁盘目标 `sha256 === expected_sha256`（新建时确认目标不存在）→ `rename` 覆盖；针对 Windows 杀毒软件/Obsidian 瞬时文件锁（`EPERM`/`EBUSY`/`EACCES`），执行最多 5 次指数退避重试（10/20/40/80/160ms）。
@@ -346,7 +346,7 @@ CREATE INDEX IF NOT EXISTS idx_pref_history_ts ON pref_history(ts DESC);
 3. `confidentiality-gate`：校验 `visibility === "employer"` 时 `asset_refs` 严禁出现 `gdrive://`，且严禁将雇主标记内容写入 Ring 0 `10-Self/`。
 4. `security-secrets-gate`：匹配高危 Shell 命令（如 `rm -rf /`、`git commit --no-verify`）与 API Key/Token/私钥正则。
 5. `redos-gate`：对规则/微工具内提交的正则表达式执行静态嵌套量词与回溯复杂度扫描，阻断灾难性回溯。
-6. `abstraction-gate`（**Gate 1.5 防伪抽象**）：对目标为 `90-Capabilities/`、`kits/` 或 `80-Domains/` 通用规则的写入，拦截具体产品型号（如 `3KU`/`12KU`）、裸业务阈值与具体代码符号名，强制参数化或下沉至 Ring 3 `70-Projects/`。
+6. `abstraction-gate`（**Gate 1.5 防伪抽象**）：对目标为 `90-Capabilities/`、`kits/` 或 `80-Domains/` 通用规则的写入，拦截具体产品型号（如 `INV-X100`/`UPS-X200`）、裸业务阈值与具体代码符号名，强制参数化或下沉至 Ring 3 `70-Projects/`。
 7. `evidence-lock-gate`：校验已有文件修改的 `expected_sha256` 乐观锁与代码记忆卡的实测验证依据字段。
 8. `snapshot-guard`：写入前强制落盘 `write_snapshots` 原子回滚点，返回 `snapshot_id`。
 

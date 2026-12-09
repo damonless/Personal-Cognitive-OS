@@ -69,11 +69,11 @@ test('validatePalaceManifest and validateLocalBinding enforce gated-rw and bound
     },
     mounts: [
       {
-        id: 'jowi',
+        id: 'employer-kb',
         ring: 'ring-2',
         mode: 'ro',
         enabled: true,
-        local_binding_key: 'jowi_root',
+        local_binding_key: 'employer_kb_root',
         visibility: 'employer',
       },
     ],
@@ -115,8 +115,8 @@ test('validatePalaceManifest and validateLocalBinding enforce gated-rw and bound
   const localBinding = validateLocalBinding({
     schema_version: 1,
     machine_id: 'win-dev-01',
-    bindings: { ASSETS_ROOT: 'D:/Assets' },
-    host_targets: { antigravity: 'C:/Users/demo/.gemini/GEMINI.md' },
+    bindings: { ASSETS_ROOT: '/var/tmp/assets' },
+    host_targets: { antigravity: '/var/tmp/demo/.gemini/GEMINI.md' },
   });
   assert.equal(localBinding.ok, true);
 });

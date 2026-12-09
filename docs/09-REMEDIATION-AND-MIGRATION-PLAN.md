@@ -85,13 +85,13 @@ editable: human-owned
 - `npm.cmd run check:commits`：**OK（全部提交 100% 符合 Agent-Native Commit 协议）**
 - `node benchmarks/run-sla-benchmarks.mjs --self-test`（`docs=300, warmup=3, N=20`）：连续 3 次 **PASS（7/7 SLAs met，SLA-2 P95 = 2.904~3.222 ms）**
 
-### 3.2 私有 Ring 0 宫殿迁移对账与独立运行实证（`Personal-Palace` `9603af4` → `2a42806`）
+### 3.2 私有 Ring 0 宫殿迁移对账与独立运行实证（`Ring-0-Palace` `9603af4` → `2a42806`）
 
 > 以下仅记录脱敏量化对账统计，具体项目路径与详细逐条账本仅保存在本地 gitignored `.pcos/migration/` 目录中。
 
 | 资产轨道 | 源基线数量 | 迁移落点与处置结论 | 验证结果 |
 | :--- | :--- | :--- | :--- |
-| **旧外部临时知识库** | 267 `.md` + 3 `.yaml` + 11 `.py` | 261 篇经 `jowi-v1` Schema Adapter 转为原生 Ring 0 Core 6（保留 `ext` 元数据与 `local://${ASSETS_ROOT}` 冷资产映射）入 `80-Domains/`；4 份模板入 `95-Templates/`；2 `.md` + 3 `.yaml` + 11 `.py` 分类归档入 `90-Capabilities/` 与 `99-Archive/`；外部 `mounts` 已清空解绑 | 6 组黄金回归（`<3` 字短词、长子串、代码符号、客户查询微工具、L2 章节切片、冷资产定位）脱离旧库 100% 命中 |
+| **旧外部临时知识库** | 267 `.md` + 3 `.yaml` + 11 `.py` | 261 篇经 `legacy-kb-v1` Schema Adapter 转为原生 Ring 0 Core 6（保留 `ext` 元数据与 `local://${ASSETS_ROOT}` 冷资产映射）入 `80-Domains/`；4 份模板入 `95-Templates/`；2 `.md` + 3 `.yaml` + 11 `.py` 分类归档入 `90-Capabilities/` 与 `99-Archive/`；外部 `mounts` 已清空解绑 | 6 组黄金回归（`<3` 字短词、长子串、代码符号、客户查询微工具、L2 章节切片、冷资产定位）脱离旧库 100% 命中 |
 | **9 个 `.evo` 源记忆** | 152 篇（个人/活跃项目 + 历史项目 + FW-1~FW-5） | 100 篇活跃记忆入对应 `70-Projects/<slug>/memories/` 与 `80-Domains/`（其中 **77 篇实盘 AST 重锚为 `fresh`**）；50 篇旧内核历史记忆 + 2 篇停用记忆归档入 `99-Archive/`，并提炼 1 篇常青工程复盘卡入 `80-Domains/` | 152/152 零丢失；跨仓 `pcos_inspect` 抽检多仓锚点 100% `fresh` |
 | **9 个 `.evo` 源规则 / 技能 / 工具** | 51 规则 / 20 技能 / 21 工具 + 扩展索引脚本 | 去重后落地 **29 活跃 + 4 归档规则**（1 份自动生成摘要标为由 PCOS 替代）、**10 活跃 + 1 归档技能**、**11 唯一微工具**与扩展脚本（大 JSON 压缩至 `1,605 KB ≤ 2MB` 合规入 Git） | 100% 去重归档，零丢失 |
 | **显式偏好与宫殿骨架** | 14 骨架 README + 首页 + 模板 + 新增计划书偏好 | 补齐 14 份 README Frontmatter、落地 `00-Atlas/Home.md` 四宫格与 4 套件全启用；新偏好经 `explicit_preference` 同步宿主并记录 1 秒撤销 ID | `pcos doctor --fix` 实测 **100/100**（`489` 篇索引、`0` 断链、`0` 过期锚点、`0` 重复、`0` 跳过错误）；实时 `pcos_propose`→`pcos_search`→`pcos_curate retire` 闭环通过；热探针 `1.866 ms < 5 ms`；`pre-push-guard` 570 文件 0 错并已推送 `origin/main`（`9603af4`） |
@@ -104,9 +104,9 @@ editable: human-owned
 
 以下旧目录已与 PCOS 主宫殿彻底解绑，但遵循安全可逆原则**暂未删除**，待用户在 Obsidian 中浏览并确认日常对话沉淀与回忆正常后按需清理：
 1. 原外部临时知识库目录（全部 267 `.md` + 配置/脚本已原生迁入私有宫殿并推送远端）；
-2. `EvoKernel` 旧源码仓与 `C:\Users\Administrator\.evo\global`；
+2. `EvoKernel` 旧源码仓与 `${HOME}/.evo/global`；
 3. 各项目代码仓下历史 `.evo/` 目录（`FW-1 ~ FW-5` 及 3 个个人仓）；
-4. `C:\Users\Administrator\.gemini\config\evo_antigravity_hook.mjs` 与 `.gemini\backups\`。
+4. `${HOME}/.gemini/config/evo_antigravity_hook.mjs` 与 `.gemini/backups/`。
 
 ### 4.2 回滚预案
 

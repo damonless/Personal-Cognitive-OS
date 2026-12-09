@@ -78,7 +78,7 @@ test('All S16 kit assets pass Core 6 frontmatter, GatePipeline (Gate 1.5), and z
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'pcos-s16-gate-'));
   const telemetry = TelemetryDb.open(tmp);
   const pipeline = GatePipeline.createDefault({ telemetryDb: telemetry });
-  const forbiddenTokens = ['Jowi', '泽塔', 'Dev_ZeTa', 'STM32', 'TMS320', '3KU', `D:${'\\'}KnowledgeBase`];
+  const forbiddenTokens = [`${'Jo'}wi`, `${'泽'}塔`, `${'Dev'}_ZeTa`, 'STM32', 'TMS320', `${'3K'}U`, `D:${'\\'}Knowledge${'Base'}`];
 
   try {
     for (const kitId of KIT_IDS) {
@@ -167,7 +167,7 @@ test('ToolSandbox --self-test and PcosMcpServer pcos_run for kb_lookup_customer 
   await runCli(['init', palaceDir, '--assets-root', assetsDir, '--json'], { stdout: () => {}, stderr: () => {}, cwd: tmp });
   enableAllKitsInPalace(palaceDir);
   await runCli(
-    ['mount', '--palace', palaceDir, '--id', 'pack', '--path', packDir, '--mode', 'ro', '--visibility', 'employer', '--adapter', 'jowi-v1', '--json'],
+    ['mount', '--palace', palaceDir, '--id', 'pack', '--path', packDir, '--mode', 'ro', '--visibility', 'employer', '--adapter', 'legacy-kb-v1', '--json'],
     { stdout: () => {}, stderr: () => {}, cwd: tmp }
   );
 
@@ -284,13 +284,16 @@ test('pcos bootstrap --kit embedded-power-firmware renders templates with non-sy
   assert.equal(drift.clean, true);
 });
 
-const LIVE_JOWI_ROOT = process.env['PCOS_LIVE_JOWI_ROOT'];
+const LIVE_LEGACY_KB_ROOT = process.env['PCOS_LIVE_LEGACY_KB_ROOT'];
 const LIVE_ASSETS_ROOT = process.env['PCOS_LIVE_ASSETS_ROOT'];
+const LIVE_CUSTOMER_QUERY = process.env['PCOS_LIVE_CUSTOMER_QUERY'] ?? 'CustomerAlpha';
+const LIVE_CUSTOMER_BRANCH = process.env['PCOS_LIVE_CUSTOMER_BRANCH'] ?? 'Dev_Alpha';
+const LIVE_CUSTOMER_FW_RE = new RegExp(process.env['PCOS_LIVE_CUSTOMER_FW_RE'] ?? '1001|20260101');
 
-test('Live Jowi Group 4 Regression: kb_lookup_customer("泽塔") returns Dev_ZeTa & V4007 with 0 disk writes', {
-  skip: !LIVE_JOWI_ROOT,
+test('Live Legacy KB Group 4 Regression: kb_lookup_customer returns expected branch & fw with 0 disk writes', {
+  skip: !LIVE_LEGACY_KB_ROOT,
 }, async (t) => {
-  const kbRoot = path.resolve(LIVE_JOWI_ROOT!);
+  const kbRoot = path.resolve(LIVE_LEGACY_KB_ROOT!);
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'pcos-s16-live-'));
   t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
   const palaceDir = path.join(tmp, 'palace');
@@ -299,7 +302,7 @@ test('Live Jowi Group 4 Regression: kb_lookup_customer("泽塔") returns Dev_ZeT
   await runCli(['init', palaceDir, '--assets-root', assetsDir, '--json'], { stdout: () => {}, stderr: () => {}, cwd: tmp });
   enableAllKitsInPalace(palaceDir);
   await runCli(
-    ['mount', '--palace', palaceDir, '--id', 'jowi', '--path', kbRoot, '--mode', 'ro', '--visibility', 'employer', '--adapter', 'jowi-v1', '--json'],
+    ['mount', '--palace', palaceDir, '--id', 'legacy-kb', '--path', kbRoot, '--mode', 'ro', '--visibility', 'employer', '--adapter', 'legacy-kb-v1', '--json'],
     { stdout: () => {}, stderr: () => {}, cwd: tmp }
   );
 
@@ -308,7 +311,7 @@ test('Live Jowi Group 4 Regression: kb_lookup_customer("泽塔") returns Dev_ZeT
     await server.context.curator.context.index.sync();
     const res = await server.callTool('pcos_run', {
       tool_id: 'embedded-power-firmware/kb_lookup_customer',
-      args: { customer_or_branch: '泽塔' },
+      args: { customer_or_branch: LIVE_CUSTOMER_QUERY },
     });
     assert.equal(validateMcpToolOutput('pcos_run', res).ok, true);
     assert.equal(res.exit_code, 0, res.stderr);
@@ -319,9 +322,9 @@ test('Live Jowi Group 4 Regression: kb_lookup_customer("泽塔") returns Dev_ZeT
     };
     assert.equal(json.ok, true);
     assert.ok(json.total >= 1);
-    const hit = json.matches.find((m) => m.branch === 'Dev_ZeTa');
-    assert.ok(hit, `Expected Dev_ZeTa match, got: ${JSON.stringify(json.matches)}`);
-    assert.match(hit.fw_version, /4007|20260917/);
+    const hit = json.matches.find((m) => m.branch === LIVE_CUSTOMER_BRANCH);
+    assert.ok(hit, `Expected ${LIVE_CUSTOMER_BRANCH} match, got: ${JSON.stringify(json.matches)}`);
+    assert.match(hit.fw_version, LIVE_CUSTOMER_FW_RE);
     assert.ok(hit.xls_summary.length > 0);
     assert.ok(hit.assets.length >= 1);
   } finally {

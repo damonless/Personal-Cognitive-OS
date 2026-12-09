@@ -14,4 +14,4 @@
 | :--- | :--- | :--- | :--- |
 | [`0000`](0000-template.md) | ADR 标准模板（含 `caused_by` 回流协议） | `active` | 模板 |
 
-*注：[`../01-PRD.md`](../01-PRD.md)（v1.2）已冻结；首批正式 ADR（如微内核分包、物理分库、Visible Layout、受限 YAML 嵌套边界与 Jowi Adapter）将于 Phase 1 S2 随 [`../02-ARCHITECTURE.md`](../02-ARCHITECTURE.md) 展开同步落盘编号。*
+*注：[`../01-PRD.md`](../01-PRD.md)（v1.2）已冻结；首批正式 ADR（如微内核分包、物理分库、Visible Layout、受限 YAML 嵌套边界与 `legacy-kb` Adapter）将于 Phase 1 S2 随 [`../02-ARCHITECTURE.md`](../02-ARCHITECTURE.md) 展开同步落盘编号。*

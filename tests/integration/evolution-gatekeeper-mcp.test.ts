@@ -369,7 +369,7 @@ test('Gatekeeper 8-stage blocks create 0 snapshots and AST freshness tracks fres
         updated: '2026-12-03',
         summary: 'Leaks concrete product',
       },
-      body: 'Always configure STM32G473 timer first.\n',
+      body: 'Always configure INV-X100 timer first.\n',
     });
     assert.equal(g15.status, 'rejected');
     assert.equal(g15.error?.code, 'PCOS_ERR_GATE_1_5_ABSTRACTION');

@@ -42,12 +42,12 @@ test('loadPalaceConfig merges palace.yaml, .pcos/local.yaml, and localOverrideJs
   const manifestRaw = fs
     .readFileSync(path.join(palaceDir, 'palace.yaml'), 'utf8')
     .replace(
-      'enabled: false\n    local_binding_key: jowi_kb_path\n    visibility: employer\n    schema_adapter_ref: jowi-v1',
+      'enabled: false\n    local_binding_key: employer_kb_path\n    visibility: employer\n    schema_adapter_ref: legacy-kb-v1',
       [
         'enabled: true',
-        '    local_binding_key: jowi_kb_path',
+        '    local_binding_key: employer_kb_path',
         '    visibility: employer',
-        '    schema_adapter_ref: jowi-v1',
+        '    schema_adapter_ref: legacy-kb-v1',
         '  - id: field-rw',
         '    ring: ring-2',
         '    mode: gated-rw',
@@ -68,7 +68,7 @@ test('loadPalaceConfig merges palace.yaml, .pcos/local.yaml, and localOverrideJs
       'schema_version: 1',
       'machine_id: dev-win',
       'bindings:',
-      `  jowi_kb_path: "${ring2Dir.replace(/\\/g, '\\\\')}"`,
+      `  employer_kb_path: "${ring2Dir.replace(/\\/g, '\\\\')}"`,
       `  rw_kb_path: "${ring2RwDir.replace(/\\/g, '\\\\')}"`,
     ].join('\n'),
     'utf8'
@@ -87,13 +87,13 @@ test('loadPalaceConfig merges palace.yaml, .pcos/local.yaml, and localOverrideJs
     doc_id: 'my-pref',
     doc_key: 'ring0:my-pref',
   });
-  assert.deepEqual(cfg.registry.qualifyDocId('employer-eng-kb-example:card-1'), {
-    mount_id: 'employer-eng-kb-example',
+  assert.deepEqual(cfg.registry.qualifyDocId('employer-kb-example:card-1'), {
+    mount_id: 'employer-kb-example',
     doc_id: 'card-1',
-    doc_key: 'employer-eng-kb-example:card-1',
+    doc_key: 'employer-kb-example:card-1',
   });
 
-  const roMount = cfg.registry.get('employer-eng-kb-example');
+  const roMount = cfg.registry.get('employer-kb-example');
   assert.throws(
     () => cfg.registry.assertMountWritable(roMount, 'any.md'),
     (err) => isPcosError(err) && err.code === 'PCOS_ERR_MOUNT_READONLY'

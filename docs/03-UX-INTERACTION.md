@@ -55,7 +55,7 @@ editable: human-owned
 
 ```markdown
 ## 1. 活跃挂载与系统状态（Ring 0 ~ Ring 3）
-> 运行 `pcos stats --json` 或由 Curator 周期刷新摘要；Ring 2 雇主包（如 `jowi`）仅以 `ro` / `gated-rw` 逻辑挂载。
+> 运行 `pcos stats --json` 或由 Curator 周期刷新摘要；Ring 2 雇主包（如 `employer-kb`）仅以 `ro` / `gated-rw` 逻辑挂载。
 
 ## 2. 活跃项目活态枢纽（70-Projects）
 ```dataview
@@ -186,10 +186,10 @@ LIMIT 15
 **单篇人类投喂标准 4 行编目单（默认展示，1 行确认即可上架）**：
 
 ```text
-📄 [编目单] 操作：create → 50-Research/stm32g4-hrtim-errata.md
-🏷️ 元数据：type=research | visibility=employer | tags=[stm32g4, hrtim, errata] | asset_refs=[local://${ASSETS_ROOT}/datasheets/stm32g4-errata.pdf]
-📝 摘要：汇总 STM32G474 HRTIM 高精度定时器已知勘误与死区寄存器规避条件（≤120字）。
-🔗 查重与双链：未命中重复卡（最高相似 0.42）| 建议 links=[jowi:inv-3ku-hrtim] — 回复 [Y] 确认上架 / [E] 修改目标或标签 / [N] 取消
+📄 [编目单] 操作：create → 50-Research/mcu-x-hrtim-errata.md
+🏷️ 元数据：type=research | visibility=employer | tags=[mcu-x, hrtim, errata] | asset_refs=[local://${ASSETS_ROOT}/datasheets/mcu-x-errata.pdf]
+📝 摘要：汇总 MCU-X HRTIM 高精度定时器已知勘误与死区寄存器规避条件（≤120字）。
+🔗 查重与双链：未命中重复卡（最高相似 0.42）| 建议 links=[legacy-kb:model-x-hrtim] — 回复 [Y] 确认上架 / [E] 修改目标或标签 / [N] 取消
 ```
 
 - **多篇批量投喂**：改用紧凑 4 列 Markdown 表格（`序号 | 动作与目标路径 | type/tags/visibility | summary (≤60字)`），用户回复 `Y` 或 `Y 1,3; E 2->80-Domains/` 一次性完成批处理。

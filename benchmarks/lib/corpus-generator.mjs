@@ -31,14 +31,14 @@ const RING0_CONTENT_ZONES = [
 ];
 
 const NEEDLE_DOCS = [
-  { id: 'needle-cjk2-leoch', title: '理士蓄电池选型笔记', summary: '理士 12V 蓄电池浮充参数与温度补偿记录。', tags: ['battery', '理士'], body: '理士蓄电池在备电系统中的均充与浮充曲线测试记录。' },
+  { id: 'needle-cjk2-cell', title: '电芯选型笔记', summary: '电芯 12V 蓄电池浮充参数与温度补偿记录。', tags: ['battery', '电芯'], body: '电芯蓄电池在备电系统中的均充与浮充曲线测试记录。' },
   { id: 'needle-cjk2-fan', title: '风扇调速曲线校验', summary: '风扇 PWM 占空比与温升闭环控制基准。', tags: ['thermal', '风扇'], body: '风扇在不同负载率下的噪声与风量实测记录。' },
   { id: 'needle-cjk2-bus', title: '母线稳压阈值说明', summary: '直流母线过压与欠压保护阈值标定记录。', tags: ['power', '母线'], body: '母线电压采样滤波时间常数与软启动斜率说明。' },
   { id: 'needle-cjk3-sps', title: '辅源激活时序分析', summary: '辅源激活瞬间浪涌电流与欠压锁定排查。', tags: ['sps', '辅源激活'], body: '辅源激活阶段控制芯片供电建立时序与示波器波形核验。' },
   { id: 'needle-cjk3-cap', title: '母线电容寿命评估', summary: '母线电容纹波电流与 ESR 温升加速寿命模型。', tags: ['capacitor', '母线电容'], body: '母线电容并联均流与电解液干涸降额曲线。' },
   { id: 'needle-cjk3-therm', title: '热管理风道仿真', summary: '高功率密度机箱热管理风道与散热器优化。', tags: ['thermal', '热管理'], body: '热管理传感器布局与降额保护点校准。' },
-  { id: 'needle-sym-cbus', title: 'Fault-01 cBusSoftFault Root Cause', summary: 'Diagnose cBusSoftFault trigger during soft-start ramp.', tags: ['fault', 'cBusSoftFault'], body: 'Verify ADC offset before clearing cBusSoftFault state flag.' },
-  { id: 'needle-sym-lcd70', title: 'LCD-70 Alarm Handling Guide', summary: 'Recover LCD-70 battery SPS alarm under cold start.', tags: ['alarm', 'LCD-70'], body: 'Check auxiliary supply rail when LCD-70 persists past 500ms.' },
+  { id: 'needle-sym-cbus', title: 'Fault-01 busSoftFaultFlag Root Cause', summary: 'Diagnose busSoftFaultFlag trigger during soft-start ramp.', tags: ['fault', 'busSoftFaultFlag'], body: 'Verify ADC offset before clearing busSoftFaultFlag state flag.' },
+  { id: 'needle-sym-err70', title: 'ERR-70 Alarm Handling Guide', summary: 'Recover ERR-70 battery SPS alarm under cold start.', tags: ['alarm', 'ERR-70'], body: 'Check auxiliary supply rail when ERR-70 persists past 500ms.' },
   { id: 'needle-sym-sync', title: 'SyncEngineController State Machine', summary: 'Deterministic transition table for SyncEngineController.', tags: ['architecture', 'SyncEngineController'], body: 'SyncEngineController guards incremental WAL flush and dirty queue.' },
   { id: 'needle-lex-timeout', title: 'Timeout and Anti-Drift Guardrails', summary: 'Enforce timeout budgets and 防漂移 limits in sandbox execution.', tags: ['timeout', '防漂移'], body: 'Bounded timeout prevents orphan process trees and context drift.' },
   { id: 'needle-lex-cache', title: 'Cache Invalidation Strategy', summary: 'Lazy stat cache and 缓存一致性 validation rules.', tags: ['cache', '缓存'], body: 'Invalidate directory cache immediately when mtime diverges.' },
@@ -86,9 +86,9 @@ function buildPalaceYaml() {
     '    enabled: true',
     '    local_binding_key: ring2_personal_path',
     '    visibility: personal',
-    '    schema_adapter_ref: jowi-v1',
+    '    schema_adapter_ref: legacy-kb-v1',
     'schema_adapters:',
-    '  jowi-v1:',
+    '  legacy-kb-v1:',
     '    id_field: id',
     '    type_field: type',
     '    type_default: domain',
@@ -259,7 +259,7 @@ export function generateSyntheticPalace(baseDir, opts = {}) {
       const content = isHydrated
         ? makeHandwrittenDoc(i)
         : makeStructuredDoc(i, docCount, rng, 'personal', 'active');
-      fs.writeFileSync(path.join(personalDir, `jowi-${i}.md`), content, 'utf8');
+      fs.writeFileSync(path.join(personalDir, `pack-${i}.md`), content, 'utf8');
     } else {
       const zone = RING0_CONTENT_ZONES[i % RING0_CONTENT_ZONES.length];
       const content = isHydrated
