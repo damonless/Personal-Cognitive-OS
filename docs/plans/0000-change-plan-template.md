@@ -1,9 +1,9 @@
 ---
 id: pcos-plan-0000-template
 type: template
-title: PCOS 内核变更与修复可追溯计划书模板
+title: PCOS 推进计划书模板（PLAN-NNNN）
 status: active
-updated: 2026-12-07
+updated: 2026-12-09
 summary: 标准化记录 PCOS 内核缺陷修复与演进的根因分析、架构边界、最小方案、动工/完工时间、Commit 与验证证据。
 tags:
   - plan
@@ -14,9 +14,9 @@ visibility: personal
 editable: human-owned
 ---
 
-# NNNN — <变更标题>（Target: `vX.Y.Z`）
+# PCOS 推进计划书 · PLAN-NNNN：<变更标题>（Target: `vX.Y.Z`）
 
-> **计划编号**：`PLAN-NNNN` · **目标版本**：`vX.Y.Z` · **状态**：`draft | in-progress | verified | closed`
+> **计划编号**：`PLAN-NNNN` · **文件命名**：`docs/plans/PLAN-NNNN-<slug>.md` · **目标版本**：`vX.Y.Z` · **状态**：`draft | in-progress | verified | closed`
 > **基线 Commit**：`<sha>`（`<tag>`） · **立项时间**：`YYYY-MM-DD HH:MM +08:00` · **动工时间**：`YYYY-MM-DD HH:MM +08:00` · **完工时间**：`YYYY-MM-DD HH:MM +08:00`
 
 ---
