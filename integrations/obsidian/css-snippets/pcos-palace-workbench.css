@@ -1,0 +1,27 @@
+/* PCOS Palace Workbench — Theme-Agnostic Obsidian CSS Snippet */
+.metadata-container { margin-bottom: var(--size-4-3); border-radius: var(--radius-s); }
+.metadata-property { padding-block: 2px; }
+.metadata-property[data-property-key="id"] .metadata-property-value,
+.metadata-property[data-property-key="asset_refs"] .metadata-property-value {
+  font-family: var(--font-monospace);
+  font-size: var(--font-ui-smaller);
+}
+.metadata-property[data-property-key="status"] input[value="inbox"],
+.metadata-property[data-property-key="status"] .metadata-input-longtext[data-value="inbox"] { color: var(--color-orange); font-weight: 600; }
+.metadata-property[data-property-key="status"] input[value="draft"],
+.metadata-property[data-property-key="status"] .metadata-input-longtext[data-value="draft"] { color: var(--color-purple); font-weight: 600; }
+.metadata-property[data-property-key="status"] input[value="active"],
+.metadata-property[data-property-key="status"] .metadata-input-longtext[data-value="active"] { color: var(--color-green); font-weight: 600; }
+.metadata-property[data-property-key="status"] input[value="superseded"],
+.metadata-property[data-property-key="status"] .metadata-input-longtext[data-value="superseded"] { color: var(--color-yellow); font-weight: 600; }
+.metadata-property[data-property-key="status"] input[value="archived"],
+.metadata-property[data-property-key="status"] .metadata-input-longtext[data-value="archived"] { color: var(--text-muted); opacity: 0.78; }
+.bases-table th,
+.bases-table td,
+.dataview.table-view-table th,
+.dataview.table-view-table td {
+  padding: 5px 8px;
+  font-size: var(--font-ui-small);
+  line-height: 1.4;
+  border-bottom: 1px solid var(--background-modifier-border);
+}

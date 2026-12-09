@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "default_target_rel": ".gemini/config/skills",
+  "packs": [
+    {
+      "id": "obsidian-official",
+      "repo": "https://github.com/obsidianmd/obsidian-skills.git",
+      "ref": "9c9560a870fd490b0e1a847f2c8401a50e2d931d",
+      "source_subdir": "plugins/obsidian/skills",
+      "skills": [
+        "obsidian-markdown",
+        "obsidian-bases",
+        "json-canvas",
+        "obsidian-cli",
+        "obsidian-headless",
+        "defuddle",
+        "knap"
+      ]
+    },
+    {
+      "id": "axton-obsidian-visual",
+      "repo": "https://github.com/axtonliu/axton-obsidian-visual-skills.git",
+      "ref": "1265976d9746a84858b4b7b42fb86a215aa93de9",
+      "source_subdir": ".",
+      "skills": [
+        "obsidian-canvas-creator",
+        "mermaid-visualizer",
+        "excalidraw-diagram"
+      ]
+    },
+    {
+      "id": "obsidian-plugin-skills",
+      "repo": "https://github.com/sunnyhasija/obsidian-plugin-skills.git",
+      "ref": "c328886b4051ad0e89e6eb5d25233655d35ea879",
+      "source_subdir": "skills",
+      "skills": [
+        "dataview",
+        "templater"
+      ],
+      "optional_skills": [
+        "datacore",
+        "tasks"
+      ]
+    }
+  ]
+}
