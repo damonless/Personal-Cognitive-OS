@@ -6,6 +6,21 @@ import { resolveTelemetryDbPath } from '@pcos/telemetry';
 import { getBoolFlag, resolvePalaceRoot, type ParsedCliArgs } from '../args.js';
 import { CLI_EXIT_CODES, formatAsciiTable, type CliCommandOutcome } from '../output.js';
 
+const MAX_BROKEN_LINK_LINES = 20;
+
+function formatBrokenLinkLines(
+  details: readonly { readonly src_doc_key: string; readonly target_ref: string; readonly src_rel_path?: string; readonly source?: string }[]
+): string[] {
+  if (details.length === 0) return [];
+  const lines = details.slice(0, MAX_BROKEN_LINK_LINES).map(
+    (d) => `  - [${d.source ?? 'link'}] ${d.src_doc_key} (${d.src_rel_path ?? '-'}) -> ${d.target_ref}`
+  );
+  if (details.length > MAX_BROKEN_LINK_LINES) {
+    lines.push(`  ... and ${details.length - MAX_BROKEN_LINK_LINES} more (use --json for full list)`);
+  }
+  return lines;
+}
+
 /**
  * `pcos doctor` — palace health diagnostics (broken links, stale code anchors, 180d decay, DB isolation).
  */
@@ -58,6 +73,7 @@ export async function runDoctorCommand(args: ParsedCliArgs, cwd: string): Promis
             ['db_isolated', String(dbIsolated)],
           ]
         ),
+        ...formatBrokenLinkLines(health.broken_link_details),
       ],
     };
   } finally {
