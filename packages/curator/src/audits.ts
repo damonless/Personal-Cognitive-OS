@@ -1,4 +1,4 @@
-import { verifyCardFreshnessAsync } from '@pcos/anchor-ast';
+import { verifyCardFreshnessAsync, type BranchMismatchInfo } from '@pcos/anchor-ast';
 import type { CodeAnchor, DocStatus } from '@pcos/contracts';
 import { computeSha256 } from '@pcos/palace-fs';
 import { getDocRecallStats } from '@pcos/telemetry';
@@ -188,7 +188,13 @@ export async function verifyCodeAnchors(
     readonly defaultRepoRoot?: string;
     readonly fallbackToDefaultRepo?: boolean;
   }
-): Promise<{ readonly overall_status: string; readonly has_drift: boolean; readonly stale_warnings: readonly string[] }> {
+): Promise<{
+  readonly overall_status: string;
+  readonly has_drift: boolean;
+  readonly stale_warnings: readonly string[];
+  readonly branch_warnings: readonly string[];
+  readonly branch_mismatches?: readonly BranchMismatchInfo[];
+}> {
   const mergedRoots: Record<string, string> = {};
   if (ctx.repoRoots) {
     const entries = ctx.repoRoots instanceof Map ? [...ctx.repoRoots.entries()] : Object.entries(ctx.repoRoots);
@@ -205,10 +211,13 @@ export async function verifyCodeAnchors(
       ...(options?.fallbackToDefaultRepo !== undefined ? { fallbackToDefaultRepo: options.fallbackToDefaultRepo } : {}),
     }
   );
+  const branchMismatches = report.checks.map((c) => c.branch_mismatch).filter((m): m is BranchMismatchInfo => m !== undefined);
   return {
     overall_status: report.overall_status,
     has_drift: report.has_drift,
     stale_warnings: report.stale_warnings,
+    branch_warnings: report.branch_warnings,
+    ...(branchMismatches.length > 0 ? { branch_mismatches: branchMismatches } : {}),
   };
 }
 
@@ -231,12 +240,16 @@ export async function runAnchorAudit(ctx: CuratorContext): Promise<AnchorAuditFi
         defaultRepoRoot: ctx.defaultRepoRoot ?? ctx.palaceRoot,
       }
     );
-    if (report.has_drift || report.overall_status !== 'fresh') {
+    if (report.has_drift || report.overall_status !== 'fresh' || report.branch_warnings.length > 0) {
+      const branchMismatches = report.checks.map((c) => c.branch_mismatch).filter((m): m is BranchMismatchInfo => m !== undefined);
       findings.push({
         doc_key: row.doc_key,
         rel_path: row.rel_path,
         overall_status: report.overall_status,
+        has_drift: report.has_drift,
         stale_warnings: report.stale_warnings,
+        ...(report.branch_warnings.length > 0 ? { branch_warnings: report.branch_warnings } : {}),
+        ...(branchMismatches.length > 0 ? { branch_mismatches: branchMismatches } : {}),
         anchor_count: anchors.length,
       });
     }
@@ -306,7 +319,10 @@ export async function runHealthScore(
 
   const brokenAll = findBrokenLinksWithIndex(ctx, scoredMountFilter);
   const brokenDetails = brokenAll.map(({ src_doc_key, target_ref }) => ({ src_doc_key, target_ref }));
-  const staleAnchors = await runAnchorAudit(ctx);
+  const anchorFindings = await runAnchorAudit(ctx);
+  const staleAnchors = anchorFindings.filter(
+    (f) => !(f.has_drift === false && (f.branch_warnings?.length ?? 0) > 0)
+  );
   const decayCandidates = await runDecayAudit(ctx, options);
   const dupes = await runDedupScan(ctx, { include_ro: Boolean(options.include_ro) });
   const readonlyStats = buildReadonlyMountStats(ctx, readonlyMounts, rows, options);

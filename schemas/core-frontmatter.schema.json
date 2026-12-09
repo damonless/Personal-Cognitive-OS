@@ -172,7 +172,8 @@
         "symbol": { "type": "string", "minLength": 1, "maxLength": 200 },
         "signature_hash": { "type": "string", "pattern": "^[a-f0-9]{8,64}$" },
         "line_start": { "type": "integer", "minimum": 1 },
-        "line_end": { "type": "integer", "minimum": 1 }
+        "line_end": { "type": "integer", "minimum": 1 },
+        "branch": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^(?!-)(?!.*\\.\\.)[^\\s\\u0000-\\u001f~^:?*\\[\\\\]{1,128}$" }
       }
     }
   }

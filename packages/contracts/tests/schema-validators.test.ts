@@ -216,3 +216,22 @@ test('validateMcpToolInput enforces 5-tool conditional requirements', () => {
   assert.equal(validateMcpToolInput('pcos_curate', { action: 'move', target_id: 'ring0:a', expected_sha256: VALID_SHA }).ok, false);
   assert.equal(validateMcpToolInput('pcos_curate', { action: 'undo_pref', undo_id: 'undo-1' }).ok, true);
 });
+
+test('validateCoreFrontmatter validates optional code_anchors[].branch patterns', () => {
+  const mkDoc = (branch?: string) => ({
+    id: 'branch-test-doc',
+    type: 'memory',
+    title: 'Branch Anchor Test',
+    status: 'active',
+    updated: '2026-12-09',
+    summary: 'Verify optional branch field validation.',
+    code_anchors: [{ repo_id: 'demo-repo', file: 'src/Worker.cs', symbol: 'Worker.Run', ...(branch !== undefined ? { branch } : {}) }],
+  });
+
+  for (const validBranch of [undefined, 'main', 'feature/v2-ast', 'release/1.2.0']) {
+    assert.equal(validateCoreFrontmatter(mkDoc(validBranch)).ok, true, `expected valid branch: ${String(validBranch)}`);
+  }
+  for (const invalidBranch of ['', '--flag', 'feat..bad', 'has space', 'bad~1']) {
+    assert.equal(validateCoreFrontmatter(mkDoc(invalidBranch)).ok, false, `expected invalid branch: ${invalidBranch}`);
+  }
+});

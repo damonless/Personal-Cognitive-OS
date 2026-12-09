@@ -76,6 +76,7 @@ interface BraceScanCtx {
   readonly isVarDecl: boolean;
   readonly isCpp: boolean;
   readonly isRust: boolean;
+  readonly isCSharp: boolean;
   readonly pp: PreprocessorBraceTracker;
   readonly depth: BraceDepthState;
   parenDepth: number;
@@ -161,7 +162,7 @@ function handleOpenBrace(ctx: BraceScanCtx, lineIdx: number, colIdx: number): vo
     }
     ctx.inCppInitList = false;
   }
-  if (!ctx.isRust) {
+  if (!ctx.isRust && !ctx.isCSharp) {
     const prevToken = getPrecedingToken(ctx.mLines, lineIdx, colIdx, ctx.startIndex);
     if (prevToken && TYPE_OPERATORS.has(prevToken)) {
       ctx.depth.typeBraceDepth = 1;
@@ -200,6 +201,7 @@ export function findBraceBlockEnd(
     isVarDecl: isJsTs && /^\s*(?:export\s+)?(?:const|let|var)\b/.test(startLine),
     isCpp,
     isRust: ext.toLowerCase() === '.rs',
+    isCSharp: ext.toLowerCase() === '.cs',
     pp: new PreprocessorBraceTracker(),
     depth: { braceDepth: 0, typeBraceDepth: 0, foundBodyOpen: false },
     parenDepth: 0,

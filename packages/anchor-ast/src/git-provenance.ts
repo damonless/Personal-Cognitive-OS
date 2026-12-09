@@ -9,7 +9,76 @@ import {
   spawnGitSync,
 } from './git-diff-utils.js';
 import { computeSignatureOnlyHash } from './signature-diff.js';
-import type { GitProvenanceMatch, VerifyAnchorsOptions } from './types.js';
+import type {
+  BranchMismatchInfo,
+  GitHeadSnapshot,
+  GitProvenanceMatch,
+  SymbolFingerprint,
+  VerifyAnchorsOptions,
+} from './types.js';
+
+export interface BranchEvaluationResult {
+  readonly mismatch: BranchMismatchInfo;
+  readonly provenance?: GitProvenanceMatch;
+}
+
+const stripRefsHeads = (b: string) => (b.trim().startsWith('refs/heads/') ? b.trim().slice(11) : b.trim());
+
+function prepareBranchCheck(anchorBranch: string | undefined, headSnap: GitHeadSnapshot): { expected: string; current: string } | null {
+  const expectedRaw = anchorBranch?.trim();
+  if (!expectedRaw) return null;
+  const currentRaw = headSnap.branch?.trim();
+  if (!currentRaw && headSnap.commit === 'uncommitted') return null;
+  const expected = stripRefsHeads(expectedRaw);
+  const current = currentRaw ? stripRefsHeads(currentRaw) : 'HEAD';
+  return expected === current ? null : { expected, current };
+}
+
+function finalizeBranchEval(
+  expected: string,
+  current: string,
+  commit: string | undefined,
+  fp: SymbolFingerprint | null,
+  anchor: CodeAnchor,
+  canonicalRelFile: string
+): BranchEvaluationResult {
+  if (!commit) {
+    return { mismatch: { expected_branch: expected, current_branch: current, expected_branch_status: 'ref_not_found', hint: `Anchor expects branch '${expected}' (current '${current}'), but ref '${expected}' was not found locally.` } };
+  }
+  const ext = path.extname(canonicalRelFile).toLowerCase();
+  const matched = Boolean(fp && (anchor.signature_hash === undefined || fp.ast_hash === anchor.signature_hash || computeSignatureOnlyHash(fp.signature, ext) === anchor.signature_hash));
+  if (matched && fp) {
+    return {
+      mismatch: { expected_branch: expected, current_branch: current, expected_branch_status: 'verified', verified_commit: commit, hint: `Anchor verified on branch '${expected}' (${commit}); current branch is '${current}'.` },
+      provenance: { verified_on_commit: commit, verified_on_branch: expected, file: fp.file, line_start: fp.start_line, line_end: fp.end_line },
+    };
+  }
+  return { mismatch: { expected_branch: expected, current_branch: current, expected_branch_status: 'drifted', hint: `Anchor drifted on both current branch '${current}' and expected branch '${expected}' (${commit}).` } };
+}
+
+function notCheckedResult(expected: string, current: string): BranchEvaluationResult {
+  return { mismatch: { expected_branch: expected, current_branch: current, expected_branch_status: 'not_checked', hint: `Anchor expects branch '${expected}', current branch is '${current}' (verified on working tree).` } };
+}
+
+export function evaluateAnchorBranch(repoRoot: string, anchor: CodeAnchor, spec: string, canonicalRelFile: string, liveIsHealthy: boolean): BranchEvaluationResult | null {
+  if (!anchor.branch?.trim()) return null;
+  const pair = prepareBranchCheck(anchor.branch, readGitHeadSnapshot(repoRoot));
+  if (!pair) return null;
+  if (liveIsHealthy) return notCheckedResult(pair.expected, pair.current);
+  const commit = resolveGitBranchCommit(repoRoot, pair.expected) ?? resolveGitBranchCommit(repoRoot, `origin/${pair.expected}`);
+  const fp = commit ? extractSymbolFingerprintAtCommit(repoRoot, commit, spec, canonicalRelFile) : null;
+  return finalizeBranchEval(pair.expected, pair.current, commit, fp, anchor, canonicalRelFile);
+}
+
+export async function evaluateAnchorBranchAsync(repoRoot: string, anchor: CodeAnchor, spec: string, canonicalRelFile: string, liveIsHealthy: boolean): Promise<BranchEvaluationResult | null> {
+  if (!anchor.branch?.trim()) return null;
+  const pair = prepareBranchCheck(anchor.branch, await readGitHeadSnapshotAsync(repoRoot));
+  if (!pair) return null;
+  if (liveIsHealthy) return notCheckedResult(pair.expected, pair.current);
+  const commit = (await resolveGitBranchCommitAsync(repoRoot, pair.expected)) ?? (await resolveGitBranchCommitAsync(repoRoot, `origin/${pair.expected}`));
+  const fp = commit ? await extractSymbolFingerprintAtCommitAsync(repoRoot, commit, spec, canonicalRelFile) : null;
+  return finalizeBranchEval(pair.expected, pair.current, commit, fp, anchor, canonicalRelFile);
+}
 
 function isValidCommitSha(sha: string): boolean {
   return Boolean(sha && sha !== 'uncommitted' && /^[0-9a-f]{4,64}$/i.test(sha.trim()));

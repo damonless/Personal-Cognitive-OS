@@ -46,7 +46,7 @@ export class PreprocessorBraceTracker {
   }
 
   private pushBranch(dir: string, cleanLine: string, state: BraceDepthState): void {
-    const isIfZero = dir === 'if' && /^#\s*if\s+0\b/.test(cleanLine.trim());
+    const isIfZero = dir === 'if' && /^#\s*if\s+(?:0|false)\b/.test(cleanLine.trim());
     const parentDead = this.isDead();
     this.stack.push({
       entryBraceDepth: state.braceDepth,
@@ -73,7 +73,7 @@ export class PreprocessorBraceTracker {
       top.hasElse = true;
       top.inDeadBranch = top.parentDead;
     } else {
-      const isElifZero = /^#\s*elif\s+0\b/.test(cleanLine.trim());
+      const isElifZero = /^#\s*elif\s+(?:0|false)\b/.test(cleanLine.trim());
       top.inDeadBranch = top.parentDead || isElifZero;
     }
     state.braceDepth = top.entryBraceDepth;

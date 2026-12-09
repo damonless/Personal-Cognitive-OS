@@ -1,6 +1,6 @@
 import type { AnchorFreshness, AnchorFreshnessStatus, CodeAnchor } from '@pcos/contracts';
 
-export type LanguageId = 'c-cpp' | 'ts-js' | 'python' | 'rust';
+export type LanguageId = 'c-cpp' | 'ts-js' | 'python' | 'rust' | 'csharp';
 
 export type SymbolKind =
   | 'function'
@@ -12,6 +12,8 @@ export type SymbolKind =
   | 'type'
   | 'macro'
   | 'variable'
+  | 'namespace'
+  | 'property'
   | 'file';
 
 export type ContainerKind = 'class' | 'struct' | 'interface' | 'impl' | 'namespace';
@@ -43,11 +45,14 @@ export const PYTHON_EXTENSIONS = ['.py', '.pyw', '.pyi'] as const;
 
 export const RUST_EXTENSIONS = ['.rs'] as const;
 
+export const CSHARP_EXTENSIONS = ['.cs'] as const;
+
 export const SUPPORTED_SOURCE_EXTENSIONS: ReadonlySet<string> = new Set([
   ...C_CPP_EXTENSIONS,
   ...TS_JS_EXTENSIONS,
   ...PYTHON_EXTENSIONS,
   ...RUST_EXTENSIONS,
+  ...CSHARP_EXTENSIONS,
 ]);
 
 export interface LexicalMaskOptions {
@@ -125,7 +130,8 @@ export interface LanguageExtractor {
   expandStartLine?(lines: readonly string[], declLineIndex: number): number;
 }
 
-export function toCodeAnchor(repoId: string, fp: SymbolFingerprint): CodeAnchor {
+export function toCodeAnchor(repoId: string, fp: SymbolFingerprint, branch?: string): CodeAnchor {
+  const cleanBranch = branch?.trim();
   return {
     repo_id: repoId,
     file: fp.file,
@@ -133,6 +139,7 @@ export function toCodeAnchor(repoId: string, fp: SymbolFingerprint): CodeAnchor 
     signature_hash: fp.ast_hash,
     line_start: fp.start_line,
     line_end: fp.end_line,
+    ...(cleanBranch ? { branch: cleanBranch } : {}),
   };
 }
 
@@ -165,7 +172,18 @@ export type DriftKind =
   | 'signature_changed'
   | 'ast_changed'
   | 'missing_file'
-  | 'missing_symbol';
+  | 'missing_symbol'
+  | 'branch_mismatch';
+
+export type ExpectedBranchStatus = 'verified' | 'drifted' | 'ref_not_found' | 'not_checked';
+
+export interface BranchMismatchInfo {
+  readonly expected_branch: string;
+  readonly current_branch: string;
+  readonly expected_branch_status: ExpectedBranchStatus;
+  readonly verified_commit?: string;
+  readonly hint: string;
+}
 
 export interface GitProvenanceMatch {
   readonly verified_on_commit: string;
@@ -194,6 +212,7 @@ export interface AnchorDriftCheck {
   readonly signature_diff?: SignatureDiffResult;
   readonly callers?: readonly string[];
   readonly git_provenance?: GitProvenanceMatch;
+  readonly branch_mismatch?: BranchMismatchInfo;
 }
 
 export interface VerifyAnchorsOptions {
@@ -226,6 +245,7 @@ export interface CardFreshnessReport {
   readonly anchor_freshness: readonly AnchorFreshness[];
   readonly checks: readonly AnchorDriftCheck[];
   readonly stale_warnings: readonly string[];
+  readonly branch_warnings: readonly string[];
   readonly reanchor_candidates: readonly ReanchorCandidate[];
 }
 

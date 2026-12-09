@@ -20,6 +20,7 @@ export interface CodeAnchor {
   readonly signature_hash?: string;
   readonly line_start?: number;
   readonly line_end?: number;
+  readonly branch?: string;
 }
 
 export type PackExtensionMap = Readonly<Record<string, Readonly<Record<string, FlatYamlValue>>>>;

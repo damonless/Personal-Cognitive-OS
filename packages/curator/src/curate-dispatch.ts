@@ -84,10 +84,17 @@ async function runCurateAction(ctx: CuratorContext, input: CurateInput, dryRun: 
     }
     case 'anchor_audit': {
       const findings = await runAnchorAudit(ctx);
+      const branchOnly = findings.filter(
+        (f) => f.has_drift === false && (f.branch_warnings?.length ?? 0) > 0
+      ).length;
+      const summary =
+        branchOnly > 0
+          ? `Anchor audit found ${findings.length} card(s) (${branchOnly} branch-mismatch only)`
+          : `Anchor audit found ${findings.length} card(s) with drifted/missing code anchors`;
       return {
         action: 'anchor_audit',
         dry_run: true,
-        summary: `Anchor audit found ${findings.length} card(s) with drifted/missing code anchors`,
+        summary,
         affected_keys: findings.map((f) => f.doc_key),
         findings: findings.map((f) => ({ ...f })),
       };

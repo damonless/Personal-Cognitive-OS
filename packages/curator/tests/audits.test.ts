@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, it } from 'node:test';
+import { extractSymbolFingerprint, toCodeAnchor } from '@pcos/anchor-ast';
 import { validateMcpToolOutput } from '@pcos/contracts';
 import { CuratorEngine } from '@pcos/curator';
 import { recordRecallEvent } from '@pcos/telemetry';
@@ -344,6 +346,41 @@ describe('@pcos/curator inbox triage, 180d decay, dedup, anchor audit & health s
       assert.equal(report['duplicate_pairs'], 1);
       assert.equal(typeof report['score'], 'number');
       assert.equal((report['score'] as number) < 100, true);
+    } finally {
+      curator.close();
+    }
+  });
+
+  it('surfaces branch-mismatched anchors in anchor_audit without penalizing health_score', async () => {
+    const fixedNow = new Date('2026-12-09T00:00:00Z');
+    const { root, repoRoot } = createAuditPalace(fixedNow);
+    const git = (...args: string[]) => execFileSync('git', args, { cwd: repoRoot, encoding: 'utf8' });
+    for (const args of [['init', '-b', 'main'], ['config', 'user.email', 'dev@example.com'], ['config', 'user.name', 'Dev User'], ['add', '.'], ['commit', '-m', 'init main'], ['checkout', '-b', 'feature/v2']]) git(...args);
+    fs.writeFileSync(path.join(repoRoot, 'src', 'WorkerService.cs'), 'public class WorkerService {\n  public int Run() => 7;\n}\n', 'utf8');
+    git('add', '.');
+    git('commit', '-m', 'add csharp worker');
+    const fp = extractSymbolFingerprint(repoRoot, 'src/WorkerService.cs#WorkerService.Run');
+    assert.ok(fp);
+
+    const curator = CuratorEngine.open(root, { enableWatcher: false, defaultRepoRoot: repoRoot, nowProvider: () => fixedNow });
+    try {
+      const proposed = await curator.propose({
+        op: 'create',
+        source_channel: 'verified_code_memory',
+        frontmatter: { id: 'worker-branch-mem', type: 'memory', title: 'WorkerService Run Behavior', summary: 'Verified on feature/v2 branch.', code_anchors: [toCodeAnchor('alpha', fp, 'feature/v2')], ext: { routing: { project_slug: 'alpha' } } },
+        body: 'Verified via unit test: WorkerService.Run returns 7 on feature/v2 vs default 0 in src/WorkerService.cs.\n',
+      });
+      assert.equal(proposed.status, 'applied');
+      git('checkout', 'main');
+
+      const audit = await curator.curate({ action: 'anchor_audit' });
+      assert.equal(validateMcpToolOutput('pcos_curate', audit).ok, true);
+      assert.deepEqual(audit.affected_keys, ['ring0:worker-branch-mem']);
+      assert.ok(audit.summary.includes('branch-mismatch'));
+      assert.equal((audit.findings?.[0] as Record<string, unknown>)['has_drift'], false);
+
+      const health = await curator.curate({ action: 'health_score' });
+      assert.equal((health.findings?.[0] as Record<string, unknown>)['stale_anchors'], 0);
     } finally {
       curator.close();
     }

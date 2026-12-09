@@ -6,7 +6,13 @@ import {
   extractSymbolFingerprintAtCommit,
   extractSymbolFingerprintAtCommitAsync,
 } from './git-diff-utils.js';
-import { probeGitProvenance, probeGitProvenanceAsync } from './git-provenance.js';
+import {
+  evaluateAnchorBranch,
+  evaluateAnchorBranchAsync,
+  probeGitProvenance,
+  probeGitProvenanceAsync,
+  type BranchEvaluationResult,
+} from './git-provenance.js';
 import {
   classifySymbolDrift,
   findSymbolCallers,
@@ -178,42 +184,71 @@ function finalizeAnchorCheck(
   };
 }
 
+function applyBranchMismatch(check: AnchorDriftCheck, evalRes: BranchEvaluationResult | null): AnchorDriftCheck {
+  if (!evalRes) return check;
+  const overrideDrift =
+    evalRes.mismatch.expected_branch_status === 'verified' ||
+    evalRes.mismatch.expected_branch_status === 'ref_not_found';
+  return {
+    ...check,
+    ...(overrideDrift ? { drift_kind: 'branch_mismatch' as const, detail: evalRes.mismatch.hint } : {}),
+    branch_mismatch: evalRes.mismatch,
+    ...(evalRes.provenance && !check.git_provenance ? { git_provenance: evalRes.provenance } : {}),
+  };
+}
+
 function verifySingleAnchor(anchor: CodeAnchor, options: VerifyAnchorsOptions | undefined, cache: FreshnessCache): AnchorDriftCheck {
   const target = resolveAnchorTarget(anchor, options);
   if (!target.ok) {
-    const prov = target.repoRoot && !target.pathEscaped ? probeGitProvenance(target.repoRoot, anchor, buildSymbolSpec(target.canonicalRelFile, anchor.symbol), target.canonicalRelFile, options) : undefined;
-    return buildMissingCheck(anchor, 'missing_file', target.canonicalRelFile, target.detail, target.pathEscaped, prov);
+    if (target.repoRoot && !target.pathEscaped) {
+      const spec = buildSymbolSpec(target.canonicalRelFile, anchor.symbol);
+      const evalRes = evaluateAnchorBranch(target.repoRoot, anchor, spec, target.canonicalRelFile, false);
+      const prov = evalRes?.provenance ?? probeGitProvenance(target.repoRoot, anchor, spec, target.canonicalRelFile, options);
+      return applyBranchMismatch(buildMissingCheck(anchor, 'missing_file', target.canonicalRelFile, target.detail, target.pathEscaped, prov), evalRes);
+    }
+    return buildMissingCheck(anchor, 'missing_file', target.canonicalRelFile, target.detail, target.pathEscaped);
   }
   const spec = buildSymbolSpec(target.canonicalRelFile, anchor.symbol);
   const live = extractWithBarrels(target, anchor.symbol, cache);
   if (!live) {
-    const prov = probeGitProvenance(target.repoRoot, anchor, spec, target.canonicalRelFile, options);
-    return buildMissingCheck(anchor, 'missing_symbol', target.canonicalRelFile, `Symbol '${anchor.symbol}' not found in '${target.canonicalRelFile}'.`, false, prov);
+    const evalRes = evaluateAnchorBranch(target.repoRoot, anchor, spec, target.canonicalRelFile, false);
+    const prov = evalRes?.provenance ?? probeGitProvenance(target.repoRoot, anchor, spec, target.canonicalRelFile, options);
+    return applyBranchMismatch(buildMissingCheck(anchor, 'missing_symbol', target.canonicalRelFile, `Symbol '${anchor.symbol}' not found in '${target.canonicalRelFile}'.`, false, prov), evalRes);
   }
   const needsBaseline = Boolean(options?.baselineCommit && (anchor.signature_hash === undefined || live.ast_hash !== anchor.signature_hash));
   const baselineFp = needsBaseline && options?.baselineCommit ? extractSymbolFingerprintAtCommit(target.repoRoot, options.baselineCommit, spec, target.canonicalRelFile) : null;
   const callers = options?.includeCallers ? findSymbolCallers(target.repoRoot, spec, live.file, live.start_line, live.end_line, options.maxCallers ?? 5) : undefined;
   const prov = anchor.signature_hash !== undefined && live.ast_hash !== anchor.signature_hash ? probeGitProvenance(target.repoRoot, anchor, spec, target.canonicalRelFile, options) : undefined;
-  return finalizeAnchorCheck(anchor, target, live, baselineFp, callers, prov, options);
+  const check = finalizeAnchorCheck(anchor, target, live, baselineFp, callers, prov, options);
+  const liveHealthy = check.freshness.status === 'fresh' || check.freshness.status === 'moved';
+  return applyBranchMismatch(check, evaluateAnchorBranch(target.repoRoot, anchor, spec, target.canonicalRelFile, liveHealthy));
 }
 
 async function verifySingleAnchorAsync(anchor: CodeAnchor, options: VerifyAnchorsOptions | undefined, cache: FreshnessCache): Promise<AnchorDriftCheck> {
   const target = resolveAnchorTarget(anchor, options);
   if (!target.ok) {
-    const prov = target.repoRoot && !target.pathEscaped ? await probeGitProvenanceAsync(target.repoRoot, anchor, buildSymbolSpec(target.canonicalRelFile, anchor.symbol), target.canonicalRelFile, options) : undefined;
-    return buildMissingCheck(anchor, 'missing_file', target.canonicalRelFile, target.detail, target.pathEscaped, prov);
+    if (target.repoRoot && !target.pathEscaped) {
+      const spec = buildSymbolSpec(target.canonicalRelFile, anchor.symbol);
+      const evalRes = await evaluateAnchorBranchAsync(target.repoRoot, anchor, spec, target.canonicalRelFile, false);
+      const prov = evalRes?.provenance ?? (await probeGitProvenanceAsync(target.repoRoot, anchor, spec, target.canonicalRelFile, options));
+      return applyBranchMismatch(buildMissingCheck(anchor, 'missing_file', target.canonicalRelFile, target.detail, target.pathEscaped, prov), evalRes);
+    }
+    return buildMissingCheck(anchor, 'missing_file', target.canonicalRelFile, target.detail, target.pathEscaped);
   }
   const spec = buildSymbolSpec(target.canonicalRelFile, anchor.symbol);
   const live = await extractWithBarrelsAsync(target, anchor.symbol, cache);
   if (!live) {
-    const prov = await probeGitProvenanceAsync(target.repoRoot, anchor, spec, target.canonicalRelFile, options);
-    return buildMissingCheck(anchor, 'missing_symbol', target.canonicalRelFile, `Symbol '${anchor.symbol}' not found in '${target.canonicalRelFile}'.`, false, prov);
+    const evalRes = await evaluateAnchorBranchAsync(target.repoRoot, anchor, spec, target.canonicalRelFile, false);
+    const prov = evalRes?.provenance ?? (await probeGitProvenanceAsync(target.repoRoot, anchor, spec, target.canonicalRelFile, options));
+    return applyBranchMismatch(buildMissingCheck(anchor, 'missing_symbol', target.canonicalRelFile, `Symbol '${anchor.symbol}' not found in '${target.canonicalRelFile}'.`, false, prov), evalRes);
   }
   const needsBaseline = Boolean(options?.baselineCommit && (anchor.signature_hash === undefined || live.ast_hash !== anchor.signature_hash));
   const baselineFp = needsBaseline && options?.baselineCommit ? await extractSymbolFingerprintAtCommitAsync(target.repoRoot, options.baselineCommit, spec, target.canonicalRelFile) : null;
   const callers = options?.includeCallers ? await findSymbolCallersAsync(target.repoRoot, spec, live.file, live.start_line, live.end_line, options.maxCallers ?? 5) : undefined;
   const prov = anchor.signature_hash !== undefined && live.ast_hash !== anchor.signature_hash ? await probeGitProvenanceAsync(target.repoRoot, anchor, spec, target.canonicalRelFile, options) : undefined;
-  return finalizeAnchorCheck(anchor, target, live, baselineFp, callers, prov, options);
+  const check = finalizeAnchorCheck(anchor, target, live, baselineFp, callers, prov, options);
+  const liveHealthy = check.freshness.status === 'fresh' || check.freshness.status === 'moved';
+  return applyBranchMismatch(check, await evaluateAnchorBranchAsync(target.repoRoot, anchor, spec, target.canonicalRelFile, liveHealthy));
 }
 
 function summarizeReport(checks: readonly AnchorDriftCheck[], docKey?: string): CardFreshnessReport {
@@ -227,10 +262,17 @@ function summarizeReport(checks: readonly AnchorDriftCheck[], docKey?: string): 
         : statuses.has('moved')
           ? 'moved'
           : 'fresh';
-  const hasDrift = overall === 'stale' || overall === 'missing_file' || overall === 'missing_symbol';
   const staleWarnings = checks
-    .filter((c) => c.freshness.status === 'stale' || c.freshness.status === 'missing_file' || c.freshness.status === 'missing_symbol')
+    .filter(
+      (c) =>
+        (c.freshness.status === 'stale' || c.freshness.status === 'missing_file' || c.freshness.status === 'missing_symbol') &&
+        c.drift_kind !== 'branch_mismatch'
+    )
     .map((c) => `[${c.freshness.status}] ${c.detail}`);
+  const branchWarnings = checks
+    .filter((c) => c.branch_mismatch !== undefined)
+    .map((c) => `[branch_mismatch] ${c.branch_mismatch!.hint}`);
+  const hasDrift = staleWarnings.length > 0;
   const reanchorCandidates: ReanchorCandidate[] = checks
     .filter((c) => c.freshness.status === 'moved')
     .map((c) => ({
@@ -250,7 +292,22 @@ function summarizeReport(checks: readonly AnchorDriftCheck[], docKey?: string): 
     anchor_freshness: checks.map(toAnchorFreshness),
     checks,
     stale_warnings: staleWarnings,
+    branch_warnings: branchWarnings,
     reanchor_candidates: reanchorCandidates,
+  };
+}
+
+function emptyReport(docKey?: string): CardFreshnessReport {
+  return {
+    ...(docKey !== undefined ? { doc_key: docKey } : {}),
+    skipped_non_code: true,
+    overall_status: 'fresh',
+    has_drift: false,
+    anchor_freshness: [],
+    checks: [],
+    stale_warnings: [],
+    branch_warnings: [],
+    reanchor_candidates: [],
   };
 }
 
@@ -266,9 +323,7 @@ export function verifyCodeAnchors(
   options?: VerifyAnchorsOptions,
   cache: FreshnessCache = defaultFreshnessCache
 ): CardFreshnessReport {
-  if (anchors.length === 0) {
-    return { skipped_non_code: true, overall_status: 'fresh', has_drift: false, anchor_freshness: [], checks: [], stale_warnings: [], reanchor_candidates: [] };
-  }
+  if (anchors.length === 0) return emptyReport();
   return summarizeReport(anchors.map((a) => verifySingleAnchor(a, options, cache)));
 }
 
@@ -277,9 +332,7 @@ export async function verifyCodeAnchorsAsync(
   options?: VerifyAnchorsOptions,
   cache: FreshnessCache = defaultFreshnessCache
 ): Promise<CardFreshnessReport> {
-  if (anchors.length === 0) {
-    return { skipped_non_code: true, overall_status: 'fresh', has_drift: false, anchor_freshness: [], checks: [], stale_warnings: [], reanchor_candidates: [] };
-  }
+  if (anchors.length === 0) return emptyReport();
   const checks: AnchorDriftCheck[] = [];
   for (const a of anchors) checks.push(await verifySingleAnchorAsync(a, options, cache));
   return summarizeReport(checks);
@@ -292,9 +345,7 @@ export function verifyCardFreshness(
 ): CardFreshnessReport {
   const docKey = card.doc_key ?? card.frontmatter?.id;
   const anchors = card.code_anchors ?? card.frontmatter?.code_anchors;
-  if (!anchors || anchors.length === 0) {
-    return { ...(docKey !== undefined ? { doc_key: docKey } : {}), skipped_non_code: true, overall_status: 'fresh', has_drift: false, anchor_freshness: [], checks: [], stale_warnings: [], reanchor_candidates: [] };
-  }
+  if (!anchors || anchors.length === 0) return emptyReport(docKey);
   return summarizeReport(anchors.map((a) => verifySingleAnchor(a, options, cache)), docKey);
 }
 
@@ -305,16 +356,18 @@ export async function verifyCardFreshnessAsync(
 ): Promise<CardFreshnessReport> {
   const docKey = card.doc_key ?? card.frontmatter?.id;
   const anchors = card.code_anchors ?? card.frontmatter?.code_anchors;
-  if (!anchors || anchors.length === 0) {
-    return { ...(docKey !== undefined ? { doc_key: docKey } : {}), skipped_non_code: true, overall_status: 'fresh', has_drift: false, anchor_freshness: [], checks: [], stale_warnings: [], reanchor_candidates: [] };
-  }
+  if (!anchors || anchors.length === 0) return emptyReport(docKey);
   const checks: AnchorDriftCheck[] = [];
   for (const a of anchors) checks.push(await verifySingleAnchorAsync(a, options, cache));
   return summarizeReport(checks, docKey);
 }
 
 export function formatFreshnessWarningBanner(report: CardFreshnessReport): string | null {
-  if (report.stale_warnings.length === 0) return null;
-  const header = `[AST Freshness Warning] overall_status=${report.overall_status}${report.doc_key ? ` (${report.doc_key})` : ''}:`;
-  return [header, ...report.stale_warnings.map((w) => `- ${w}`)].join('\n');
+  if (report.stale_warnings.length === 0 && report.branch_warnings.length === 0) return null;
+  const keyTag = report.doc_key ? ` (${report.doc_key})` : '';
+  if (report.stale_warnings.length === 0) {
+    return [`[AST Branch Mismatch]${keyTag}:`, ...report.branch_warnings.map((w) => `- ${w}`)].join('\n');
+  }
+  const header = `[AST Freshness Warning] overall_status=${report.overall_status}${keyTag}:`;
+  return [header, ...report.stale_warnings.map((w) => `- ${w}`), ...report.branch_warnings.map((w) => `- ${w}`)].join('\n');
 }
