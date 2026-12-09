@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { ALLOWED_PACKAGE_DEPS, runLimitsAndDagCheck } from '../../scripts/check-file-limits.mjs';
-import { gatherCandidateFiles, validateFiles } from '../../scripts/pre-push-guard.mjs';
+import { detectPublicRepoMode, gatherCandidateFiles, validateFiles } from '../../scripts/pre-push-guard.mjs';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../..');
 
@@ -234,6 +234,32 @@ test('pre-push-guard blocks hardcoded paths and privacy codenames across docs/ a
       },
     ];
     assert.deepEqual(validateFiles(cleanEntries), []);
+  });
+});
+
+test('pre-push-guard distinguishes public-repo vs external private-palace mode fail-closed', () => {
+  assert.equal(detectPublicRepoMode(REPO_ROOT), true);
+
+  withTempRoot((tmp) => {
+    const palaceDir = path.join(tmp, 'private-palace');
+    writeFile(palaceDir, 'palace.yaml', 'schema_version: 1\npalace_id: ring0\n');
+    assert.equal(detectPublicRepoMode(palaceDir), false);
+    assert.equal(detectPublicRepoMode(palaceDir, true), true);
+
+    const personalNote = writeFile(palaceDir, `70-Projects/${'jo' + 'wi'}/note.md`, `path: ${'C:/Us' + 'ers/alice/docs'}\n`);
+    assert.deepEqual(validateFiles([{ rel: `70-Projects/${'jo' + 'wi'}/note.md`, abs: personalNote }], { publicRepo: false }), []);
+
+    const secretNote = writeFile(palaceDir, '10-Self/leak.md', `tok = '${'gho'}_1234567890abcdefghij1234'\n`);
+    const dbFile = writeFile(palaceDir, '.pcos/palace.db', 'sqlite');
+    const graphFile = writeFile(palaceDir, '.obsidian/graph.json', '{}');
+    const pdfFile = writeFile(palaceDir, '10-Documents/manual.pdf', 'pdf');
+    assert.equal(validateFiles([{ rel: '10-Self/leak.md', abs: secretNote }], { publicRepo: false }).some((e) => e.includes('Potential secret')), true);
+    assert.equal(validateFiles([{ rel: '.pcos/palace.db', abs: dbFile }], { publicRepo: false }).some((e) => e.includes('Forbidden local/runtime path')), true);
+    assert.equal(validateFiles([{ rel: '.obsidian/graph.json', abs: graphFile }], { publicRepo: false }).some((e) => e.includes('Forbidden local/runtime path')), true);
+    assert.equal(validateFiles([{ rel: '10-Documents/manual.pdf', abs: pdfFile }], { publicRepo: false }).some((e) => e.includes('Forbidden binary/db extension')), true);
+
+    writeFile(palaceDir, 'palace-template/palace.yaml', 'schema_version: 1\n');
+    assert.equal(detectPublicRepoMode(palaceDir), true);
   });
 });
 
