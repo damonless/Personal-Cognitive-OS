@@ -1,6 +1,6 @@
 schema_version: 1
 id: embedded-power-firmware
-version: 1.0.1
+version: 1.2.0
 ring: ring-1
 title: Embedded Power Firmware Kit
 description: Cross-architecture embedded power firmware rules, Ring 3 bootstrap templates, and customer release lookup.

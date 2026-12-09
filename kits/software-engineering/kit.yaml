@@ -1,6 +1,6 @@
 schema_version: 1
 id: software-engineering
-version: 1.0.1
+version: 1.2.0
 ring: ring-1
 title: Software Engineering Kit
 description: Cross-language software engineering workflows, Greenfield/Brownfield templates, ADR backflow closure, and commit governance.

@@ -1,7 +1,26 @@
 {
   "name": "personal-cognitive-os",
   "private": true,
-  "version": "1.0.1",
+  "version": "1.2.0",
+  "description": "Local-first, plain-text Personal Cognitive OS combining an Obsidian memory palace, a zero-dependency 11-package cognitive microkernel, a heterogeneous cataloging workbench, and an immutable cold assets vault.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/damonless/Personal-Cognitive-OS.git"
+  },
+  "homepage": "https://github.com/damonless/Personal-Cognitive-OS#readme",
+  "bugs": {
+    "url": "https://github.com/damonless/Personal-Cognitive-OS/issues"
+  },
+  "keywords": [
+    "personal-knowledge-management",
+    "obsidian",
+    "mcp",
+    "ai-agent",
+    "sqlite-fts5",
+    "local-first",
+    "memory-palace"
+  ],
   "type": "module",
   "engines": {
     "node": ">=22.5.0"
