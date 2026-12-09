@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 
 const MAX_FILE_BYTES = 2 * 1024 * 1024;
 const MAX_TOTAL_BYTES = 50 * 1024 * 1024;
+const SCRIPT_REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 const FORBIDDEN_EXTS = new Set([
   '.db', '.db-wal', '.db-shm', '.sqlite', '.sqlite3',
@@ -155,13 +156,30 @@ function isTextCandidate(normLower, ext) {
   return TEXT_EXTS.has(ext) || TEXT_BASENAMES.has(path.posix.basename(normLower));
 }
 
-function validateTextContent(rel, abs, errors) {
+export function detectPublicRepoMode(root, forcePublic = false) {
+  if (forcePublic) return true;
+  const absRoot = path.resolve(root);
+  if (absRoot === SCRIPT_REPO_ROOT) return true;
+  if (fs.existsSync(path.join(absRoot, 'packages')) || fs.existsSync(path.join(absRoot, 'palace-template'))) {
+    return true;
+  }
+  const palaceManifest = path.join(absRoot, 'palace.yaml');
+  try {
+    if (fs.statSync(palaceManifest).isFile()) return false;
+  } catch {
+    // Fall through to fail-closed public-repo mode.
+  }
+  return true;
+}
+
+function validateTextContent(rel, abs, errors, publicRepo) {
   const content = fs.readFileSync(abs, 'utf8');
   for (const { label, re } of SECRET_PATTERNS) {
     if (re.test(content)) {
       errors.push(`Potential secret (${label}) in: ${rel}`);
     }
   }
+  if (!publicRepo) return;
   if (HARDCODED_USER_PATH_RE.test(content)) {
     errors.push(`Hardcoded user/employer path in ${rel}`);
   }
@@ -172,7 +190,8 @@ function validateTextContent(rel, abs, errors) {
   }
 }
 
-export function validateFiles(entries) {
+export function validateFiles(entries, options = {}) {
+  const publicRepo = options.publicRepo ?? true;
   const errors = [];
   let totalBytes = 0;
 
@@ -191,16 +210,18 @@ export function validateFiles(entries) {
     if (FORBIDDEN_EXTS.has(ext)) {
       errors.push(`Forbidden binary/db extension (${ext}): ${rel}`);
     }
-    for (const { label, re } of PRIVACY_REGRESSION_PATTERNS) {
-      if (re.test(rel)) {
-        errors.push(`Privacy regression in filename (${label}): ${rel}`);
+    if (publicRepo) {
+      for (const { label, re } of PRIVACY_REGRESSION_PATTERNS) {
+        if (re.test(rel)) {
+          errors.push(`Privacy regression in filename (${label}): ${rel}`);
+        }
       }
     }
     if (st.size > MAX_FILE_BYTES) {
       errors.push(`File exceeds 2MB (${(st.size / (1024 * 1024)).toFixed(2)} MB): ${rel}`);
     }
     if (isTextCandidate(normLower, ext) && st.size <= MAX_FILE_BYTES) {
-      validateTextContent(rel, abs, errors);
+      validateTextContent(rel, abs, errors, publicRepo);
     }
   }
 
@@ -296,6 +317,16 @@ function runDocsAndTemplateGuardSelfTests(tmpDir) {
   if (validateFiles([{ rel: 'palace-template/palace.yaml', abs: tplPrivLeak }]).length !== 0) {
     throw new Error('Expected clean palace-template/palace.yaml to pass');
   }
+
+  const palaceDir = path.join(tmpDir, 'ext-palace');
+  fs.mkdirSync(palaceDir, { recursive: true });
+  fs.writeFileSync(path.join(palaceDir, 'palace.yaml'), 'schema_version: 1\n', 'utf8');
+  if (detectPublicRepoMode(palaceDir) !== false) throw new Error('Expected standalone palace dir to use private-palace mode');
+  if (validateFiles([{ rel: 'docs/sample-priv.md', abs: docPrivLeak }], { publicRepo: false }).length !== 0) {
+    throw new Error('Expected private-palace mode to allow personal codenames');
+  }
+  fs.mkdirSync(path.join(palaceDir, 'packages'), { recursive: true });
+  if (detectPublicRepoMode(palaceDir) !== true) throw new Error('Expected packages/ + palace.yaml dir to fail-closed to public-repo');
 }
 
 function runSelfTest() {
@@ -331,7 +362,7 @@ function runSelfTest() {
     }
     runEcosystemSelfTestVectors(tmpDir);
     runDocsAndTemplateGuardSelfTests(tmpDir);
-    process.stdout.write('pre-push-guard --self-test passed (16/16 vectors).\n');
+    process.stdout.write('pre-push-guard --self-test passed (18/18 vectors).\n');
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
@@ -350,13 +381,14 @@ function runCli() {
   const rootIdx = args.indexOf('--root');
   const root = rootIdx !== -1 && args[rootIdx + 1] ? path.resolve(args[rootIdx + 1]) : process.cwd();
   const includeUntracked = args.includes('--include-untracked');
+  const publicRepo = detectPublicRepoMode(root, args.includes('--public-repo'));
   const files = gatherCandidateFiles(root, includeUntracked);
-  const errors = validateFiles(files);
+  const errors = validateFiles(files, { publicRepo });
   if (errors.length > 0) {
     process.stderr.write(`[pre-push-guard] BLOCKED:\n${errors.map((e) => `  - ${e}`).join('\n')}\n`);
     process.exit(1);
   }
-  process.stdout.write(`[pre-push-guard] OK (${files.length} files checked)\n`);
+  process.stdout.write(`[pre-push-guard] OK (${files.length} files checked, mode=${publicRepo ? 'public-repo' : 'private-palace'})\n`);
 }
 
 if (isMainModule(import.meta.url)) {
