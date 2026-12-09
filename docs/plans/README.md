@@ -24,7 +24,7 @@ editable: human-owned
 | :---: | :--- | :--- | :---: | :--- | :--- |
 | **`v1.0.0`** | [`../07-DEVELOPMENT-PLAN.md`](../07-DEVELOPMENT-PLAN.md) | 立项全周期（S1–S18） | ✅ Closed | `2026-12-02` → `2026-12-04` | `git init` → `1e17edf` (`v1.0.0`) |
 | **`v1.0.1`** | [`../09-REMEDIATION-AND-MIGRATION-PLAN.md`](../09-REMEDIATION-AND-MIGRATION-PLAN.md) | 缺陷修复 + 存量迁移（R1–R6 · M1–M6） | ✅ R1–R6 / M1–M5 Done · ⏳ M6 删源待人工终审 | `2026-12-07 22:10` → `2026-12-07 23:40` | `1e17edf` → `e974984`（宫殿 `2a42806`） |
-| **`PLAN-0001`** | [`0001-ecosystem-workbench-master-plan.md`](0001-ecosystem-workbench-master-plan.md) | 四层生态补齐、宫殿精细化、编目原件库与开源脱敏（Phase 0–4） | 🚧 In Progress（Phase 0 `E0` ✅ · Next: `E1-A`） | `2026-12-08 20:26` → 进行中 | `e974984` → `483bf11` / `d567f6b` / `ba7b7e0` |
+| **`PLAN-0001`** | [`0001-ecosystem-workbench-master-plan.md`](0001-ecosystem-workbench-master-plan.md) | 四层生态补齐、宫殿精细化、编目原件库与开源脱敏（Phase 0–4） | 🚧 In Progress（Phase 0 `E0` · Phase 1 `E1-A` ✅ · Next: `E1-B`） | `2026-12-08 20:26` → 进行中 | `e974984` → `483bf11` / `d567f6b` / `ba7b7e0` / `4ec2a3e` |
 | **模板** | [`0000-change-plan-template.md`](0000-change-plan-template.md) | 后续内核变更标准模板 | ✅ Active | — | — |
 
 ## 2. 强制追溯纪律（适用于所有未来内核变更）

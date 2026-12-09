@@ -3,7 +3,7 @@ id: pcos-plan-0001-ecosystem-workbench
 type: plan
 title: PCOS 四层生态补齐、个人宫殿精细化与开源推广总计划（Phase 0 ~ Phase 4）
 status: active
-updated: 2026-12-08
+updated: 2026-12-09
 summary: 按 AGY 单卡防漂移风格编排 Obsidian 工作台、宫殿精细化、原件库与编目加工台及开源脱敏四阶段总计划。
 tags:
   - plan
@@ -20,7 +20,7 @@ editable: human-owned
 
 # 0001 — PCOS 四层生态补齐、个人宫殿精细化与开源推广总计划（Phase 0 ~ Phase 4）
 
-> **计划编号**：`PLAN-0001` · **目标里程碑**：`v1.1.0`（Phase 1–3 生态闭环）→ `v1.2.0`（Phase 4 开源推广就绪） · **当前状态**：`in-progress`（`Phase 0 E0 ✅ Done` · 下一激活卡：**`E1-A`**）
+> **计划编号**：`PLAN-0001` · **目标里程碑**：`v1.1.0`（Phase 1–3 生态闭环）→ `v1.2.0`（Phase 4 开源推广就绪） · **当前状态**：`in-progress`（`Phase 0 E0 ✅ Done · Phase 1 E1-A ✅ Done` · 下一激活卡：**`E1-B`**）
 > **基线 Commit**：`e974984`（`v1.0.1` + R6 加固） · **立项时间**：`2026-12-08 20:26 +08:00` · **Phase 0 动工 → 完工（含独立红队复审加固）**：`2026-12-08 20:26 +08:00` → `2026-12-08 20:52 +08:00`
 > **上游概念蓝图**：[`../10-SYSTEM-CONCEPT-AND-BLUEPRINT.md`](../10-SYSTEM-CONCEPT-AND-BLUEPRINT.md)（锁定 EC-01 ~ EC-07 全部 7 项拍板决策）
 > **全局防漂移天花板**：单会话代码变更 **≤ 2,800 LOC**｜工具步数 **≤ 35 步**｜源码与脚本单文件 **≤ 600 物理行**（软目标 ≤ 400 / 单函数 ≤ 50，覆盖 `packages/*/src/**`、`scripts/**`、`kits/**`、`integrations/**`、`assets-template/**`）｜严格单卡单会话，零跨阶段越界改造。
@@ -32,8 +32,8 @@ editable: human-owned
 | Card | Phase | 核心交付范围 | 承接决策 / 内核加固 | 状态 | 动工 → 完工（+08:00） | Commit |
 | :--- | :---: | :--- | :--- | :---: | :--- | :--- |
 | [`E0`](#E0) | **Phase 0** | 生态概念蓝图、四阶段总计划、母仓预留骨架（`integrations/` + `assets-template/`）与双守卫扩展及单测 | `EC-01` · `EC-02` | ✅ Completed | `2026-12-08 20:26` → `2026-12-08 20:52` | `483bf11`, `d567f6b`, `ba7b7e0` |
-| [`E1-A`](#E1-A) | **Phase 1** | 微内核前置修复：`packages/palace-fs/src/yaml.ts:278` Level-2 Map 空键接兄弟键解析崩溃 | `EC-07 (#1)` | ⏳ Planned (Next) | — | — |
-| [`E1-B`](#E1-B) | **Phase 1** | Obsidian 工作台补齐：4 插件 + `v1.15.1` 原生能力、关 3 冲突核心插件、修 12 份模板、忽略 `graph.json` 与 `integrations/obsidian/` 配方 | `EC-03` | ⏳ Planned | — | — |
+| [`E1-A`](#E1-A) | **Phase 1** | 微内核前置修复：`packages/palace-fs/src/yaml.ts:278` Level-2 Map 空键接兄弟键解析崩溃 | `EC-07 (#1)` | ✅ Completed | `2026-12-09 10:55` → `2026-12-09 11:04` | `4ec2a3e` |
+| [`E1-B`](#E1-B) | **Phase 1** | Obsidian 工作台补齐：4 插件 + `v1.15.1` 原生能力、关 3 冲突核心插件、修 12 份模板、忽略 `graph.json` 与 `integrations/obsidian/` 配方 | `EC-03` | ⏳ Planned (Next) | — | — |
 | [`E2-A`](#E2-A) | **Phase 2** | 微内核随行加固：`@pcos/anchor-ast` 补齐 C# `.cs` 提取器 + `code_anchors` 可选 `branch` 多分支锚点感知 | `EC-07 (#2, #3)` | ⏳ Planned | — | — |
 | [`E2-B`](#E2-B) | **Phase 2** | 宫殿 SSOT 归口与脏数据清零：唯一活态 `PROJECT_STATE.md`、48 篇云表快照分层、保 123 `auto-*` ID、清 232 脏摘要、精准修 6 篇 `\n` | `EC-04` | ⏳ Planned | — | — |
 | [`E2-C`](#E2-C) | **Phase 2** | 宫殿语义织网与抗熵增收口：活跃孤点 `51.3% → <10%`、清理失效双链/自环链/游离技能/Inbox、收敛 114 大写与 12 中文标签 | `EC-04` | ⏳ Planned | — | — |
@@ -111,9 +111,9 @@ PCOS `v1.0.1` 已完成认知微内核与存量资产向个人主宫殿（`${PAL
 ### E1-A
 **微内核前置修复：`packages/palace-fs/src/yaml.ts:278` Level-2 空键解析崩溃**
 
-| Phase | Status | Scope | Target LOC | Tool Steps | Commit |
+| Phase | Status | Scope | Actual LOC | Tool Steps | Commit |
 | :--- | :---: | :--- | :---: | :---: | :--- |
-| Phase 1 | ⏳ Planned (Next) | `palace` | ≤ 120 | ≤ 15 | — |
+| Phase 1 | ✅ Completed | `palace` | `141+ / 1-` | ≤ 15 | `4ec2a3e` |
 
 - **交付范围与精准动作**：将 `packages/palace-fs/src/yaml.ts:278` 处 `if (!next || next.indent < line.indent)` 修正为 `if (!next || next.indent < line.indent || (next.indent === line.indent && !next.text.startsWith('-')))`，使 Level-2 Map 空值键后紧跟同缩进兄弟键时正确解析为 `null` 而非误报 `Map depth > 2`，同时严格保护 Level-2 PyYAML 同缩进块序列（如 `tags:\n- one`）不发生回归；在 `packages/palace-fs/tests/yaml.test.ts` 补齐 Level-2 空键接兄弟键、Level-2 空键接缩进列表、Level-2 空键接同缩进 PyYAML 列表、真 Level-3 嵌套仍拦截与 stringify 往返 5 类回归单测。
 - **读写白名单**：
@@ -331,6 +331,7 @@ PCOS `v1.0.1` 已完成认知微内核与存量资产向个人主宫殿（`${PAL
 | **Phase 0 · `E0` (Part 1)** | `2026-12-08 20:26` | `2026-12-08 20:36` | `483bf11` | `feat(multi)` (`tooling`, `palace`, `docs`) · Tier 2 | 落盘 `integrations/`、`assets-template/`、同步 `palace-template/README.md` 与根 `README.md` 目录树、扩展双守卫与 `tests/tooling/ecosystem-guards.test.mjs`（`514+ / 20-`）；`build`/`typecheck` 0 错，`test` 131+38 PASS（0 fail），`check:limits`/`check:guard` PASS |
 | **Phase 0 · `E0` (Part 2)** | `2026-12-08 20:36` | `2026-12-08 20:38` | `d567f6b` | `docs(docs)` · Tier 1 | 落盘 `docs/10-SYSTEM-CONCEPT-AND-BLUEPRINT.md`、本计划书并更新 `docs/README.md` 与 `docs/plans/README.md`（`555+ / 3-`）；GitHub Actions CI Run `48061916107` 双平台 5/5 全绿 |
 | **Phase 0 · `E0` (Part 3 · Review Hardening)** | `2026-12-08 20:42` | `2026-12-08 20:52` | `ba7b7e0` + 本次文档修订 | `fix(tooling)` + `docs(multi)` | 独立复审堵住双守卫 13 项绕过向量（JSON 双反斜杠 Windows 路径、无尾斜杠 POSIX 路径、`uv.lock`/`.env`/`venv`/Python 缓存/`.pyc`、大小写绕过、`require()` 与反斜杠导入，`.gitignore` 同步），修正蓝图 11 包名遗漏与 `E1-A` PyYAML 同缩进列表防回归条件，全量单测与双平台 CI 复验全绿 |
+| **Phase 1 · `E1-A`** | `2026-12-09 10:55` | `2026-12-09 11:04` | `4ec2a3e` | `fix(palace)` · Tier 1 | 修复 `packages/palace-fs/src/yaml.ts:278` Level-2 空键接同缩进兄弟键误报 `Map depth > 2` 崩溃并严格保留同缩进块序列兼容，补齐 5 类回归单测（`141+ / 1-`）；`build`/`typecheck` 0 错、`test` 136+38 PASS（0 fail，3 可选 live fixture 跳过）、`check:limits`/`check:guard`/`check:commits` 全绿 |
 
 ---
 
@@ -344,6 +345,13 @@ PCOS `v1.0.1` 已完成认知微内核与存量资产向个人主宫殿（`${PAL
 - `npm.cmd run check:commits`：**OK（全历史 100% 符合 Agent-Native Commit 协议）**
 - Core 6 Frontmatter 与脱敏校验：`docs/10-SYSTEM-CONCEPT-AND-BLUEPRINT.md`、本计划书、`docs/plans/README.md` 与 `palace-template/README.md` 均经 `@pcos/palace-fs` + `@pcos/contracts` 严格解析通过，纯 LF 无 BOM，0 敏感词泄露。
 - 远端 CI（`ubuntu-latest` × `windows-latest` + `governance-gate` + `typecheck` + `benchmark-gate`）：基线落盘 Run `48061916107`（`d567f6b`）**5/5 全绿**；复审加固提交推送后于 GitHub Actions 复验全绿（最新 Run ID 同步记录于本地 `PROJECT_STATE.md`）。
+
+### Phase 1 · `E1-A` Verification Record
+- `npm.cmd run build` & `npm.cmd run typecheck`：**PASS（0 errors）**
+- `npm.cmd test`：**PASS（Unit + Tooling 136/136 PASS + Integration/E2E 38/41 PASS, 0 fail, 3 optional live-fixture skipped）**
+- `npm.cmd run check:limits`：**OK（0 warnings, 0 blocks；`yaml.ts` 372L / `parseLevel2Map` 38L）**
+- `npm.cmd run check:guard`：**OK（346 files checked, 0 leaks）**
+- `npm.cmd run check:commits`：**OK（79 commits checked）**
 
 ---
 
