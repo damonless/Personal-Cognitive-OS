@@ -1,6 +1,6 @@
 # Cold Archive Assets Vault Template (`assets-template/`)
 
-> **状态**：`Reserved Skeleton — Instantiation & Migration Scheduled for Phase 3A (Card E3-B)`
+> **状态**：`Active (Phase 3A · E3-B)`
 > **上游依据**：[`../docs/10-SYSTEM-CONCEPT-AND-BLUEPRINT.md`](../docs/10-SYSTEM-CONCEPT-AND-BLUEPRINT.md) §5 · [`../docs/plans/0001-ecosystem-workbench-master-plan.md`](../docs/plans/0001-ecosystem-workbench-master-plan.md#E3-B)
 > **零真实原件红线**：本模板目录仅保存**纯文本骨架说明与契约样例**，严禁向本目录放入任何真实 PDF、Office、图片、波形、CAD 或压缩包文件（由 `scripts/pre-push-guard.mjs` 强制拦截）。
 
@@ -49,4 +49,21 @@ entries:
     palace_doc_ids:
       - ring0:example-controller-summary
     supersedes_asset_id: null
+```
+
+## 5. 幂等初始化与 SHA-256 校验
+
+```bash
+# 1. 预演或幂等初始化独立原件库（不会覆盖已有 manifest.yaml / .gitignore）
+node scripts/init-assets-vault.mjs --target <path-to-assets-vault> [--vault-id <id>] [--dry-run]
+
+# 2. 校验 8 分区目录与 manifest.yaml 全量条目字节数及 SHA-256 摘要
+node scripts/init-assets-vault.mjs --target <path-to-assets-vault> --verify [--json]
+```
+
+初始化完成后，在宫殿本机运行态配置 `.pcos/local.yaml` 中绑定 `ASSETS_ROOT`：
+
+```yaml
+bindings:
+  ASSETS_ROOT: <path-to-assets-vault>
 ```

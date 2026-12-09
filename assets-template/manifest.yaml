@@ -1,0 +1,5 @@
+schema_version: 1
+vault_id: personal-assets
+immutability_policy: lock-on-ingest
+hash_algorithm: sha256
+entries: []
