@@ -2,8 +2,8 @@
 id: pcos-plan-0001-ecosystem-workbench
 type: plan
 title: PCOS 四层生态补齐、个人宫殿精细化与开源推广总计划（Phase 0 ~ Phase 4）
-status: active
-updated: 2026-12-09
+status: completed
+updated: 2026-12-10
 summary: 按 AGY 单卡防漂移风格编排 Obsidian 工作台、宫殿精细化、原件库与编目加工台及开源脱敏四阶段总计划。
 tags:
   - plan
@@ -20,7 +20,7 @@ editable: human-owned
 
 # 0001 — PCOS 四层生态补齐、个人宫殿精细化与开源推广总计划（Phase 0 ~ Phase 4）
 
-> **计划编号**：`PLAN-0001` · **目标里程碑**：`v1.1.0`（Phase 1–3 生态闭环 ✅）→ `v1.2.0`（Phase 4 开源推广就绪） · **当前状态**：`in-progress`（`Phase 0 E0 ✅ · Phase 1 (E1-A, E1-B) ✅ · Phase 2 (E2-A, E2-B, E2-C) ✅ · Phase 3 (E3-A, E3-B, E3-C) ✅ · Phase 4 E4-A ✅ Done` · 下一激活卡：**Phase 4 `E4-B`**）
+> **计划编号**：`PLAN-0001` · **目标里程碑**：`v1.1.0`（Phase 1–3 生态闭环 ✅）→ `v1.2.0`（Phase 4 开源推广就绪 ✅） · **当前状态**：`completed`（`Phase 0 E0 ~ Phase 4 E4-B 全线闭环` · Tag: `v1.2.0`）
 > **基线 Commit**：`e974984`（`v1.0.1` + R6 加固） · **立项时间**：`2026-12-08 20:26 +08:00` · **Phase 0 动工 → 完工（含独立红队复审加固）**：`2026-12-08 20:26 +08:00` → `2026-12-08 20:52 +08:00`
 > **上游概念蓝图**：[`../10-SYSTEM-CONCEPT-AND-BLUEPRINT.md`](../10-SYSTEM-CONCEPT-AND-BLUEPRINT.md)（锁定 EC-01 ~ EC-07 全部 7 项拍板决策）
 > **全局防漂移天花板**：单会话代码变更 **≤ 2,800 LOC**｜工具步数 **≤ 35 步**｜源码与脚本单文件 **≤ 600 物理行**（软目标 ≤ 400 / 单函数 ≤ 50，覆盖 `packages/*/src/**`、`scripts/**`、`kits/**`、`integrations/**`、`assets-template/**`）｜严格单卡单会话，零跨阶段越界改造。
@@ -41,7 +41,7 @@ editable: human-owned
 | [`E3-B`](#E3-B) | **Phase 3A** | 不可变档案原件库定型：实例化兄弟目录 `${ASSETS_ROOT}`（8 分区 + `manifest.yaml` SHA-256）、迁入有效冷资产、清零 `local://` 与 `file:///` 断链 | `EC-05` | ✅ Completed | `2026-12-09 17:20` → `2026-12-09 17:35` | `18b1b27`（实例已同步 `7957e8e`） |
 | [`E3-C`](#E3-C) | **Phase 3B** | 图书编目加工台落地：`integrations/cataloging-workbench/`（L1 轻量默认 + L2 原生多模态 + L3 Optional Profile + `uv` 工程）与旧脚本收口 | `EC-06` | ✅ Completed | `2026-12-09 18:55` → `2026-12-09 19:28` | `675ae8a`（实例已同步） |
 | [`E4-A`](#E4-A) | **Phase 4** | 公开仓脱敏清洗与模板泛化：清理 33+ 份既有追踪文件个人/雇主信息、泛化 `palace-template/` 并收紧 `pre-push-guard` | `EC-02` | ✅ Completed | `2026-12-09 23:53` → `2026-12-10 00:08` | `382d3d3`, `f153069` |
-| [`E4-B`](#E4-B) | **Phase 4** | 公众版 `README.md` 焕新、外部依赖一键复现指南、跨平台全新克隆冒烟与推广里程碑发布 | `EC-02` | ⏳ Planned | — | — |
+| [`E4-B`](#E4-B) | **Phase 4** | 公众版 `README.md` 焕新、外部依赖一键复现指南、跨平台全新克隆冒烟与推广里程碑发布 | `EC-02` | ✅ Completed | `2026-12-10 00:17` → `2026-12-10 01:18` | `fc22eb4`, `e029afa`, `92d3141` (`v1.2.0`) |
 
 ---
 
@@ -307,9 +307,9 @@ PCOS `v1.0.1` 已完成认知微内核与存量资产向个人主宫殿（`${PAL
 ### E4-B
 **公众版 `README.md` 焕新、外部依赖复现指南与开源推广就绪验收**
 
-| Phase | Status | Scope | Target LOC | Tool Steps | Commit |
+| Phase | Status | Scope | Actual LOC | Tool Steps | Commit |
 | :--- | :---: | :--- | :---: | :---: | :--- |
-| Phase 4 | ⏳ Planned | `multi` (`docs`, `tooling`) | ≤ 800 | ≤ 25 | — |
+| Phase 4 | ✅ Completed | `multi` (`docs`, `tooling`) + 版本锁步 (`1.2.0`) | `226+ / 84-`（门面）+ `70+ / 31-`（守卫与锁步） | ≤ 25 | `fc22eb4`, `e029afa`, `92d3141` |
 
 - **交付范围与精准动作**：
   1. 全面升级根目录 `README.md` 为面向开源社区的旗舰门面：展示四层生态全景架构图、5 分钟 Quickstart（`pcos init` + `integrations/obsidian/` + `assets-template/` + `integrations/cataloging-workbench/`）、外部依赖分层说明、CI 徽章与贡献指南入口；
@@ -340,6 +340,7 @@ PCOS `v1.0.1` 已完成认知微内核与存量资产向个人主宫殿（`${PAL
 | **Phase 3A · `E3-B`** | `2026-12-09 17:20` | `2026-12-09 17:35` | `18b1b27` + `实例已同步 (7957e8e)` | `feat(multi)` (`palace`, `tooling`) · Tier 2 + `docs(docs)` | 零内核改码（11 包 DAG 不变）；母仓落地 `assets-template/` 纯文本骨架（`.gitignore`、`manifest.yaml`、8 分区 `.gitkeep`、更新 `README.md`）、`scripts/init-assets-vault.mjs`（271L）与 `tests/tooling/assets-vault.test.mjs`（139L），共 `451+ / 1-`；兄弟位置实例化 `${ASSETS_ROOT}` 8 分区并只复制 SHA-256 校验迁入 293 份有效冷资产（排除编译器安装包、代码仓、工具与缓存，293/293 校验通过）；重绑 `${PALACE_ROOT}/.pcos/local.yaml` `ASSETS_ROOT` 并修复 63 篇笔记 + 1 份模板全部 `local://` 与裸 `file:///` 引用（保留 123/123 `auto-*` ID，515/515 Core 6 全绿，`pcos doctor` `broken_links=0` / `score=77`）；全量门禁全绿 |
 | **Phase 3B · `E3-C`** | `2026-12-09 18:55` | `2026-12-09 19:28` | `675ae8a` + `${PALACE_ROOT}` 归档同步 | `feat(multi)` (`tooling`, `docs`) · Tier 2 + `docs(docs)` | 零内核改码（11 包 DAG 不变）；母仓落地 `integrations/cataloging-workbench/`（`pyproject.toml`、`uv.lock` 207 包 `4,021L / 615,714B`、`.env.example`、`README.md`、9 个 `src/` 模块每文件 `<=253L` 与 4 组动态单测，另加 `tests/tooling/cataloging-workbench.test.mjs`，手写净增 `1,673+ / 43-`）；`uv sync --frozen`（默认不装 L3 `docling`/`mineru`）与 `venv + pip install -e .` 双安装路径 `pytest` `7/7` 全绿；隔离临时目录 E2E 演练（4 真实样件 + 4 噪音跳过 -> SHA-256 锁定 + `manifest.yaml` 校验 `4/4` -> `pcos ingest` 4 行编目单与 `--auto` 上架 -> `pcos search` 全命中 + `pcos doctor` `broken_links=0`、`score=100`）；`${PALACE_ROOT}` 审计零依赖后将 3 个旧本地脚本仅归档至 `99-Archive/legacy-catalog-scripts/`，保留 2 个私有云同步脚本，`pcos doctor` `broken_links=0` / `score=77`；全量门禁全绿 |
 | **Phase 4 · `E4-A`** | `2026-12-09 23:53` | `2026-12-10 00:08` | `382d3d3`, `f153069` | `refactor(multi)` + `fix(tooling)` | 40 份文件脱敏清洗、模板泛化与全仓守卫收紧（`530+ / 355-` + `68+ / 10-`，`<= 1,500` LOC）：完成 `README.md`（仅 4 行最小脱敏）、`docs/00~09`、`docs/README.md`、`docs/adr/README.md`、`kits/README.md`、`packages/*/README.md`、`schemas/README.md`、`scripts/README.md`、`tests/README.md`、`benchmarks/` 与 3 份重命名测试（`hydration-and-adapter.test.ts`、`search-and-adapter.test.ts`、`multi-mount-and-adapter.test.ts`）脱敏；泛化 `palace-template/palace.yaml`（`employer-kb-example` / `employer_kb_path` / `legacy-kb-v1`）与 `palace-template/80-Domains/README.md`；仅移除 `abstraction-scanner.ts:46` 私有词条；`scripts/pre-push-guard.mjs`（`396L`）取消目录白名单、新增防隐私回潮与敏感文件名检查并区分 `public-repo` 与外部 `private-palace` 失败关闭模式（`--self-test` `18/18`）；`build`/`typecheck`/`test`（`160/160` + `38/41` 0 fail, 3 optional live skipped）/`check:limits`（0 warnings）/`check:guard`（401 files OK）/`check:commits`（95 commits OK）/`bench --self-test`（7/7 PASS）/`pcos init` 冒烟（`score=100`, `broken_links=0`）全绿 |
+| **Phase 4 · `E4-B`** | `2026-12-10 00:17` | `2026-12-10 01:18` | `fc22eb4`, `e029afa`, `92d3141` (`v1.2.0`) | `fix(tooling)` + `chore(multi)` + `docs(multi)` | 重写根 `README.md`（四层生态 Mermaid、5 分钟 Quickstart、Layer A/B/C 依赖表、CI 徽章与全仓文档导航），补齐 `LICENSE`（MIT）与 `CONTRIBUTING.md`，同步 `docs/README.md`；收窄 `pre-push-guard.mjs:56` 仅放行公开仓 `damonless/Personal-Cognitive-OS` URL 并补正反单测；执行 `[monorepo-version-lockstep]` 将根 `package.json`（含 OSS 元数据）、11 个 `packages/*/package.json`、`package-lock.json`、4 份 `kits/*/kit.yaml` 与 `mcp-server` 默认 `serverVersion` 同步升至 `1.2.0`；全仓 96 份 Markdown / 230 条相对链接 `0` 断链；隔离 `os.tmpdir()` 全新克隆冒烟（`npm ci`、`build`、`test` `160/160 + 38/41`、`pcos init`、`init-assets-vault --verify`、`doctor` `score=100`、`obsidian` `--dry-run`、`uv sync --frozen --extra dev`、`pytest 7/7`、`unittest 7/7`）与全量门禁全绿，签发 Annotated Milestone Tag `v1.2.0` |
 
 ---
 
@@ -426,6 +427,16 @@ PCOS `v1.0.1` 已完成认知微内核与存量资产向个人主宫殿（`${PAL
 - 隔离临时目录 `pcos init` + `index` + `doctor` 冒烟：`palace.yaml` 含 `employer-kb-example` / `employer_kb_path` / `legacy-kb-v1`（0 历史私有代号），`indexed=13`、`score=100`、`broken_links=0`。
 - 全仓 400 份非 `uv.lock` 追踪文件独立只读隐私扫描：**0 真实隐私/路径泄露**（仅余 `pre-push-guard.mjs`/`ecosystem-guards.test.mjs` 动态拼接自测向量与 `hydration-and-adapter.test.ts` 合成未映射盘符 `Z:/UnboundDrive` 样例）。
 - `git show --shortstat 382d3d3` & `f153069`：**`530+ / 355-` + `68+ / 10-`（总计 963 LOC ≤ 1,500 上限）**。
+
+### Phase 4 · `E4-B` Verification Record
+- **全仓 Markdown 相对链接审计**：`96` 份 `.md` 文件、`230` 条相对链接，**`brokenCount = 0`**。
+- **版本锁步核验（`[monorepo-version-lockstep]`）**：根 `package.json`（含 MIT `license` / `repository` / `homepage` / `bugs` / `keywords`）、11 个 `packages/*/package.json`、`package-lock.json`、4 份 `kits/*/kit.yaml` 与 `packages/mcp-server/src/context.ts` 默认 `serverVersion` 全部对齐 `1.2.0`（11 包 DAG 零改动）。
+- **干净临时目录全新克隆端到端冒烟（`os.tmpdir()`，测完已递归清理）**：
+  - `git clone` -> `npm.cmd ci` -> `npm.cmd run build` -> `npm.cmd test`：**PASS（`160/160` + `38/41`, `0 fail`, 3 optional live skipped）**；
+  - `pcos init`（`indexed_docs: 13`）+ `init-assets-vault.mjs --verify`（`ok: true`, `zones_checked: 8`）+ `pcos doctor`（`ok: true`, `score: 100`, `broken_links: 0`, `db_isolated: true`）+ `apply-obsidian-preset.mjs --dry-run` + `install-obsidian-skills.mjs --dry-run`：**全部 PASS**；
+  - `integrations/cataloging-workbench/`：`uv sync --frozen --extra dev`（L3 未默认安装）+ `uv run pytest`（**7/7 PASS**）+ `uv run python -m unittest discover -s tests`（**7/7 PASS**）。
+- **全量本地门禁**：`npm.cmd run build`、`typecheck`、`test`（`160/160 + 38/41`, `0 fail`）、`check:limits`（`0 warnings, 0 blocks`）、`check:guard`（`mode=public-repo`, `401/403 files OK`）、`--self-test`（`18/18`）、`check:commits`（`100% PASS`）、`node benchmarks/run-sla-benchmarks.mjs --self-test`（**7/7 SLAs met**）。
+- **提交与里程碑**：`fc22eb4`（`fix(tooling)`，`20+ / 1-`）、`e029afa`（`chore(multi)`，`50+ / 30-`）、`92d3141`（`docs(multi)`，`226+ / 84-`，远低于 800 LOC 天花板）及 Annotated Milestone Tag `v1.2.0`。
 
 ---
 
