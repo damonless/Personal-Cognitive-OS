@@ -1,0 +1,27 @@
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[project]
+name = "pcos-cataloging-workbench"
+version = "0.1.0"
+description = "PCOS heterogeneous asset cataloging workbench (L1/L2/L3 extraction, immutable vault locking, Core 6 card ingestion)"
+readme = "README.md"
+requires-python = ">=3.11,<3.14"
+dependencies = [
+  "markitdown>=0.1.0,<0.2",
+  "pymupdf>=1.24,<2",
+  "pdfplumber>=0.11,<0.12",
+  "openpyxl>=3.1,<4",
+  "xlrd>=2.0,<3",
+]
+
+[project.optional-dependencies]
+heavy-ocr = ["docling>=2.0", "mineru>=1.0"]
+dev = ["pytest>=8.0"]
+
+[project.scripts]
+pcos-catalog = "cataloging_workbench.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/cataloging_workbench"]
