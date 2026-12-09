@@ -275,7 +275,7 @@ function parseLevel2Map(
       map[key] = parseInlineValue(val, line.lineNo);
     } else {
       const next = lines[i];
-      if (!next || next.indent < line.indent) {
+      if (!next || next.indent < line.indent || (next.indent === line.indent && !next.text.startsWith('-'))) {
         map[key] = null;
       } else if (next.text.startsWith('-')) {
         const arr = parseScalarArray(lines, i, next.indent);
