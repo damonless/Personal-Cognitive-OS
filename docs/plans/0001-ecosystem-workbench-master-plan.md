@@ -20,7 +20,7 @@ editable: human-owned
 
 # 0001 — PCOS 四层生态补齐、个人宫殿精细化与开源推广总计划（Phase 0 ~ Phase 4）
 
-> **计划编号**：`PLAN-0001` · **目标里程碑**：`v1.1.0`（Phase 1–3 生态闭环）→ `v1.2.0`（Phase 4 开源推广就绪） · **当前状态**：`in-progress`（`Phase 0 E0 ✅ · Phase 1 (E1-A, E1-B) ✅ · Phase 2 E2-A ✅ Done` · 下一激活卡：**Phase 2 `E2-B`**）
+> **计划编号**：`PLAN-0001` · **目标里程碑**：`v1.1.0`（Phase 1–3 生态闭环）→ `v1.2.0`（Phase 4 开源推广就绪） · **当前状态**：`in-progress`（`Phase 0 E0 ✅ · Phase 1 (E1-A, E1-B) ✅ · Phase 2 (E2-A, E2-B) ✅ Done` · 下一激活卡：**Phase 2 `E2-C`**）
 > **基线 Commit**：`e974984`（`v1.0.1` + R6 加固） · **立项时间**：`2026-12-08 20:26 +08:00` · **Phase 0 动工 → 完工（含独立红队复审加固）**：`2026-12-08 20:26 +08:00` → `2026-12-08 20:52 +08:00`
 > **上游概念蓝图**：[`../10-SYSTEM-CONCEPT-AND-BLUEPRINT.md`](../10-SYSTEM-CONCEPT-AND-BLUEPRINT.md)（锁定 EC-01 ~ EC-07 全部 7 项拍板决策）
 > **全局防漂移天花板**：单会话代码变更 **≤ 2,800 LOC**｜工具步数 **≤ 35 步**｜源码与脚本单文件 **≤ 600 物理行**（软目标 ≤ 400 / 单函数 ≤ 50，覆盖 `packages/*/src/**`、`scripts/**`、`kits/**`、`integrations/**`、`assets-template/**`）｜严格单卡单会话，零跨阶段越界改造。
@@ -35,8 +35,8 @@ editable: human-owned
 | [`E1-A`](#E1-A) | **Phase 1** | 微内核前置修复：`packages/palace-fs/src/yaml.ts:278` Level-2 Map 空键接兄弟键解析崩溃 | `EC-07 (#1)` | ✅ Completed | `2026-12-09 10:55` → `2026-12-09 11:04` | `4ec2a3e` |
 | [`E1-B`](#E1-B) | **Phase 1** | Obsidian 工作台补齐：4 插件 + `v1.15.1` 原生能力、关 3 冲突核心插件、修 12 份模板、忽略 `graph.json` 与 `integrations/obsidian/` 配方 | `EC-03` | ✅ Completed | `2026-12-09 11:08` → `2026-12-09 11:28` | `caeb842`（实例已同步） |
 | [`E2-A`](#E2-A) | **Phase 2** | 微内核随行加固：`@pcos/anchor-ast` 补齐 C# `.cs` 提取器 + `code_anchors` 可选 `branch` 多分支锚点感知 | `EC-07 (#2, #3)` | ✅ Completed | `2026-12-09 11:40` → `2026-12-09 12:06` | `b6a229b` |
-| [`E2-B`](#E2-B) | **Phase 2** | 宫殿 SSOT 归口与脏数据清零：唯一活态 `PROJECT_STATE.md`、48 篇云表快照分层、保 123 `auto-*` ID、清 232 脏摘要、精准修 6 篇 `\n` | `EC-04` | ⏳ Planned (Next) | — | — |
-| [`E2-C`](#E2-C) | **Phase 2** | 宫殿语义织网与抗熵增收口：活跃孤点 `51.3% → <10%`、清理失效双链/自环链/游离技能/Inbox、收敛 114 大写与 12 中文标签 | `EC-04` | ⏳ Planned | — | — |
+| [`E2-B`](#E2-B) | **Phase 2** | 宫殿 SSOT 归口与脏数据清零：唯一活态 `PROJECT_STATE.md`、48 篇云表快照分层、保 123 `auto-*` ID、清 232 脏摘要、精准修 6 篇 `\n` | `EC-04` | ✅ Completed | `2026-12-09 14:17` → `2026-12-09 14:47` | `实例已同步 (74efc5b)` |
+| [`E2-C`](#E2-C) | **Phase 2** | 宫殿语义织网与抗熵增收口：活跃孤点 `51.3% → <10%`、清理失效双链/自环链/游离技能/Inbox、收敛 114 大写与 12 中文标签 | `EC-04` | ⏳ Planned (Next) | — | — |
 | [`E3-A`](#E3-A) | **Phase 3** | 微内核随行加固：`link-index.ts` 补 `documents.asset_refs_json` 盘面存在性校验 + `ingest.ts` 修中文名空 ID Bug 与加工台串联 | `EC-07 (#4, #5)` | ⏳ Planned | — | — |
 | [`E3-B`](#E3-B) | **Phase 3A** | 不可变档案原件库定型：实例化兄弟目录 `${ASSETS_ROOT}`（8 分区 + `manifest.yaml` SHA-256）、迁入有效冷资产、清零 `local://` 与 `file:///` 断链 | `EC-05` | ⏳ Planned | — | — |
 | [`E3-C`](#E3-C) | **Phase 3B** | 图书编目加工台落地：`integrations/cataloging-workbench/`（L1 轻量默认 + L2 原生多模态 + L3 Optional Profile + `uv` 工程）与旧脚本收口 | `EC-06` | ⏳ Planned | — | — |
@@ -174,9 +174,9 @@ PCOS `v1.0.1` 已完成认知微内核与存量资产向个人主宫殿（`${PAL
 ### E2-B
 **个人宫殿 SSOT 归口、48 篇云表快照分层治理与脏数据清零**
 
-| Phase | Status | Scope | Target LOC | Tool Steps | Commit |
+| Phase | Status | Scope | Actual LOC | Tool Steps | Commit |
 | :--- | :---: | :--- | :---: | :---: | :--- |
-| Phase 2 | ⏳ Planned | `${PALACE_ROOT}` 实例 + 外部交接指针收口 | 数据治理（零内核改码） | ≤ 35 | — |
+| Phase 2 | ✅ Completed | `${PALACE_ROOT}` 实例 + 外部交接指针收口 | 数据治理（零内核改码） | ≤ 35 | `实例已同步 (74efc5b)` |
 
 - **交付范围与精准动作**：
   1. **活态 SSOT 归口**：将活跃项目的唯一活态状态收口至 `${PALACE_ROOT}/70-Projects/<slug>/PROJECT_STATE.md`，外部 `handoffs/` 目录降级为轻量只读指针或单向引导，终结双脑裂；
@@ -334,6 +334,7 @@ PCOS `v1.0.1` 已完成认知微内核与存量资产向个人主宫殿（`${PAL
 | **Phase 1 · `E1-A`** | `2026-12-09 10:55` | `2026-12-09 11:04` | `4ec2a3e` | `fix(palace)` · Tier 1 | 修复 `packages/palace-fs/src/yaml.ts:278` Level-2 空键接同缩进兄弟键误报 `Map depth > 2` 崩溃并严格保留同缩进块序列兼容，补齐 5 类回归单测（`141+ / 1-`）；`build`/`typecheck` 0 错、`test` 136+38 PASS（0 fail，3 可选 live fixture 跳过）、`check:limits`/`check:guard`/`check:commits` 全绿 |
 | **Phase 1 · `E1-B`** | `2026-12-09 11:08` | `2026-12-09 11:28` | `caeb842` | `feat(multi)` (`tooling`, `palace`, `docs`) · Tier 2 | 落地 `integrations/obsidian/` 预设、CSS Snippet、`.base`/`.canvas`、3 技能包 SHA 锁清单与幂等脚本，同步 `palace-template/.gitignore` 与 8 份核心模板并修复 `${PALACE_ROOT}` 12/12 模板与冲突核心插件（`1,120+ / 29-`）；12 项 Skills 实盘物理安装、`.obsidian/graph.json` 零噪音、`test` 140+38 PASS（0 fail）及全仓守卫全绿 |
 | **Phase 2 · `E2-A`** | `2026-12-09 11:40` | `2026-12-09 12:06` | `b6a229b` | `feat(multi)` (`contracts`, `ast`, `curator`) · Tier 2 | 在 `@pcos/anchor-ast` 新增 `extract-csharp.ts`（251L）并补齐 `@"..."`/`$@"..."`/`"""..."""` 词法掩码、`where T : struct` 括号修复、`#if false` 屏蔽与多段 `.` 符号定位；在 `core-frontmatter.schema.json`、`@pcos/contracts`、`@pcos/anchor-ast`、`@pcos/curator` 落地可选 `code_anchors[].branch` 多分支感知并隔离健康度扣分（`839+ / 47-`）；全仓 `build`/`typecheck`/`test`（146+38 PASS，0 fail，3 可选 live fixture 跳过）/`check:limits`/`check:guard` 全绿 |
+| **Phase 2 · `E2-B`** | `2026-12-09 14:17` | `2026-12-09 14:47` | `实例已同步 (74efc5b)` | `docs(docs)`（母仓台账）+ `${PALACE_ROOT}` 实例治理 | 零内核改码；6 份外部 `handoffs/` 降级为轻量只读指针（≤10L），5 份活跃 `70-Projects/<slug>/PROJECT_STATE.md` 收口（≤43L）并归档 5 份历史交接至 `99-Archive/legacy-handoffs/`；48/48 云表快照完成权威/旧版分层（46 `active` + 2 `superseded`）与 `supersedes` 串联及导航更新；123/123 `auto-*` ID 100% 保留；232+1 篇基线脏/极短摘要及 2 篇额外 `file:///` 摘要全清（0 残留）；6/6 真字面量 `\n`（19 处）修复且 2 篇串口协议白名单文档正文 SHA-256 与 `\n\r` 零变动；全宫 508/508 非模板笔记 Core 6 校验通过，`pcos doctor` `broken_links=0` / `duplicate_pairs=0` / `summary_over_120_count=0` |
 
 ---
 
@@ -369,6 +370,13 @@ PCOS `v1.0.1` 已完成认知微内核与存量资产向个人主宫殿（`${PAL
 - `npm.cmd run check:limits`：**OK（0 warnings, 0 blocks；`packages/*/src/**` 全部 ≤399 物理行，11 包 DAG 冻结不变）**
 - `npm.cmd run check:guard`：**OK（366 files checked, 0 secrets, 0 hardcoded paths, 0 leaks）**
 - `git show --shortstat b6a229b`：**22 files changed, 839 insertions(+), 47 deletions(-)**（≤ 900 LOC 上限）
+
+### Phase 2 · `E2-B` Verification Record
+- **零内核改码**：母仓 `packages/`、`schemas/`、`scripts/`、`kits/`、`integrations/`、`assets-template/`、`palace-template/`、`tests/` 均零修改（`git status --short` 仅更新本计划书台账）。
+- **SSOT 归口**：6/6 外部 `handoffs/` 降级为只读指针（9–10L），5/5 活跃 `70-Projects/<slug>/PROJECT_STATE.md` ≤43L，5/5 历史交接无损归档至 `99-Archive/legacy-handoffs/`（`status: archived`）。
+- **云表分层与 ID 保护**：48/48 云表快照完成分层（46 `active` + 2 `superseded`）并更新导航与总控台；123/123 `auto-*` ID 100% 保留。
+- **脏摘要清零与 `\n` 修复**：232+1 篇基线脏/极短摘要及 2 篇非白名单 `file:///` 摘要全清（0 残留）；6/6 真字面量 `\n`（19 处）修复；2/2 串口协议白名单文档正文 SHA-256 与 `\n\r` 转义零变动；6/6 既有机前业务文件 SHA-256 零变动。
+- **全宫体检**：508/508 非模板笔记通过 Core 6 校验（0 错）；`pcos doctor --json` 返回 `ok: true`、`score: 78`、`broken_links: 0`、`duplicate_pairs: 0`、`summary_over_120_count: 0`、`db_isolated: true`（`74efc5b`，`253 files changed, 1655 insertions(+), 295 deletions(-)`）。
 
 ---
 
