@@ -106,14 +106,14 @@ test('pre-push-guard validates integrations and enforces zero real assets in ass
     assert.deepEqual(validateFiles(cleanEntries), []);
 
     // Hardcoded user paths across Windows/JSON-escaped/macOS/Linux and uv.lock blocked in integrations & assets-template
-    const winLeak = writeFile(tmp, 'integrations/obsidian/README.md', `root: ${'C:\\Users\\' + 'alice\\Palace'}\n`);
-    const jsonWinLeak = writeFile(tmp, 'integrations/obsidian/presets/settings.json', `{"vault":"${'C:\\\\Users\\\\' + 'alice\\\\Palace'}","assets":"${'/vault/data/' + 'Assets'}"}\n`);
-    const docLeak = writeFile(tmp, 'assets-template/README.md', `root: ${'/vault/data/' + 'Example-Assets'}\n`);
-    const nixLeak = writeFile(tmp, 'integrations/cataloging-workbench/pyproject.toml', `dir = "${'/home/' + 'alice/vault'}"\n`);
-    const nixNoSlashLeak = writeFile(tmp, 'integrations/cataloging-workbench/pyproject.toml', `home = "${'/home/' + 'alice'}"\n`);
-    const lockLeak = writeFile(tmp, 'integrations/cataloging-workbench/uv.lock', `url = "https://${'gho'}_1234567890abcdefghij1234@example.invalid/"\npath = "${'C:/Users/' + 'alice/pkg'}"\n`);
+    const winLeak = writeFile(tmp, 'integrations/obsidian/README.md', `root: ${'C:\\Us' + 'ers\\alice\\Palace'}\n`);
+    const jsonWinLeak = writeFile(tmp, 'integrations/obsidian/presets/settings.json', `{"vault":"${'C:\\\\Us' + 'ers\\\\alice\\\\Palace'}","assets":"${'C:\\\\Us' + 'ers\\\\alice\\\\Assets'}"}\n`);
+    const docLeak = writeFile(tmp, 'assets-template/README.md', `root: ${'C:\\Us' + 'ers\\alice\\Example-Assets'}\n`);
+    const nixLeak = writeFile(tmp, 'integrations/cataloging-workbench/pyproject.toml', `dir = "${'/' + 'ho' + 'me/alice/vault'}"\n`);
+    const nixNoSlashLeak = writeFile(tmp, 'integrations/cataloging-workbench/pyproject.toml', `home = "${'/' + 'ho' + 'me/alice'}"\n`);
+    const lockLeak = writeFile(tmp, 'integrations/cataloging-workbench/uv.lock', `url = "https://${'gho'}_1234567890abcdefghij1234@example.invalid/"\npath = "${'C:/Us' + 'ers/alice/pkg'}"\n`);
     const secretToml = writeFile(tmp, 'integrations/cataloging-workbench/secret.toml', `token = "${'gho'}_1234567890abcdefghij1234"\n`);
-    const mixedCaseLeak = writeFile(tmp, 'Integrations/Obsidian/README.md', `root: ${'C:/Users/' + 'alice/palace'}\n`);
+    const mixedCaseLeak = writeFile(tmp, 'Integrations/Obsidian/README.md', `root: ${'C:/Us' + 'ers/alice/palace'}\n`);
 
     assert.equal(validateFiles([{ rel: 'integrations/obsidian/README.md', abs: winLeak }]).some((e) => e.includes('Hardcoded user/employer path')), true);
     assert.equal(validateFiles([{ rel: 'integrations/obsidian/presets/settings.json', abs: jsonWinLeak }]).some((e) => e.includes('Hardcoded user/employer path')), true);
@@ -173,14 +173,79 @@ test('pre-push-guard validates integrations and enforces zero real assets in ass
   });
 });
 
-test('repository integrations and assets-template pass live file-limits and pre-push-guard checks', () => {
+test('pre-push-guard blocks hardcoded paths and privacy codenames across docs/ and palace-template/', () => {
+  withTempRoot((tmp) => {
+    const pathTargets = [
+      ['docs/guide.md', `root: ${'C:\\Us' + 'ers\\alice\\palace'}\n`],
+      ['palace-template/80-Domains/README.md', `path: ${'C:/Us' + 'ers/alice' + '/notes'}\n`],
+      ['README.md', `legacy: ${'~/' + '.e' + 'vo/global'}\n`],
+      ['kits/README.md', `src: ${'/' + 'Us' + 'ers/alice/work'}\n`],
+      ['benchmarks/bench.mjs', `export const dir = '${'C:\\Us' + 'ers\\alice' + '\\fw'}';\n`],
+      ['.gitmessage', `# example ${'C:/Desk' + 'top/secret'}\n`],
+    ];
+    for (const [rel, body] of pathTargets) {
+      const abs = writeFile(tmp, rel, body);
+      const errs = validateFiles([{ rel, abs }]);
+      assert.equal(
+        errs.some((e) => e.includes('Hardcoded user/employer path')),
+        true,
+        `Expected hardcoded path block for ${rel}`
+      );
+    }
+
+    const privacyContentTargets = [
+      ['docs/notes.md', `codename: ${'leg' + 'acykb'}-v1\n`],
+      ['docs/notes.md', `tenant: ${'ac' + 'mecorp'} ${'TK' + 'ACME002'}\n`],
+      ['docs/notes.md', `repo: ${'sample'}-${'agt'}-assistant\n`],
+      ['docs/notes.md', `palace: ${'Sample'}-${'Palace'}\n`],
+      ['palace-template/palace.yaml', `chip: ${'DSP990' + 'X1000'}\n`],
+      ['palace-template/palace.yaml', `board: ${'MCU99' + 'X404'}\n`],
+      ['palace-template/palace.yaml', `model: ${'Mod' + '_' + 'Alpha'}\n`],
+    ];
+    for (const [rel, body] of privacyContentTargets) {
+      const abs = writeFile(tmp, rel, body);
+      const errs = validateFiles([{ rel, abs }]);
+      assert.equal(
+        errs.some((e) => e.includes('Privacy regression (')),
+        true,
+        `Expected privacy content block for ${rel}: ${body.trim()}`
+      );
+    }
+
+    const sensRel = `docs/${'leg' + 'acykb'}-archive.md`;
+    const sensAbs = writeFile(tmp, sensRel, '# Clean body\n');
+    assert.equal(
+      validateFiles([{ rel: sensRel, abs: sensAbs }]).some((e) => e.includes('Privacy regression in filename')),
+      true
+    );
+
+    const cleanEntries = [
+      {
+        rel: 'palace-template/palace.yaml',
+        abs: writeFile(
+          tmp,
+          'palace-template/palace.yaml',
+          'name: my-personal-palace\nrefs:\n  - employer-kb-example\n  - legacy-kb-v1\nenv: ${EMPLOYER_KB_ROOT}\n'
+        ),
+      },
+      {
+        rel: '.gitmessage',
+        abs: writeFile(tmp, '.gitmessage', '<type>(<scope>): <subject>\n'),
+      },
+    ];
+    assert.deepEqual(validateFiles(cleanEntries), []);
+  });
+});
+
+test('repository passes live file-limits and full-repo pre-push-guard checks', () => {
   const limits = runLimitsAndDagCheck(REPO_ROOT);
   assert.equal(limits.ok, true, `check-file-limits failed: ${limits.blocks.join('; ')}`);
 
-  const candidates = gatherCandidateFiles(REPO_ROOT, true).filter(
+  const allTracked = gatherCandidateFiles(REPO_ROOT, false);
+  const ecoEntries = allTracked.filter(
     (entry) => entry.rel.startsWith('integrations/') || entry.rel.startsWith('assets-template/')
   );
-  assert.equal(candidates.length >= 4, true, `Expected >=4 reserved placeholder files, found ${candidates.length}`);
-  const guardErrors = validateFiles(candidates);
+  assert.equal(ecoEntries.length >= 4, true, `Expected >=4 reserved placeholder files, found ${ecoEntries.length}`);
+  const guardErrors = validateFiles(allTracked);
   assert.deepEqual(guardErrors, []);
 });

@@ -8,18 +8,18 @@ import { PalaceFs } from '@pcos/palace-fs';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
 
-function setupPalaceWithLegacyFixture(t: { after: (fn: () => void) => void }): {
+function setupPalaceWithPackFixture(t: { after: (fn: () => void) => void }): {
   palaceDir: string;
-  legacyDir: string;
+  packDir: string;
   palace: PalaceFs;
 } {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'pcos-employer-kb-test-'));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'pcos-adapter-test-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const palaceDir = path.join(root, 'palace');
-  const legacyDir = path.join(root, 'employer-kb');
+  const packDir = path.join(root, 'pack');
   fs.mkdirSync(path.join(palaceDir, '50-Research'), { recursive: true });
   fs.mkdirSync(path.join(palaceDir, '.pcos'), { recursive: true });
-  fs.mkdirSync(path.join(legacyDir, '30-Field-Cases'), { recursive: true });
+  fs.mkdirSync(path.join(packDir, '30-Field-Cases'), { recursive: true });
 
   const manifestRaw = fs
     .readFileSync(path.join(REPO_ROOT, 'palace-template', 'palace.yaml'), 'utf8')
@@ -31,16 +31,16 @@ function setupPalaceWithLegacyFixture(t: { after: (fn: () => void) => void }): {
       'schema_version: 1',
       'machine_id: test-win',
       'bindings:',
-      `  employer_kb_path: "${legacyDir.replace(/\\/g, '\\\\')}"`,
+      `  employer_kb_path: "${packDir.replace(/\\/g, '\\\\')}"`,
     ].join('\n'),
     'utf8'
   );
 
-  return { palaceDir, legacyDir, palace: PalaceFs.open(palaceDir) };
+  return { palaceDir, packDir, palace: PalaceFs.open(palaceDir) };
 }
 
 test('Auto-Hydration synthesizes Core 6 for raw human notes without modifying disk', (t) => {
-  const { palaceDir, palace } = setupPalaceWithLegacyFixture(t);
+  const { palaceDir, palace } = setupPalaceWithPackFixture(t);
   const notePath = path.join(palaceDir, '50-Research', 'raw-note.md');
   const rawBody = '# Voltage Loop Notes\n\nObserved phase margin improvement after compensator tuning.\n';
   fs.writeFileSync(notePath, rawBody, 'utf8');
@@ -61,7 +61,7 @@ test('Auto-Hydration synthesizes Core 6 for raw human notes without modifying di
 });
 
 test('Agent writeDocument strictly rejects incomplete Core Frontmatter (no Auto-Hydration)', async (t) => {
-  const { palace } = setupPalaceWithLegacyFixture(t);
+  const { palace } = setupPalaceWithPackFixture(t);
   await assert.rejects(
     () =>
       palace.writeDocument({
@@ -76,24 +76,24 @@ test('Agent writeDocument strictly rejects incomplete Core Frontmatter (no Auto-
 });
 
 test('legacy-kb-v1 SchemaAdapter projects 7 required + 11 optional fields with 0 disk writes', (t) => {
-  const { legacyDir, palace } = setupPalaceWithLegacyFixture(t);
-  const cardPath = path.join(legacyDir, '30-Field-Cases', 'ocp-case.md');
+  const { packDir, palace } = setupPalaceWithPackFixture(t);
+  const cardPath = path.join(packDir, '30-Field-Cases', 'ocp-case.md');
   const rawCard = [
     '---',
-    'id: LEGACY_OCP_001',
+    'id: PACK_OCP_001',
     'type: field-case',
-    'product: MODEL-3A',
+    'product: Model-X',
     'source_type: local-doc',
     'source_uri: docs/ocp-report.md',
     'editable: auto-generated',
-    'tags: [ocp, model-3a, protection]',
+    'tags: [ocp, model-x, protection]',
     'aliases: [OCP-Trip]',
     'source_hash: deadbeef1234',
     'fw_version: v2.4.1',
     'customer: AcmePower',
     'branch: main',
     'report_date: 2026-11-20',
-    'author: employer-kb',
+    'author: maintainer',
     'feishu_revision: r12',
     'synced_at: 2026-11-25T10:00:00Z',
     'supersedes: old-ocp-001',
@@ -106,7 +106,7 @@ test('legacy-kb-v1 SchemaAdapter projects 7 required + 11 optional fields with 0
   const beforeStat = fs.statSync(cardPath);
 
   const doc = palace.readDocument('employer-kb-example', '30-Field-Cases/ocp-case.md');
-  assert.equal(doc.doc_key, 'employer-kb-example:legacy_ocp_001');
+  assert.equal(doc.doc_key, 'employer-kb-example:pack_ocp_001');
   assert.equal(doc.frontmatter.type, 'memory');
   assert.equal(doc.frontmatter.editable, 'generated');
   assert.equal(doc.frontmatter.status, 'active');
@@ -114,7 +114,7 @@ test('legacy-kb-v1 SchemaAdapter projects 7 required + 11 optional fields with 0
   assert.equal(doc.frontmatter.visibility, 'employer');
   assert.deepEqual(doc.frontmatter.asset_refs, ['local://${ASSETS_ROOT}/docs/ocp-report.md']);
   assert.equal(doc.frontmatter.ext?.['embedded_power']?.['raw_type'], 'field-case');
-  assert.equal(doc.frontmatter.ext?.['embedded_power']?.['product'], 'MODEL-3A');
+  assert.equal(doc.frontmatter.ext?.['embedded_power']?.['product'], 'Model-X');
   assert.equal(doc.frontmatter.ext?.['embedded_power']?.['customer'], 'AcmePower');
 
   const afterStat = fs.statSync(cardPath);
@@ -123,40 +123,40 @@ test('legacy-kb-v1 SchemaAdapter projects 7 required + 11 optional fields with 0
 });
 
 test('legacy-kb-v1 SchemaAdapter sanitizes non-ASCII supersedes ref with 0 disk writes', (t) => {
-  const { legacyDir, palace } = setupPalaceWithLegacyFixture(t);
-  const cardPath = path.join(legacyDir, '30-Field-Cases', 'panel-a23.md');
+  const { packDir, palace } = setupPalaceWithPackFixture(t);
+  const cardPath = path.join(packDir, '30-Field-Cases', 'panel-a01.md');
   const rawCard = [
     '---',
-    'id: feishu-WHJmdMpXMos7D7xwPHgcWsKcnXb',
+    'id: feishu-ExampleDocToken0000000001',
     'type: feishu-snapshot',
-    'product: MODEL-3A',
+    'product: Model-X',
     'source_type: feishu',
-    'source_uri: https://acme-corp.feishu.cn/wiki/Frc0wMA2gi1iAskBQHPcowzrnJh',
+    'source_uri: https://example.feishu.cn/wiki/WkExampleToken000000000001',
     'editable: auto-generated',
     'tags: [feishu, panel-manual]',
-    'supersedes: INV-SAMPLE-5K面板操作说明A22.pdf',
+    'supersedes: ModelX-面板操作说明A01.pdf',
     'synced_at: 2026-12-01T17:31:45+08:00',
     '---',
-    '# Panel Manual A23',
+    '# Panel Manual A01',
   ].join('\n');
   fs.writeFileSync(cardPath, rawCard, 'utf8');
 
-  const doc = palace.readDocument('employer-kb-example', '30-Field-Cases/panel-a23.md');
+  const doc = palace.readDocument('employer-kb-example', '30-Field-Cases/panel-a01.md');
   assert.ok(doc.frontmatter.supersedes && doc.frontmatter.supersedes.length === 1);
   assert.match(doc.frontmatter.supersedes[0] ?? '', /^([a-z0-9][a-z0-9_-]*:)?[a-z0-9][a-z0-9._/-]*$/);
   assert.equal(fs.readFileSync(cardPath, 'utf8'), rawCard);
 });
 
 test('employer Ring 2 pack blocks gdrive:// source_uri with PCOS_ERR_CONFIDENTIALITY_BLOCK', (t) => {
-  const { legacyDir, palace } = setupPalaceWithLegacyFixture(t);
-  const badCardPath = path.join(legacyDir, '30-Field-Cases', 'leak.md');
+  const { packDir, palace } = setupPalaceWithPackFixture(t);
+  const badCardPath = path.join(packDir, '30-Field-Cases', 'leak.md');
   fs.writeFileSync(
     badCardPath,
     [
       '---',
       'id: leak-1',
       'type: field-case',
-      'product: MODEL-3A',
+      'product: Model-X',
       'source_type: manual',
       'source_uri: gdrive://private-bucket/leak.pdf',
       'editable: human-owned',
@@ -176,10 +176,10 @@ test('legacy-kb-v1 SchemaAdapter projects file:/// URIs with percent-encoding an
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'pcos-fileurl-test-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const palaceDir = path.join(root, 'palace');
-  const legacyDir = path.join(root, 'employer-kb');
+  const packDir = path.join(root, 'pack');
   const assetsDir = path.join(root, 'assets');
   fs.mkdirSync(path.join(palaceDir, '.pcos'), { recursive: true });
-  fs.mkdirSync(path.join(legacyDir, '60-Assets'), { recursive: true });
+  fs.mkdirSync(path.join(packDir, '60-Assets'), { recursive: true });
   const targetDir = path.join(assetsDir, 'PCB & Schematic Diagram', '手册[Dev_Alpha]');
   fs.mkdirSync(targetDir, { recursive: true });
 
@@ -194,7 +194,7 @@ test('legacy-kb-v1 SchemaAdapter projects file:/// URIs with percent-encoding an
       'machine_id: test-win',
       'bindings:',
       `  ASSETS_ROOT: "${assetsDir.replace(/\\/g, '\\\\')}"`,
-      `  employer_kb_path: "${legacyDir.replace(/\\/g, '\\\\')}"`,
+      `  employer_kb_path: "${packDir.replace(/\\/g, '\\\\')}"`,
     ].join('\n'),
     'utf8'
   );
@@ -205,21 +205,21 @@ test('legacy-kb-v1 SchemaAdapter projects file:/// URIs with percent-encoding an
     .replace(/手册/g, '%E6%89%8B%E5%86%8C')
     .replace(/\[/g, '%5B')
     .replace(/\]/g, '%5D');
-  const legacySelfRef = `file:///${path.join(legacyDir, '60-Assets', 'index.md').replace(/\\/g, '/')}`;
-  fs.writeFileSync(path.join(legacyDir, '60-Assets', 'index.md'), '# Index\n', 'utf8');
+  const packSelfRef = `file:///${path.join(packDir, '60-Assets', 'index.md').replace(/\\/g, '/')}`;
+  fs.writeFileSync(path.join(packDir, '60-Assets', 'index.md'), '# Index\n', 'utf8');
 
   fs.writeFileSync(
-    path.join(legacyDir, '60-Assets', 'pcb.md'),
+    path.join(packDir, '60-Assets', 'pcb.md'),
     `---\nid: asset-pcb\ntype: asset-catalog\nsource_uri: "${encodedTarget}"\n---\n# PCB\n`,
     'utf8'
   );
   fs.writeFileSync(
-    path.join(legacyDir, '60-Assets', 'self.md'),
-    `---\nid: asset-self\ntype: asset-catalog\nsource_uri: ${legacySelfRef}\n---\n# Self\n`,
+    path.join(packDir, '60-Assets', 'self.md'),
+    `---\nid: asset-self\ntype: asset-catalog\nsource_uri: ${packSelfRef}\n---\n# Self\n`,
     'utf8'
   );
   fs.writeFileSync(
-    path.join(legacyDir, '60-Assets', 'unmapped.md'),
+    path.join(packDir, '60-Assets', 'unmapped.md'),
     `---\nid: asset-unmapped\ntype: asset-catalog\nsource_uri: file:///Z:/UnboundDrive/Manuals/doc.pdf\n---\n# Unmapped\n`,
     'utf8'
   );

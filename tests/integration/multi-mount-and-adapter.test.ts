@@ -48,12 +48,12 @@ test('Multi-Mount ro/gated-rw governance, Auto-Hydration, lossless rebuild, and 
 
   const palaceDir = path.join(root, 'palace');
   const assetsDir = path.join(root, 'assets');
-  const legacyDir = path.join(root, 'employer-kb-pack');
+  const packDir = path.join(root, 'legacy-pack');
   const gatedDir = path.join(root, 'gated-pack');
   const targetAsset = path.join(assetsDir, 'PCB & Schematic Diagram', '手册[Dev_Alpha]');
   fs.mkdirSync(targetAsset, { recursive: true });
-  fs.mkdirSync(path.join(legacyDir, '20-Customers'), { recursive: true });
-  fs.mkdirSync(path.join(legacyDir, '60-Assets-Catalog'), { recursive: true });
+  fs.mkdirSync(path.join(packDir, '20-Customers'), { recursive: true });
+  fs.mkdirSync(path.join(packDir, '60-Assets-Catalog'), { recursive: true });
   fs.mkdirSync(path.join(gatedDir, '30-Cases'), { recursive: true });
   fs.mkdirSync(path.join(gatedDir, '99-Other'), { recursive: true });
 
@@ -70,26 +70,26 @@ test('Multi-Mount ro/gated-rw governance, Auto-Hydration, lossless rebuild, and 
     .replace(/\[/g, '%5B')
     .replace(/\]/g, '%5D');
   fs.writeFileSync(
-    path.join(legacyDir, '20-Customers', 'alpha.md'),
+    path.join(packDir, '20-Customers', 'alpha.md'),
     [
       '---',
       'id: cust-alpha-dev-alpha',
       'type: customer-release',
-      'product: [MODEL-3A]',
-      'customer: 客户甲',
+      'product: [Model-X]',
+      'customer: 星云',
       'branch: Dev_Alpha',
-      "fw_version: '4007.20260917'",
+      "fw_version: '1001.20260101'",
       `source_uri: "${encodedAsset}"`,
       'editable: human-owned',
-      'tags: [customer-release, zeta]',
+      'tags: [customer-release, alpha]',
       '---',
-      '# 客户甲定制档案',
+      '# 星云定制档案',
       '',
       '## 基本信息',
-      '- 客户: 客户甲',
+      '- 客户: 星云',
       '',
       '## 软体修改记录',
-      '- V1000_20260917 默认参数定制。',
+      '- V1001_20260101 默认参数定制。',
       '',
     ].join('\n'),
     'utf8'
@@ -105,7 +105,7 @@ test('Multi-Mount ro/gated-rw governance, Auto-Hydration, lossless rebuild, and 
 
   const mountLegacy = await execCliJson(
     [
-      'mount', '--palace', palaceDir, '--id', 'employer-kb', '--path', legacyDir,
+      'mount', '--palace', palaceDir, '--id', 'legacy-kb', '--path', packDir,
       '--mode', 'ro', '--visibility', 'employer', '--adapter', 'legacy-kb-v1', '--json',
     ],
     root
@@ -134,24 +134,24 @@ test('Multi-Mount ro/gated-rw governance, Auto-Hydration, lossless rebuild, and 
     assert.equal(syncRes.upserted, 1);
     assert.ok(syncMs <= 50, `Expected single-file incremental upsert <= 50ms, got ${syncMs.toFixed(2)}ms`);
 
-    const searchRes = await server.callTool('pcos_search', { level: 'L1', query: '客户甲', limit: 5 });
+    const searchRes = await server.callTool('pcos_search', { level: 'L1', query: '星云', limit: 5 });
     assert.equal(searchRes.error, undefined);
     const hit = searchRes.results[0] as Record<string, unknown> | undefined;
-    assert.equal(hit?.['doc_key'], 'employer-kb:cust-alpha-dev-alpha');
+    assert.equal(hit?.['doc_key'], 'legacy-kb:cust-alpha-dev-alpha');
 
     const inspectRes = await server.callTool('pcos_inspect', {
-      id: 'employer-kb:cust-alpha-dev-alpha',
+      id: 'legacy-kb:cust-alpha-dev-alpha',
       section: '软体修改记录',
     });
     assert.equal(inspectRes.error, undefined);
-    assert.ok(inspectRes.content.includes('V1000_20260917'));
+    assert.ok(inspectRes.content.includes('V1001_20260101'));
     assert.equal(inspectRes.resolved_assets?.[0]?.status, 'resolved');
 
     // ro mount write blocked
     await assert.rejects(
       () =>
         server.context.curator.context.index.palace.writeDocument({
-          mountId: 'employer-kb',
+          mountId: 'legacy-kb',
           relPath: '20-Customers/new.md',
           frontmatter: {
             id: 'new-doc',
@@ -207,20 +207,20 @@ test('Multi-Mount ro/gated-rw governance, Auto-Hydration, lossless rebuild, and 
   const tel = TelemetryDb.open(palaceDir);
   tel.close();
 
-  const unmountOut = await execCliJson(['unmount', '--palace', palaceDir, '--id', 'employer-kb', '--json'], root);
+  const unmountOut = await execCliJson(['unmount', '--palace', palaceDir, '--id', 'legacy-kb', '--json'], root);
   assert.equal(unmountOut.exitCode, 0);
   const unmountData = unmountOut.json.data!;
   assert.equal(unmountData['remaining_docs_for_mount'], 0);
   assert.equal(unmountData['residual_ring0_refs'], 0);
 });
 
-const LIVE_EMPLOYER_KB_ROOT = process.env['PCOS_LIVE_EMPLOYER_KB_ROOT'];
+const LIVE_LEGACY_KB_ROOT = process.env['PCOS_LIVE_LEGACY_KB_ROOT'];
 const LIVE_ASSETS_ROOT = process.env['PCOS_LIVE_ASSETS_ROOT'];
 
-test('Live EmployerKB 267-doc Dual-Run Shadow Check: 6 golden groups >=95%, <5ms lazy check, 0 disk writes', {
-  skip: !LIVE_EMPLOYER_KB_ROOT,
+test('Live Legacy KB Dual-Run Shadow Check: golden groups >=95%, <5ms lazy check, 0 disk writes', {
+  skip: !LIVE_LEGACY_KB_ROOT,
 }, async (t) => {
-  const kbRoot = path.resolve(LIVE_EMPLOYER_KB_ROOT!);
+  const kbRoot = path.resolve(LIVE_LEGACY_KB_ROOT!);
   const beforeFiles = walkMarkdownFiles(kbRoot);
   const beforeSnap = new Map(
     beforeFiles.map((f) => [f, { sha: computeSha256(fs.readFileSync(f)), mtime: fs.statSync(f).mtimeMs }])
@@ -238,7 +238,7 @@ test('Live EmployerKB 267-doc Dual-Run Shadow Check: 6 golden groups >=95%, <5ms
 
   const mountOut = await execCliJson(
     [
-      'mount', '--palace', palaceDir, '--id', 'employer-kb', '--path', kbRoot,
+      'mount', '--palace', palaceDir, '--id', 'legacy-kb', '--path', kbRoot,
       '--mode', 'ro', '--visibility', 'employer', '--adapter', 'legacy-kb-v1', '--json',
     ],
     root
@@ -252,21 +252,29 @@ test('Live EmployerKB 267-doc Dual-Run Shadow Check: 6 golden groups >=95%, <5ms
     assert.equal(cleanSync.state, 'CLEAN');
     assert.ok(cleanSync.lazy_sync_ms < 5, `Expected <5ms lazy check, got ${cleanSync.lazy_sync_ms}ms`);
 
-    const searchQueries = [
-      { name: 'G1a-short-cjk', args: { level: 'L1', query: '供应商乙', limit: 5 }, expectAny: ['vendor-beta', '供应商乙'] },
+    const inspectDocKey = process.env['PCOS_LIVE_INSPECT_DOC_KEY'] ?? 'legacy-kb:cust-alpha-dev-alpha';
+    const inspectSection = process.env['PCOS_LIVE_INSPECT_SECTION'] ?? '软体修改记录';
+    const inspectExpect = process.env['PCOS_LIVE_INSPECT_EXPECT'] ?? 'V1001_20260101';
+
+    const defaultSearchQueries: { name: string; args: Record<string, unknown>; expectAny: string[] }[] = [
+      { name: 'G1a-short-cjk', args: { level: 'L1', query: '电芯', limit: 5 }, expectAny: ['cell', '电芯'] },
       { name: 'G1b-short-cjk', args: { level: 'L1', query: '风扇', limit: 5 }, expectAny: ['fan', '风扇'] },
       { name: 'G2a-trigram', args: { level: 'L1', query: '辅源激活', limit: 5 }, expectAny: ['sps', '辅源'] },
       { name: 'G2b-trigram', args: { level: 'L1', query: '母线电容', limit: 5 }, expectAny: ['bus', '母线', '电容'] },
-      { name: 'G3a-symbol', args: { level: 'L1', query: 'cBusSoftFault', limit: 5 }, expectAny: ['cbussoftfault'] },
-      { name: 'G3b-fault', args: { level: 'L1', query: 'LCD-70', limit: 5 }, expectAny: ['lcd-70', 'cbusauxfail'] },
+      { name: 'G3a-symbol', args: { level: 'L1', query: 'busSoftFaultFlag', limit: 5 }, expectAny: ['bussoftfaultflag'] },
+      { name: 'G3b-fault', args: { level: 'L1', query: 'ERR-70', limit: 5 }, expectAny: ['err-70'] },
       {
         name: 'G4-customer',
-        args: { level: 'L1', query: '默认参数 客户甲', types: ['customer-release'], limit: 5 },
+        args: { level: 'L1', query: '默认参数 星云', types: ['customer-release'], limit: 5 },
         expectAny: ['cust-alpha-dev-alpha'],
       },
-      { name: 'G6a-asset', args: { level: 'L1', query: 'MCU_G4_SAMPLE_A', limit: 5 }, expectAny: ['asset-catalog-mcu-stm32g4'] },
-      { name: 'G6b-asset', args: { level: 'L1', query: 'MODEL-A3 PCB', limit: 5 }, expectAny: ['asset-catalog-hw-pcb'] },
+      { name: 'G6a-asset', args: { level: 'L1', query: 'MCU-X', limit: 5 }, expectAny: ['asset-catalog-mcu'] },
+      { name: 'G6b-asset', args: { level: 'L1', query: 'Model-X PCB', limit: 5 }, expectAny: ['asset-catalog-hw-pcb'] },
     ];
+    const searchQueriesJson = process.env['PCOS_LIVE_GOLDEN_QUERIES_JSON'];
+    const searchQueries = searchQueriesJson
+      ? (JSON.parse(searchQueriesJson) as { name: string; args: Record<string, unknown>; expectAny: string[] }[])
+      : defaultSearchQueries;
 
     let hits = 0;
     for (const q of searchQueries) {
@@ -278,10 +286,10 @@ test('Live EmployerKB 267-doc Dual-Run Shadow Check: 6 golden groups >=95%, <5ms
       });
       if (ok) hits += 1;
       if (q.name === 'G4-customer') {
-        assert.equal(out.results[0]?.['doc_key'], 'employer-kb:cust-alpha-dev-alpha');
+        assert.equal(out.results[0]?.['doc_key'], inspectDocKey);
       }
       if (q.name === 'G6b-asset' && LIVE_ASSETS_ROOT) {
-        const pcbHit = out.results.find((r) => r['doc_key'] === 'employer-kb:asset-catalog-hw-pcb') as
+        const pcbHit = out.results.find((r) => String(r['doc_key']).includes('hw-pcb')) as
           | { resolved_assets?: { status: string; resolved_path?: string }[] }
           | undefined;
         assert.equal(pcbHit?.resolved_assets?.[0]?.status, 'resolved');
@@ -291,18 +299,18 @@ test('Live EmployerKB 267-doc Dual-Run Shadow Check: 6 golden groups >=95%, <5ms
     assert.ok(hits / searchQueries.length >= 0.95, `Top-3/5 recall ${hits}/${searchQueries.length} < 95%`);
 
     const g5 = await server.callTool('pcos_inspect', {
-      id: 'employer-kb:cust-alpha-dev-alpha',
-      section: '软体修改记录',
+      id: inspectDocKey,
+      section: inspectSection,
     });
     assert.equal(g5.error, undefined);
-    assert.ok(g5.content.includes('V1000_20260917'));
+    assert.ok(g5.content.includes(inspectExpect));
     assert.equal(g5.content.includes('## 基本信息'), false);
     assert.ok(g5.token_estimate <= 1500);
   } finally {
     server.close();
   }
 
-  const unmountOut = await execCliJson(['unmount', '--palace', palaceDir, '--id', 'employer-kb', '--json'], root);
+  const unmountOut = await execCliJson(['unmount', '--palace', palaceDir, '--id', 'legacy-kb', '--json'], root);
   assert.equal(unmountOut.exitCode, 0);
   const unmountData = unmountOut.json.data!;
   assert.equal(unmountData['remaining_docs_for_mount'], 0);

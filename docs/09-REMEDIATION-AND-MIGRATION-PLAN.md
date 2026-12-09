@@ -85,7 +85,7 @@ editable: human-owned
 - `npm.cmd run check:commits`：**OK（全部提交 100% 符合 Agent-Native Commit 协议）**
 - `node benchmarks/run-sla-benchmarks.mjs --self-test`（`docs=300, warmup=3, N=20`）：连续 3 次 **PASS（7/7 SLAs met，SLA-2 P95 = 2.904~3.222 ms）**
 
-### 3.2 私有 Ring 0 宫殿迁移对账与独立运行实证（`my-personal-palace` `9603af4` → `2a42806`）
+### 3.2 私有 Ring 0 宫殿迁移对账与独立运行实证（`Ring-0-Palace` `9603af4` → `2a42806`）
 
 > 以下仅记录脱敏量化对账统计，具体项目路径与详细逐条账本仅保存在本地 gitignored `.pcos/migration/` 目录中。
 
@@ -104,9 +104,9 @@ editable: human-owned
 
 以下旧目录已与 PCOS 主宫殿彻底解绑，但遵循安全可逆原则**暂未删除**，待用户在 Obsidian 中浏览并确认日常对话沉淀与回忆正常后按需清理：
 1. 原外部临时知识库目录（全部 267 `.md` + 配置/脚本已原生迁入私有宫殿并推送远端）；
-2. `EvoKernel` 旧源码仓与 `<USER_HOME>\.evo\global`；
+2. `EvoKernel` 旧源码仓与 `${HOME}/.evo/global`；
 3. 各项目代码仓下历史 `.evo/` 目录（`FW-1 ~ FW-5` 及 3 个个人仓）；
-4. `<USER_HOME>\.gemini\config\evo_antigravity_hook.mjs` 与 `.gemini\backups\`。
+4. `${HOME}/.gemini/config/evo_antigravity_hook.mjs` 与 `.gemini/backups/`。
 
 ### 4.2 回滚预案
 

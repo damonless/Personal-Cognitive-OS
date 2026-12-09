@@ -96,7 +96,7 @@ test('C/C++ comment continuations, block comments, #if 0 dead branches, and #ifd
     '// continued comment \\',
     'void FakeContinued(void) {}',
     '',
-    '// /workspace/sample-firmware\\',
+    '// C:\\Workspace\\Firmware\\',
     'void RealAfterWinPath(void) {',
     '  return;',
     '}',
