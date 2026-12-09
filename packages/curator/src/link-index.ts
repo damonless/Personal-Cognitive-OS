@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import type { CuratorContext } from './types.js';
 
 const ATTACHMENT_EXTS = new Set([
@@ -32,6 +33,7 @@ interface IndexedDocRefRow {
   readonly rel_path: string;
   readonly title: string;
   readonly ext_json: string;
+  readonly asset_refs_json: string;
 }
 
 interface EdgeQueryRow {
@@ -41,10 +43,32 @@ interface EdgeQueryRow {
   readonly src_rel_path: string;
 }
 
+export type BrokenLinkSource = 'edge' | 'asset_ref';
+
 export interface BrokenLinkEntry {
   readonly src_doc_key: string;
   readonly target_ref: string;
   readonly src_mount_id: string;
+  readonly src_rel_path: string;
+  readonly source: BrokenLinkSource;
+}
+
+function isLocalAssetRefResolved(ctx: CuratorContext, mountId: string, rawRef: string): boolean {
+  try {
+    return rawRef.toLowerCase().startsWith('file://') ? fs.existsSync(fileURLToPath(rawRef)) : ctx.index.palace.locateAsset(rawRef, mountId, false).status === 'resolved';
+  } catch { return false; }
+}
+
+function scanBrokenAssetRefs(ctx: CuratorContext, docs: readonly IndexedDocRefRow[], allowedMountIds: ReadonlySet<string> | undefined, recordBroken: (e: BrokenLinkEntry) => void): void {
+  for (const d of docs) {
+    if ((allowedMountIds && !allowedMountIds.has(d.mount_id)) || !d.asset_refs_json || d.asset_refs_json === '[]') continue;
+    let refs: unknown;
+    try { refs = JSON.parse(d.asset_refs_json); } catch { continue; }
+    for (const item of Array.isArray(refs) ? refs : []) {
+      const r = typeof item === 'string' ? item.trim() : '';
+      if (r && !EXTERNAL_SCHEME_RE.test(r) && !isLocalAssetRefResolved(ctx, d.mount_id, r)) recordBroken({ src_doc_key: d.doc_key, target_ref: r, src_mount_id: d.mount_id, src_rel_path: d.rel_path, source: 'asset_ref' });
+    }
+  }
 }
 
 function addDocumentAliases(targetSet: Set<string>, doc: IndexedDocRefRow): void {
@@ -164,7 +188,7 @@ export function findBrokenLinksWithIndex(
   allowedMountIds?: ReadonlySet<string>
 ): BrokenLinkEntry[] {
   const docs = ctx.index.db.sqlite
-    .prepare('SELECT doc_key, mount_id, doc_id, rel_path, title, ext_json FROM documents')
+    .prepare('SELECT doc_key, mount_id, doc_id, rel_path, title, ext_json, asset_refs_json FROM documents')
     .all() as unknown as IndexedDocRefRow[];
 
   const byMount = new Map<string, Set<string>>();
@@ -192,58 +216,28 @@ export function findBrokenLinksWithIndex(
     }
     return assetNamesCache;
   };
-
   const broken: BrokenLinkEntry[] = [];
+  const seenBroken = new Set<string>();
+  const recordBroken = (e: BrokenLinkEntry): void => { const k = `${e.src_doc_key}\0${e.target_ref}`; if (!seenBroken.has(k)) { seenBroken.add(k); broken.push(e); } };
   for (const edge of edges) {
     if (allowedMountIds && !allowedMountIds.has(edge.src_mount_id)) continue;
-    const rawTarget = edge.target_ref.trim();
-    if (!rawTarget || EXTERNAL_SCHEME_RE.test(rawTarget)) continue;
-
-    if (rawTarget.toLowerCase().startsWith('local://')) {
-      try {
-        if (ctx.index.palace.locateAsset(rawTarget, edge.src_mount_id, false).status === 'resolved') continue;
-      } catch {
-        // fall through to broken
-      }
-      broken.push({ src_doc_key: edge.src_doc_key, target_ref: edge.target_ref, src_mount_id: edge.src_mount_id });
-      continue;
-    }
-
-    const baseRef = (rawTarget.split('#')[0] ?? rawTarget).trim();
-    if (!baseRef) continue;
-    if (ctx.index.getDocument(baseRef)) continue;
-
-    const normRef = baseRef.replace(/\\/g, '/');
-    const decodedRef = safeDecodeRef(normRef);
-    const refVariants = normRef === decodedRef ? [normRef] : [normRef, decodedRef];
-    const srcDir = path.posix.dirname(edge.src_rel_path);
-    const mountIndex = byMount.get(edge.src_mount_id);
-
-    let resolvedDoc = false;
-    for (const variant of refVariants) {
-      const baseLower = variant.toLowerCase();
-      const baseNoMd = baseLower.endsWith('.md') ? baseLower.slice(0, -3) : baseLower;
-      const resolvedRel = path.posix.normalize(path.posix.join(srcDir === '.' ? '' : srcDir, variant)).toLowerCase();
-      const resolvedNoMd = resolvedRel.endsWith('.md') ? resolvedRel.slice(0, -3) : resolvedRel;
-      if (
-        mountIndex?.has(baseLower) ||
-        mountIndex?.has(baseNoMd) ||
-        mountIndex?.has(resolvedRel) ||
-        mountIndex?.has(resolvedNoMd) ||
-        globalSet.has(baseLower) ||
-        globalSet.has(baseNoMd)
-      ) {
-        resolvedDoc = true;
-        break;
-      }
-    }
-    if (resolvedDoc) continue;
-
-    if (isAttachmentReference(decodedRef) && resolveAttachmentOnDisk(ctx, edge, baseRef, getAssetNames)) {
-      continue;
-    }
-
-    broken.push({ src_doc_key: edge.src_doc_key, target_ref: edge.target_ref, src_mount_id: edge.src_mount_id });
+    if (!isEdgeTargetResolved(ctx, edge, byMount, globalSet, getAssetNames)) recordBroken({ src_doc_key: edge.src_doc_key, target_ref: edge.target_ref, src_mount_id: edge.src_mount_id, src_rel_path: edge.src_rel_path, source: 'edge' });
   }
+  scanBrokenAssetRefs(ctx, docs, allowedMountIds, recordBroken);
   return broken;
+}
+
+function isEdgeTargetResolved(ctx: CuratorContext, edge: EdgeQueryRow, byMount: ReadonlyMap<string, ReadonlySet<string>>, globalSet: ReadonlySet<string>, getAssetNames: () => Set<string>): boolean {
+  const rawTarget = edge.target_ref.trim();
+  if (!rawTarget || EXTERNAL_SCHEME_RE.test(rawTarget)) return true;
+  if (rawTarget.toLowerCase().startsWith('local://') || rawTarget.toLowerCase().startsWith('file://')) return isLocalAssetRefResolved(ctx, edge.src_mount_id, rawTarget);
+  const baseRef = (rawTarget.split('#')[0] ?? rawTarget).trim();
+  if (!baseRef || ctx.index.getDocument(baseRef)) return true;
+  const normRef = baseRef.replace(/\\/g, '/'), decodedRef = safeDecodeRef(normRef), srcDir = path.posix.dirname(edge.src_rel_path), mountIndex = byMount.get(edge.src_mount_id);
+  for (const v of normRef === decodedRef ? [normRef] : [normRef, decodedRef]) {
+    const baseLower = v.toLowerCase(), baseNoMd = baseLower.endsWith('.md') ? baseLower.slice(0, -3) : baseLower;
+    const resolvedRel = path.posix.normalize(path.posix.join(srcDir === '.' ? '' : srcDir, v)).toLowerCase(), resolvedNoMd = resolvedRel.endsWith('.md') ? resolvedRel.slice(0, -3) : resolvedRel;
+    if (mountIndex?.has(baseLower) || mountIndex?.has(baseNoMd) || mountIndex?.has(resolvedRel) || mountIndex?.has(resolvedNoMd) || globalSet.has(baseLower) || globalSet.has(baseNoMd)) return true;
+  }
+  return isAttachmentReference(decodedRef) && resolveAttachmentOnDisk(ctx, edge, baseRef, getAssetNames);
 }

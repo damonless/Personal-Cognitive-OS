@@ -318,7 +318,7 @@ export async function runHealthScore(
   const over120 = sumLens.filter((n) => n > 120).length;
 
   const brokenAll = findBrokenLinksWithIndex(ctx, scoredMountFilter);
-  const brokenDetails = brokenAll.map(({ src_doc_key, target_ref }) => ({ src_doc_key, target_ref }));
+  const brokenDetails = brokenAll.map(({ src_doc_key, target_ref, src_rel_path, source }) => ({ src_doc_key, target_ref, src_rel_path, source }));
   const anchorFindings = await runAnchorAudit(ctx);
   const staleAnchors = anchorFindings.filter(
     (f) => !(f.has_drift === false && (f.branch_warnings?.length ?? 0) > 0)

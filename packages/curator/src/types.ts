@@ -232,6 +232,13 @@ export interface AnchorAuditFinding {
   readonly anchor_count: number;
 }
 
+export interface BrokenLinkDetail {
+  readonly src_doc_key: string;
+  readonly target_ref: string;
+  readonly src_rel_path?: string;
+  readonly source?: 'edge' | 'asset_ref';
+}
+
 export interface HealthScoreReport {
   readonly score: number;
   readonly total_docs: number;
@@ -243,7 +250,7 @@ export interface HealthScoreReport {
   readonly duplicate_pairs: number;
   readonly avg_summary_length: number;
   readonly summary_over_120_count: number;
-  readonly broken_link_details: readonly { readonly src_doc_key: string; readonly target_ref: string }[];
+  readonly broken_link_details: readonly BrokenLinkDetail[];
   readonly readonly_mount_stats?: Readonly<Record<string, ReadonlyMountHealthStats>>;
 }
 

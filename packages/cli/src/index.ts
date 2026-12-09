@@ -22,7 +22,7 @@ export { runInitCommand } from './commands/init.js';
 export { runMountCommand } from './commands/mount.js';
 export { runUnmountCommand } from './commands/unmount.js';
 export { runIndexCommand, runInspectCommand, runSearchCommand } from './commands/index.js';
-export { runIngestCommand } from './commands/ingest.js';
+export { deriveIngestDocId, runIngestCommand } from './commands/ingest.js';
 export { runBootstrapCommand } from './commands/bootstrap.js';
 export { runDoctorCommand } from './commands/doctor.js';
 export { runStatsCommand } from './commands/stats.js';
