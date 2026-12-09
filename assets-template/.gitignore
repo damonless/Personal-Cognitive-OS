@@ -1,0 +1,18 @@
+# Cold Archive Assets Vault (${ASSETS_ROOT})
+# Lives outside the Palace Git repository as an independent sibling directory.
+
+# Office / editor temporary lock & backup files
+~$*
+*.tmp
+*.bak
+*.swp
+*~
+
+# OS metadata & thumbnail caches
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Incomplete browser / transfer artifacts
+*.crdownload
+*.part
