@@ -84,3 +84,143 @@ test('parsePcosYaml rejects forbidden YAML constructs with PCOS_ERR_YAML_UNSUPPO
     );
   }
 });
+
+test('Category 1: Level-2 empty keys before same-indent siblings, comments, and EOF resolve to null', () => {
+  const singleEmpty = [
+    'ext:',
+    '  pack:',
+    '    optional_note:',
+    '    enabled: true',
+  ].join('\n');
+  assert.deepEqual(parsePcosYaml(singleEmpty), {
+    ext: { pack: { optional_note: null, enabled: true } },
+  });
+
+  const consecutiveAndComments = [
+    'ext:',
+    '  pack:',
+    '    first_empty:',
+    '    second_empty:',
+    '    # comment between empty key and sibling',
+    '',
+    '    third_empty:',
+    '    count: 3',
+  ].join('\n');
+  assert.deepEqual(parsePcosYaml(consecutiveAndComments), {
+    ext: {
+      pack: {
+        first_empty: null,
+        second_empty: null,
+        third_empty: null,
+        count: 3,
+      },
+    },
+  });
+
+  const trailingBeforeLevel1AndEof = [
+    'ext:',
+    '  sample_pack:',
+    '    owner:',
+    '    trailing_l2:',
+    '  sibling_pack:',
+    '    board: sample_board',
+    '    eof_empty_a:',
+    '    eof_empty_b:',
+  ].join('\n');
+  assert.deepEqual(parsePcosYaml(trailingBeforeLevel1AndEof), {
+    ext: {
+      sample_pack: { owner: null, trailing_l2: null },
+      sibling_pack: { board: 'sample_board', eof_empty_a: null, eof_empty_b: null },
+    },
+  });
+});
+
+test('Category 2: Level-2 empty key followed by indented block sequence and trailing scalar sibling', () => {
+  const yaml = [
+    'ext:',
+    '  pack:',
+    '    placeholder:',
+    '    items:',
+    '      - alpha',
+    '      - beta',
+    '    tail: done',
+  ].join('\n');
+  assert.deepEqual(parsePcosYaml(yaml), {
+    ext: {
+      pack: {
+        placeholder: null,
+        items: ['alpha', 'beta'],
+        tail: 'done',
+      },
+    },
+  });
+});
+
+test('Category 3: Level-2 empty key followed by same-indent PyYAML block sequence and sibling scalar', () => {
+  const yaml = [
+    'ext:',
+    '  pack:',
+    '    placeholder:',
+    '    tags:',
+    '    - one',
+    '    - two',
+    '    tail: done',
+  ].join('\n');
+  assert.deepEqual(parsePcosYaml(yaml), {
+    ext: {
+      pack: {
+        placeholder: null,
+        tags: ['one', 'two'],
+        tail: 'done',
+      },
+    },
+  });
+});
+
+test('Category 4: True Level-3 nesting still throws PCOS_ERR_YAML_UNSUPPORTED', () => {
+  const level3Cases = [
+    'a:\n  b:\n    c:\n      d: 1\n',
+    [
+      'ext:',
+      '  pack:',
+      '    empty_key:',
+      '    nested:',
+      '      deep: 1',
+    ].join('\n'),
+    [
+      'ext:',
+      '  pack:',
+      '    empty_key:',
+      '      child: 1',
+    ].join('\n'),
+  ];
+  for (const bad of level3Cases) {
+    assert.throws(
+      () => parsePcosYaml(bad),
+      (err) => isPcosError(err) && err.code === 'PCOS_ERR_YAML_UNSUPPORTED' && /Map depth > 2/.test(err.message)
+    );
+  }
+});
+
+test('Category 5: stringifyPcosYaml round-trips Level-2 empty keys and arrays and rejects depth-3 objects', () => {
+  const yaml = [
+    'ext:',
+    '  pack:',
+    '    empty_note:',
+    '    indented_list:',
+    '      - alpha',
+    '      - beta',
+    '    tags:',
+    '    - one',
+    '    - two',
+    '    enabled: true',
+  ].join('\n');
+  const parsed = parsePcosYaml(yaml);
+  const serialized = stringifyPcosYaml(parsed);
+  assert.deepEqual(parsePcosYaml(serialized), parsed);
+
+  assert.throws(
+    () => stringifyPcosYaml({ a: { b: { c: { d: 1 } } } }),
+    (err) => isPcosError(err) && err.code === 'PCOS_ERR_YAML_UNSUPPORTED'
+  );
+});
