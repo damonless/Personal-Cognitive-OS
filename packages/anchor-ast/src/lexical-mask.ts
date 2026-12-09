@@ -5,6 +5,7 @@ import {
   isRustLifetimeToken,
   maskSpanPreserveNewlines,
   matchCppRawString,
+  matchCSharpString,
   matchRustRawString,
   shouldContinueCppLineComment,
 } from './lexical-primitives.js';
@@ -231,6 +232,7 @@ export function maskSourceLexical(
   const isPy = PY_EXT_RE.test(ext);
   const isJsTs = JS_TS_EXT_RE.test(ext);
   const isRust = ext.toLowerCase() === '.rs';
+  const isCSharp = ext.toLowerCase() === '.cs';
   const isCpp = CPP_EXT_RE.test(ext);
   const keepStr = Boolean(options?.keepStringPlaceholder);
   const state = createMaskState();
@@ -355,6 +357,15 @@ export function maskSourceLexical(
           applyRawStringPrefix(state, cppRaw.prefixLen);
           state.out += maskSpanPreserveNewlines(rawSrc, state.i, cppRaw.endIdx);
           state.i = cppRaw.endIdx;
+          continue;
+        }
+      }
+      if (isCSharp && (ch === '@' || ch === '"')) {
+        const csStr = matchCSharpString(rawSrc, state.i);
+        if (csStr) {
+          applyRawStringPrefix(state, csStr.prefixLen);
+          state.out += maskSpanPreserveNewlines(rawSrc, state.i, csStr.endIdx);
+          state.i = csStr.endIdx;
           continue;
         }
       }

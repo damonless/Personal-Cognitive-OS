@@ -2,6 +2,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { computeAstHash, computeStructuralSkeletonHash } from './ast-hash.js';
 import { cCppExtractor } from './extract-c-cpp.js';
+import { csharpExtractor } from './extract-csharp.js';
 import { pythonExtractor } from './extract-python.js';
 import { rustExtractor } from './extract-rust.js';
 import { tsJsExtractor } from './extract-ts-js.js';
@@ -57,6 +58,7 @@ defaultExtractorRegistry.register(cCppExtractor);
 defaultExtractorRegistry.register(tsJsExtractor);
 defaultExtractorRegistry.register(pythonExtractor);
 defaultExtractorRegistry.register(rustExtractor);
+defaultExtractorRegistry.register(csharpExtractor);
 
 interface ResolvedBlockItem {
   readonly decl: DeclarationMatch;

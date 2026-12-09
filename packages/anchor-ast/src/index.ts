@@ -1,5 +1,6 @@
 export {
   C_CPP_EXTENSIONS,
+  CSHARP_EXTENSIONS,
   PYTHON_EXTENSIONS,
   RUST_EXTENSIONS,
   SUPPORTED_SOURCE_EXTENSIONS,
@@ -8,12 +9,14 @@ export {
 } from './types.js';
 export type {
   AnchorDriftCheck,
+  BranchMismatchInfo,
   CardFreshnessInput,
   CardFreshnessReport,
   ContainerKind,
   ContainerRange,
   DeclarationMatch,
   DriftKind,
+  ExpectedBranchStatus,
   ExtractedSymbolBlock,
   ExtractionContext,
   FreshnessCacheStats,
@@ -39,6 +42,9 @@ export {
   isRustLifetimeToken,
   maskSpanPreserveNewlines,
   matchCppRawString,
+  matchCSharpRawString,
+  matchCSharpString,
+  matchCSharpVerbatimString,
   matchRustRawString,
   shouldContinueCppLineComment,
   trySkipGenericAngles,
@@ -68,6 +74,7 @@ export {
 } from './declaration-probes.js';
 
 export { cCppExtractor, stripCompilerAttributes } from './extract-c-cpp.js';
+export { csharpExtractor, stripLeadingCSharpAttributes } from './extract-csharp.js';
 export { extractRelativeBarrelSpecifiers, tsJsExtractor } from './extract-ts-js.js';
 export { findPythonBlockEnd, pythonExtractor } from './extract-python.js';
 export { parseImplTargetName, rustExtractor } from './extract-rust.js';
@@ -111,6 +118,8 @@ export type { GitCommandResult } from './git-diff-utils.js';
 export {
   discoverDescendantBranchRefs,
   discoverDescendantBranchRefsAsync,
+  evaluateAnchorBranch,
+  evaluateAnchorBranchAsync,
   isGitAncestorOfHead,
   isGitAncestorOfHeadAsync,
   isGitCommitPresent,
@@ -122,6 +131,7 @@ export {
   resolveGitBranchCommit,
   resolveGitBranchCommitAsync,
 } from './git-provenance.js';
+export type { BranchEvaluationResult } from './git-provenance.js';
 
 export {
   ANCHOR_AST_CACHE_VERSION,

@@ -181,3 +181,79 @@ export function shouldContinueCppLineComment(rawSrc: string, breakStart: number)
   const lineTail = rawSrc.slice(Math.max(0, breakStart - 120), breakStart);
   return !/[A-Za-z]:\\[^\r\n]*\\$/.test(lineTail);
 }
+
+function skipCSharpInterpExpr(src: string, openIdx: number): number {
+  let depth = 1;
+  let k = openIdx + 1;
+  while (k < src.length && depth > 0) {
+    const ch = src[k] ?? '';
+    if (ch === '{') depth++;
+    else if (ch === '}') depth--;
+    else if (ch === '@' && (src[k + 1] === '"' || (src[k + 1] === '$' && src[k + 2] === '"'))) {
+      const nested = matchCSharpVerbatimString(src, k);
+      if (nested) { k = nested.endIdx; continue; }
+    } else if (ch === '"' || ch === "'") {
+      const q = ch;
+      k++;
+      while (k < src.length) {
+        if (src[k] === '\\' && k + 1 < src.length) { k += 2; continue; }
+        if (src[k] === q) break;
+        k++;
+      }
+    }
+    k++;
+  }
+  return k;
+}
+
+export function matchCSharpVerbatimString(src: string, idx: number): RawStringMatch | null {
+  if (src[idx] !== '@') return null;
+  let quoteStart = -1;
+  let prefixLen = 0;
+  let isInterp = false;
+  if (src[idx + 1] === '"') {
+    quoteStart = idx + 1;
+    if (idx > 0 && src[idx - 1] === '$') { prefixLen = 1; isInterp = true; }
+  } else if (src[idx + 1] === '$' && src[idx + 2] === '"') {
+    quoteStart = idx + 2;
+    isInterp = true;
+  } else {
+    return null;
+  }
+  let j = quoteStart + 1;
+  while (j < src.length) {
+    const ch = src[j] ?? '';
+    const next = src[j + 1] ?? '';
+    if (ch === '"' && next === '"') { j += 2; continue; }
+    if (ch === '"') return { endIdx: j + 1, prefixLen };
+    if (isInterp && ((ch === '{' && next === '{') || (ch === '}' && next === '}'))) { j += 2; continue; }
+    if (isInterp && ch === '{') { j = skipCSharpInterpExpr(src, j); continue; }
+    j++;
+  }
+  return { endIdx: src.length, prefixLen };
+}
+
+export function matchCSharpRawString(src: string, idx: number): RawStringMatch | null {
+  if (src[idx] !== '"' || src[idx + 1] !== '"' || src[idx + 2] !== '"') return null;
+  if (idx > 0 && src[idx - 1] === '"') return null;
+  let prefixLen = 0;
+  while (idx - prefixLen > 0 && src[idx - prefixLen - 1] === '$') prefixLen++;
+  let qCount = 0;
+  while (idx + qCount < src.length && src[idx + qCount] === '"') qCount++;
+  let j = idx + qCount;
+  while (j < src.length) {
+    if (src[j] === '"') {
+      let run = 0;
+      while (j + run < src.length && src[j + run] === '"') run++;
+      if (run >= qCount) return { endIdx: j + qCount, prefixLen };
+      j += run;
+      continue;
+    }
+    j++;
+  }
+  return { endIdx: src.length, prefixLen };
+}
+
+export function matchCSharpString(src: string, idx: number): RawStringMatch | null {
+  return matchCSharpVerbatimString(src, idx) ?? matchCSharpRawString(src, idx);
+}

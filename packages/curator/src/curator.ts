@@ -1,3 +1,4 @@
+import type { BranchMismatchInfo } from '@pcos/anchor-ast';
 import type {
   CodeAnchor,
   CurateInput,
@@ -137,7 +138,13 @@ export class CuratorEngine {
       readonly defaultRepoRoot?: string;
       readonly fallbackToDefaultRepo?: boolean;
     }
-  ): Promise<{ readonly overall_status: string; readonly has_drift: boolean; readonly stale_warnings: readonly string[] }> {
+  ): Promise<{
+    readonly overall_status: string;
+    readonly has_drift: boolean;
+    readonly stale_warnings: readonly string[];
+    readonly branch_warnings: readonly string[];
+    readonly branch_mismatches?: readonly BranchMismatchInfo[];
+  }> {
     return verifyCodeAnchors(this.context, docKey, anchors, options);
   }
 

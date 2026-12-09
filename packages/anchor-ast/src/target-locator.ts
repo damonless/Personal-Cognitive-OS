@@ -86,12 +86,12 @@ function splitQualifiedSymbolName(symPart: string): { classHint?: string; symbol
     const lastScope = scopePrefix.split('::').filter(Boolean).pop();
     return lastScope ? { classHint: lastScope, symbolName } : { symbolName };
   }
-  const dotIdx = clean.indexOf('.');
+  const dotIdx = clean.lastIndexOf('.');
   if (dotIdx !== -1) {
-    return {
-      classHint: clean.slice(0, dotIdx).trim(),
-      symbolName: clean.slice(dotIdx + 1).trim(),
-    };
+    const scopePrefix = clean.slice(0, dotIdx).trim();
+    const symbolName = clean.slice(dotIdx + 1).trim();
+    const lastScope = scopePrefix.split('.').filter(Boolean).pop();
+    return lastScope ? { classHint: lastScope, symbolName } : { symbolName };
   }
   return { symbolName: clean };
 }

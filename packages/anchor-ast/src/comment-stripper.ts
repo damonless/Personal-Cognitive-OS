@@ -4,6 +4,7 @@ import {
   isRustCharLiteral,
   isRustLifetimeToken,
   matchCppRawString,
+  matchCSharpString,
   matchRustRawString,
   shouldContinueCppLineComment,
 } from './lexical-primitives.js';
@@ -107,6 +108,7 @@ export function stripCStyleComments(input: string, ext?: string): string {
   let inDouble = false;
   let inTemplate = false;
   const isRustExt = ext ? ext.toLowerCase() === '.rs' : false;
+  const isCSharpExt = ext ? ext.toLowerCase() === '.cs' : false;
   const allowContinuation = ext
     ? CPP_EXT_RE.test(ext)
     : !/\b(?:export|import|function|let|var|interface|async|await|fn|pub|impl|func|package)\b/.test(
@@ -154,6 +156,14 @@ export function stripCStyleComments(input: string, ext?: string): string {
       if (cppRaw) {
         out += input.slice(i, cppRaw.endIdx);
         i = cppRaw.endIdx;
+        continue;
+      }
+    }
+    if (isCSharpExt && (ch === '@' || ch === '"')) {
+      const csStr = matchCSharpString(input, i);
+      if (csStr) {
+        out += input.slice(i, csStr.endIdx);
+        i = csStr.endIdx;
         continue;
       }
     }

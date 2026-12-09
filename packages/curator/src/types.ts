@@ -1,3 +1,4 @@
+import type { BranchMismatchInfo } from '@pcos/anchor-ast';
 import type {
   CatalogCard4Line,
   CodeAnchor,
@@ -224,7 +225,10 @@ export interface AnchorAuditFinding {
   readonly doc_key: QualifiedId;
   readonly rel_path: string;
   readonly overall_status: string;
+  readonly has_drift?: boolean;
   readonly stale_warnings: readonly string[];
+  readonly branch_warnings?: readonly string[];
+  readonly branch_mismatches?: readonly BranchMismatchInfo[];
   readonly anchor_count: number;
 }
 
