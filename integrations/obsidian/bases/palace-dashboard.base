@@ -1,0 +1,36 @@
+filters:
+  and:
+    - 'file.ext == "md"'
+    - '!file.inFolder("95-Templates")'
+    - 'file.basename != "README"'
+properties:
+  note.status: { displayName: Status }
+  note.type: { displayName: Type }
+  note.updated: { displayName: Updated }
+  note.summary: { displayName: Summary }
+  note.tags: { displayName: Tags }
+views:
+  - type: table
+    name: Active Projects
+    filters:
+      and:
+        - 'type == "project-state"'
+        - 'status != "archived"'
+    sort: [{ property: updated, direction: DESC }]
+    order: [file.name, status, updated, summary]
+  - type: table
+    name: Inbox Triage
+    filters: 'status == "inbox"'
+    sort: [{ property: updated, direction: ASC }]
+    order: [file.name, type, updated, summary]
+  - type: table
+    name: Active Knowledge
+    filters: 'status == "active"'
+    groupBy: { property: type, direction: ASC }
+    sort: [{ property: updated, direction: DESC }]
+    order: [file.name, type, updated, summary, tags]
+  - type: table
+    name: Drafts
+    filters: 'status == "draft"'
+    sort: [{ property: updated, direction: DESC }]
+    order: [file.name, type, updated, summary]

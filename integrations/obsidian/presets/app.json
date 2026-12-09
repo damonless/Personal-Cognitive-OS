@@ -1,0 +1,7 @@
+{
+  "userIgnoreFilters": [
+    ".pcos/",
+    "95-Templates/"
+  ],
+  "promptDelete": false
+}

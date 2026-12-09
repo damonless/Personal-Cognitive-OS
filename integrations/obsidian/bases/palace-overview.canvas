@@ -1,0 +1,35 @@
+{
+  "nodes": [
+    {"id": "0000000000000001", "type": "text", "x": 0, "y": 0, "width": 300, "height": 140, "color": "5", "text": "**Layer 1 · Surfaces**\nObsidian Workbench (Bases / Canvas / Properties) + AI Host (Meta-MCP & CLI)"},
+    {"id": "0000000000000002", "type": "text", "x": 340, "y": 0, "width": 300, "height": 140, "color": "4", "text": "**Layer 2 · Microkernel**\n@pcos/* 11-Package DAG + .pcos/palace.db & .pcos/telemetry.db"},
+    {"id": "0000000000000003", "type": "text", "x": 680, "y": 0, "width": 300, "height": 140, "color": "6", "text": "**Layer 3 · Palace & Workbench**\n13 Visible Palace Zones (${PALACE_ROOT}) + Cataloging Workbench"},
+    {"id": "0000000000000004", "type": "text", "x": 1020, "y": 0, "width": 300, "height": 140, "color": "1", "text": "**Layer 4 · Asset Archive**\nImmutable Binary Archive (${ASSETS_ROOT}, SHA-256 manifest, outside Git)"},
+    {"id": "0000000000000010", "type": "text", "x": 0, "y": 220, "width": 300, "height": 110, "color": "3", "text": "**00-Atlas**\nPalace Index, Bases Dashboard & Overview Canvas"},
+    {"id": "0000000000000011", "type": "text", "x": 340, "y": 220, "width": 300, "height": 110, "color": "2", "text": "**05-Inbox**\nTriage Queue & AI-Distilled Staging"},
+    {"id": "0000000000000012", "type": "text", "x": 680, "y": 220, "width": 300, "height": 110, "color": "1", "text": "**10-Self**\nRing 0 Profile, Preferences & Principles"},
+    {"id": "0000000000000013", "type": "text", "x": 1020, "y": 220, "width": 300, "height": 110, "color": "5", "text": "**70-Projects**\nActive Delivery & Project States"},
+    {"id": "0000000000000014", "type": "text", "x": 0, "y": 380, "width": 300, "height": 110, "color": "6", "text": "**20-Exploration**\nOpen Questions & Direction Framing"},
+    {"id": "0000000000000015", "type": "text", "x": 340, "y": 380, "width": 300, "height": 110, "color": "6", "text": "**30-Product**\nProduct Requirements & Scoping"},
+    {"id": "0000000000000016", "type": "text", "x": 680, "y": 380, "width": 300, "height": 110, "color": "6", "text": "**40-Architecture**\nSystem Design, ADRs & Boundaries"},
+    {"id": "0000000000000017", "type": "text", "x": 1020, "y": 380, "width": 300, "height": 110, "color": "5", "text": "**50-Research**\nDeep Surveys & Source Syntheses"},
+    {"id": "0000000000000018", "type": "text", "x": 0, "y": 540, "width": 300, "height": 110, "color": "5", "text": "**60-Learning**\nMental Models & Systematic Study"},
+    {"id": "0000000000000019", "type": "text", "x": 340, "y": 540, "width": 300, "height": 110, "color": "4", "text": "**80-Domains**\nEvergreen Domain & Engineering Knowledge"},
+    {"id": "000000000000001a", "type": "text", "x": 680, "y": 540, "width": 300, "height": 110, "color": "6", "text": "**90-Capabilities**\nReusable SOPs, Kits & Playbooks"},
+    {"id": "000000000000001b", "type": "text", "x": 1020, "y": 540, "width": 300, "height": 110, "text": "**95-Templates**\nCore 6 Templater Note Scaffolds"},
+    {"id": "000000000000001c", "type": "text", "x": 0, "y": 700, "width": 300, "height": 110, "text": "**99-Archive**\nSuperseded & Closed Records"}
+  ],
+  "edges": [
+    {"id": "0000000000000101", "fromNode": "0000000000000001", "fromSide": "right", "toNode": "0000000000000002", "toSide": "left", "label": "Meta-MCP / CLI"},
+    {"id": "0000000000000102", "fromNode": "0000000000000002", "fromSide": "right", "toNode": "0000000000000003", "toSide": "left", "label": "Governed I/O"},
+    {"id": "0000000000000103", "fromNode": "0000000000000003", "fromSide": "right", "toNode": "0000000000000004", "toSide": "left", "label": "asset_refs"},
+    {"id": "0000000000000104", "fromNode": "0000000000000003", "fromSide": "bottom", "toNode": "0000000000000010", "toSide": "top", "label": "Atlas Hub"},
+    {"id": "0000000000000105", "fromNode": "0000000000000011", "fromSide": "bottom", "toNode": "0000000000000014", "toSide": "top"},
+    {"id": "0000000000000106", "fromNode": "0000000000000014", "fromSide": "right", "toNode": "0000000000000015", "toSide": "left"},
+    {"id": "0000000000000107", "fromNode": "0000000000000015", "fromSide": "right", "toNode": "0000000000000016", "toSide": "left"},
+    {"id": "0000000000000108", "fromNode": "0000000000000016", "fromSide": "top", "toNode": "0000000000000013", "toSide": "bottom"},
+    {"id": "0000000000000109", "fromNode": "0000000000000017", "fromSide": "bottom", "toNode": "0000000000000018", "toSide": "top"},
+    {"id": "000000000000010a", "fromNode": "0000000000000018", "fromSide": "right", "toNode": "0000000000000019", "toSide": "left"},
+    {"id": "000000000000010b", "fromNode": "0000000000000019", "fromSide": "right", "toNode": "000000000000001a", "toSide": "left"},
+    {"id": "000000000000010c", "fromNode": "0000000000000013", "fromSide": "bottom", "toNode": "000000000000001c", "toSide": "right"}
+  ]
+}

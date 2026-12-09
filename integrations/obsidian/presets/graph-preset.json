@@ -1,0 +1,32 @@
+{
+  "collapse-filter": false,
+  "search": "-path:95-Templates -path:99-Archive",
+  "showTags": false,
+  "showAttachments": false,
+  "hideUnresolved": false,
+  "showOrphans": true,
+  "collapse-color-groups": false,
+  "colorGroups": [
+    {"query": "path:00-Atlas", "color": {"a": 1, "rgb": 15844367}},
+    {"query": "path:05-Inbox", "color": {"a": 1, "rgb": 15105570}},
+    {"query": "path:10-Self", "color": {"a": 1, "rgb": 15158332}},
+    {"query": "path:20-Exploration OR path:30-Product OR path:40-Architecture", "color": {"a": 1, "rgb": 10181046}},
+    {"query": "path:50-Research OR path:60-Learning", "color": {"a": 1, "rgb": 1752220}},
+    {"query": "path:70-Projects", "color": {"a": 1, "rgb": 3447003}},
+    {"query": "path:80-Domains", "color": {"a": 1, "rgb": 3066993}},
+    {"query": "path:90-Capabilities", "color": {"a": 1, "rgb": 5793266}},
+    {"query": "path:99-Archive", "color": {"a": 1, "rgb": 9807270}}
+  ],
+  "collapse-display": false,
+  "showArrow": true,
+  "textFadeMultiplier": 0,
+  "nodeSizeMultiplier": 1,
+  "lineSizeMultiplier": 1,
+  "collapse-forces": false,
+  "centerStrength": 0.5187,
+  "repelStrength": 10,
+  "linkStrength": 1,
+  "linkDistance": 250,
+  "scale": 1,
+  "close": true
+}

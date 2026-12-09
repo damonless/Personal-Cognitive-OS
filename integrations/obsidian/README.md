@@ -1,43 +1,67 @@
 # Obsidian Workbench Integration (`integrations/obsidian/`)
 
-> **状态**：`Reserved — Scheduled for Phase 1 (Card E1-B)`
+> **状态**：`Active — Implemented in Phase 1 (Card E1-B)`
 > **上游依据**：[`../../docs/10-SYSTEM-CONCEPT-AND-BLUEPRINT.md`](../../docs/10-SYSTEM-CONCEPT-AND-BLUEPRINT.md) §3 · [`../../docs/plans/0001-ecosystem-workbench-master-plan.md`](../../docs/plans/0001-ecosystem-workbench-master-plan.md#E1-B)
 
-## 1. 设计目标与工作台锁定边界
+## 1. 工作台锁定边界（Obsidian `v1.15.1`）
 
-本目录在 Phase 1 (`E1-B`) 落地面向任意 PCOS 记忆宫殿（`${PALACE_ROOT}`）的可复用 Obsidian 初始化预设与外部技能安装配方，确保开源用户在全新设备 5 分钟内复现同等阅读与编目体验：
+1. **4 款核心社区插件最小集合**：`dataview`、`obsidian-git`、`omnisearch`、`templater-obsidian`。
+2. **原生能力最大化**：开箱启用 `Bases`（`palace-dashboard.base`）、`Canvas`（`palace-overview.canvas`）、`Properties`、`Bookmarks` 与轻量 CSS Snippet（`pcos-palace-workbench.css`）。
+3. **显式关闭冲突核心插件**：`templates: false`、`sync: false`、`daily-notes: false`。
+4. **零同步噪音与图谱预设分离**：预设 `presets/graph-preset.json` 覆盖 13 宫区 9 组配色，首次部署至目标宫殿 `.obsidian/graph.json` 后即由目标宫殿 `.gitignore` 忽略；二次运行默认保留用户缩放，加 `--force-graph` 可重置。
 
-1. **4 款核心社区插件最小集合**：
-   - `dataview` — 首页四宫格、跨项目 MOC 与健康度看板；
-   - `obsidian-git` — 记忆宫殿 Git 自动/手动同步；
-   - `omnisearch` — 人类端实时全文模糊检索；
-   - `templater-obsidian` — Core 6 笔记模板动态渲染与安全 ID 生成。
-2. **原生能力最大化（Obsidian `v1.15.1`）**：
-   - 优先提供开箱即用的原生 `Bases`（`.base` 视图）、`Canvas`（`.canvas` 总览画布）、`Properties`、`Bookmarks` 与轻量 `CSS Snippets`，避免为边缘样式引入脆弱插件。
-3. **显式关闭冲突核心插件**：
-   - 禁用 `templates`（防与 `templater-obsidian` 冲突）、`sync`（防与 `obsidian-git` 冲突）与 `daily-notes`（防在宫殿根目录产生游离日记破坏 13 宫区结构）。
-4. **零同步噪音与图谱预设分离**：
-   - 宫殿 `.gitignore` 必须忽略运行态 `.obsidian/graph.json`（以及 `workspace.json` / `workspace-mobile.json`），消除缩放/拖拽图谱引发的 `obsidian-git` 噪音提交；
-   - 图谱按宫区配色与分组规则由本目录预设文件通过初始化脚本写入目标宫殿，而非提交运行态图谱状态。
+## 2. 幂等应用预设至记忆宫殿
 
-## 2. 外部 Obsidian Skills 声明式安装配方（Phase 1 落地）
+```powershell
+# 预览将写入/更新的文件（不落盘）
+node integrations/obsidian/scripts/apply-obsidian-preset.mjs --palace "${PALACE_ROOT}" --dry-run
 
-本目录将提供跨平台（PowerShell / POSIX Shell / Node）安装脚本与版本锁清单，按需拉取以下公开 Obsidian 技能包至 AI 宿主技能目录（支持 `--dry-run` 与离线镜像参数）：
+# 应用预设、CSS Snippet、Bases/Canvas 与 .gitignore 保护规则
+node integrations/obsidian/scripts/apply-obsidian-preset.mjs --palace "${PALACE_ROOT}"
 
-| 技能包 | 定位 | 引入方式 |
-| :--- | :--- | :--- |
-| `obsidianmd/obsidian-skills` | Obsidian 官方规范、Markdown/Properties/Bases/Canvas 标准操作技能 | 声明式配方 + 版本锁定 |
-| `axton-obsidian-visual-skills` | Obsidian 视觉布局、Canvas 图示与结构化排版增强技能 | 声明式配方 + 版本锁定 |
-| `obsidian-plugin-skills` | 围绕 Dataview / Templater 等核心插件的自动化工作流技能 | 声明式配方 + 版本锁定 |
+# 需要重置图谱配色与力导向参数时附加 --force-graph
+node integrations/obsidian/scripts/apply-obsidian-preset.mjs --palace "${PALACE_ROOT}" --force-graph
+```
 
-## 3. 预留子目录结构（Phase 1 `E1-B` 填充）
+## 3. 外部 Obsidian Skills 声明式安装配方
+
+清单位于 [`skills-manifest.json`](skills-manifest.json)，所有仓库均锁定 40 位 Commit SHA 并在临时目录浅克隆验签后物理拷贝（零 symlink）：
+
+| Pack ID | 仓库与定位 | 锁定技能 | 锁定 Ref（SHA-1） |
+| :--- | :--- | :--- | :--- |
+| `obsidian-official` | `obsidianmd/obsidian-skills`（官方规范） | `obsidian-markdown`, `obsidian-bases`, `json-canvas`, `obsidian-cli`, `obsidian-headless`, `defuddle`, `knap` | `9c9560a8` |
+| `axton-obsidian-visual` | `axtonliu/axton-obsidian-visual-skills`（视觉图表） | `obsidian-canvas-creator`, `mermaid-visualizer`, `excalidraw-diagram` | `1265976d` |
+| `obsidian-plugin-skills` | `sunnyhasija/obsidian-plugin-skills`（插件工作流） | `dataview`, `templater` | `c328886b` |
+
+```powershell
+# 离线预览（不克隆、不落盘）
+node integrations/obsidian/scripts/install-obsidian-skills.mjs --dry-run --json
+
+# 安装至默认目录（${PCOS_SKILLS_DIR} 或 ~/.gemini/config/skills）
+node integrations/obsidian/scripts/install-obsidian-skills.mjs
+
+# 离线镜像或指定单包安装
+node integrations/obsidian/scripts/install-obsidian-skills.mjs --pack obsidian-official --mirror-prefix "https://mirror.example/"
+```
+
+## 4. 目录结构
 
 ```text
 integrations/obsidian/
-├── README.md                  # 本说明文档
-├── presets/                   # [Phase 1] app.json / core-plugins.json / graph-preset.json / hotkeys 预设
-├── css-snippets/              # [Phase 1] 轻量阅读排版与看板状态徽章 CSS Snippets
-├── bases/                     # [Phase 1] 原生 Obsidian Bases (.base) 与总览 Canvas 模板
-├── skills-manifest.json       # [Phase 1] 外部 Obsidian Skills 声明式清单（仓库 / Ref / 目标路径）
-└── scripts/                   # [Phase 1] 幂等初始化脚本（应用预设、下发图谱配色、安装 Skills，<=600L）
+├── README.md
+├── skills-manifest.json
+├── presets/
+│   ├── app.json
+│   ├── community-plugins.json
+│   ├── core-plugins.json
+│   ├── graph-preset.json
+│   └── templater-data.json
+├── css-snippets/
+│   └── pcos-palace-workbench.css
+├── bases/
+│   ├── palace-dashboard.base
+│   └── palace-overview.canvas
+└── scripts/
+    ├── apply-obsidian-preset.mjs
+    └── install-obsidian-skills.mjs
 ```

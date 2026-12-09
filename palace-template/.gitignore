@@ -6,6 +6,7 @@
 # Obsidian local workspace state (keep plugin configs if desired; ignore volatile session layout)
 .obsidian/workspace.json
 .obsidian/workspace-mobile.json
+.obsidian/graph.json
 
 # Secrets & OS junk
 .env
