@@ -20,7 +20,7 @@ editable: human-owned
 
 # 0001 — PCOS 四层生态补齐、个人宫殿精细化与开源推广总计划（Phase 0 ~ Phase 4）
 
-> **计划编号**：`PLAN-0001` · **目标里程碑**：`v1.1.0`（Phase 1–3 生态闭环）→ `v1.2.0`（Phase 4 开源推广就绪） · **当前状态**：`in-progress`（`Phase 0 E0 ✅ · Phase 1 (E1-A, E1-B) ✅ · Phase 2 (E2-A, E2-B, E2-C) ✅ · Phase 3 (E3-A, E3-B) ✅ Done` · 下一激活卡：**Phase 3B `E3-C`**）
+> **计划编号**：`PLAN-0001` · **目标里程碑**：`v1.1.0`（Phase 1–3 生态闭环 ✅）→ `v1.2.0`（Phase 4 开源推广就绪） · **当前状态**：`in-progress`（`Phase 0 E0 ✅ · Phase 1 (E1-A, E1-B) ✅ · Phase 2 (E2-A, E2-B, E2-C) ✅ · Phase 3 (E3-A, E3-B, E3-C) ✅ Done` · 下一激活卡：**Phase 4 `E4-A`**）
 > **基线 Commit**：`e974984`（`v1.0.1` + R6 加固） · **立项时间**：`2026-12-08 20:26 +08:00` · **Phase 0 动工 → 完工（含独立红队复审加固）**：`2026-12-08 20:26 +08:00` → `2026-12-08 20:52 +08:00`
 > **上游概念蓝图**：[`../10-SYSTEM-CONCEPT-AND-BLUEPRINT.md`](../10-SYSTEM-CONCEPT-AND-BLUEPRINT.md)（锁定 EC-01 ~ EC-07 全部 7 项拍板决策）
 > **全局防漂移天花板**：单会话代码变更 **≤ 2,800 LOC**｜工具步数 **≤ 35 步**｜源码与脚本单文件 **≤ 600 物理行**（软目标 ≤ 400 / 单函数 ≤ 50，覆盖 `packages/*/src/**`、`scripts/**`、`kits/**`、`integrations/**`、`assets-template/**`）｜严格单卡单会话，零跨阶段越界改造。
@@ -39,7 +39,7 @@ editable: human-owned
 | [`E2-C`](#E2-C) | **Phase 2** | 宫殿语义织网与抗熵增收口：活跃孤点 `51.3% → <10%`、清理失效双链/自环链/游离技能/Inbox、收敛 114 大写与 12 中文标签 | `EC-04` | ✅ Completed | `2026-12-09 14:56` → `2026-12-09 15:18` | `实例已同步 (79b82dd)` |
 | [`E3-A`](#E3-A) | **Phase 3** | 微内核随行加固：`link-index.ts` 补 `documents.asset_refs_json` 盘面存在性校验 + `ingest.ts` 修中文名空 ID Bug 与加工台串联 | `EC-07 (#4, #5)` | ✅ Completed | `2026-12-09 15:24` → `2026-12-09 15:53` | `00411c7` |
 | [`E3-B`](#E3-B) | **Phase 3A** | 不可变档案原件库定型：实例化兄弟目录 `${ASSETS_ROOT}`（8 分区 + `manifest.yaml` SHA-256）、迁入有效冷资产、清零 `local://` 与 `file:///` 断链 | `EC-05` | ✅ Completed | `2026-12-09 17:20` → `2026-12-09 17:35` | `18b1b27`（实例已同步 `7957e8e`） |
-| [`E3-C`](#E3-C) | **Phase 3B** | 图书编目加工台落地：`integrations/cataloging-workbench/`（L1 轻量默认 + L2 原生多模态 + L3 Optional Profile + `uv` 工程）与旧脚本收口 | `EC-06` | ⏳ Planned | — | — |
+| [`E3-C`](#E3-C) | **Phase 3B** | 图书编目加工台落地：`integrations/cataloging-workbench/`（L1 轻量默认 + L2 原生多模态 + L3 Optional Profile + `uv` 工程）与旧脚本收口 | `EC-06` | ✅ Completed | `2026-12-09 18:55` → `2026-12-09 19:28` | `675ae8a`（实例已同步） |
 | [`E4-A`](#E4-A) | **Phase 4** | 公开仓脱敏清洗与模板泛化：清理 33 份既有追踪文件个人/雇主信息、泛化 `palace-template/` 并收紧 `pre-push-guard` | `EC-02` | ⏳ Planned | — | — |
 | [`E4-B`](#E4-B) | **Phase 4** | 公众版 `README.md` 焕新、外部依赖一键复现指南、跨平台全新克隆冒烟与推广里程碑发布 | `EC-02` | ⏳ Planned | — | — |
 
@@ -262,9 +262,9 @@ PCOS `v1.0.1` 已完成认知微内核与存量资产向个人主宫殿（`${PAL
 ### E3-C
 **Phase 3B · 图书编目加工台落地（`integrations/cataloging-workbench/`）与开源依赖封装**
 
-| Phase | Status | Scope | Target LOC | Tool Steps | Commit |
+| Phase | Status | Scope | Actual LOC | Tool Steps | Commit |
 | :--- | :---: | :--- | :---: | :---: | :--- |
-| Phase 3B | ⏳ Planned | `multi` (`tooling`, `docs`) + `${PALACE_ROOT}` 旧脚本归档 | ≤ 2,200 | ≤ 35 | — |
+| Phase 3B | ✅ Completed | `multi` (`tooling`, `docs`) + `${PALACE_ROOT}` 旧脚本归档 | `1,673+ / 43-`（手写源码与测试，另含生成 `uv.lock` `4,021L / 615,714B`） | ≤ 35 | `675ae8a` |
 
 - **交付范围与精准动作**：
   1. 在母仓 `integrations/cataloging-workbench/` 建立基于 **`uv` + `pyproject.toml` + `uv.lock`** 的标准 Python 工程（文档同步提供国内镜像环境变量与 `python -m venv + pip` 回退指引）；
@@ -338,6 +338,7 @@ PCOS `v1.0.1` 已完成认知微内核与存量资产向个人主宫殿（`${PAL
 | **Phase 2 · `E2-C`** | `2026-12-09 14:56` | `2026-12-09 15:18` | `实例已同步 (79b82dd)` | `docs(docs)`（母仓台账）+ `${PALACE_ROOT}` 实例治理 | 零内核改码；通过总控首页、宫区 README、领域总控与 6 份项目记忆 MOC 织网将活跃孤点从 `53.29%` 降至 `0%`（`0/449`）；清理 1 处自环链、8 条失效附件双链、1 处游离技能归位与 1 篇 `05-Inbox/` 待分诊积压（`0` 残留）；81 篇笔记 114 个大写标签与 12 个中文标签 100% 收敛为小写 kebab-case（含 1 处未加引号数字标签加引号），并落地 `00-Atlas/tag-taxonomy.md`；123/123 `auto-*` ID 与叶子正文 SHA-256 100% 零变动；515/515 非模板笔记 Core 6 校验全绿，`pcos doctor` `score=77`、`broken_links=0`、`inbox_backlog=0`、`pcos_search` 7/7 核心回归命中 |
 | **Phase 3 · `E3-A`** | `2026-12-09 15:24` | `2026-12-09 15:53` | `00411c7` | `feat(multi)` (`curator`, `cli`) · Tier 2 | 闭合 `K-04` 与 `K-05`：`packages/curator/src/link-index.ts` 扩展读取 `documents.asset_refs_json` 并校验 `local://${ASSETS_ROOT}/...`、自定义绑定与 `file:///` 盘面存在性（跨 `edges`/`asset_refs` 去重、输出 `BrokenLinkDetail` 至 `pcos doctor` 且维持 `ro` 卷计分隔离）；`packages/cli/src/commands/ingest.ts` 修复纯中文/非 ASCII 及短/符号前缀文件名空 ID 问题并回退至 `doc-<yyyyMMdd>-<short-sha>`，新增 `--id` 与可重复 `--asset-ref` 参数；补齐 `@pcos/curator` 与 `@pcos/cli` 各 3 组回归单测（`295+ / 61-`，11 包 DAG 不变）；`build`/`typecheck`/`test`（190 pass, 0 fail, 3 optional live skipped）/`check:limits`/`check:guard` 全绿 |
 | **Phase 3A · `E3-B`** | `2026-12-09 17:20` | `2026-12-09 17:35` | `18b1b27` + `实例已同步 (7957e8e)` | `feat(multi)` (`palace`, `tooling`) · Tier 2 + `docs(docs)` | 零内核改码（11 包 DAG 不变）；母仓落地 `assets-template/` 纯文本骨架（`.gitignore`、`manifest.yaml`、8 分区 `.gitkeep`、更新 `README.md`）、`scripts/init-assets-vault.mjs`（271L）与 `tests/tooling/assets-vault.test.mjs`（139L），共 `451+ / 1-`；兄弟位置实例化 `${ASSETS_ROOT}` 8 分区并只复制 SHA-256 校验迁入 293 份有效冷资产（排除编译器安装包、代码仓、工具与缓存，293/293 校验通过）；重绑 `${PALACE_ROOT}/.pcos/local.yaml` `ASSETS_ROOT` 并修复 63 篇笔记 + 1 份模板全部 `local://` 与裸 `file:///` 引用（保留 123/123 `auto-*` ID，515/515 Core 6 全绿，`pcos doctor` `broken_links=0` / `score=77`）；全量门禁全绿 |
+| **Phase 3B · `E3-C`** | `2026-12-09 18:55` | `2026-12-09 19:28` | `675ae8a` + `${PALACE_ROOT}` 归档同步 | `feat(multi)` (`tooling`, `docs`) · Tier 2 + `docs(docs)` | 零内核改码（11 包 DAG 不变）；母仓落地 `integrations/cataloging-workbench/`（`pyproject.toml`、`uv.lock` 207 包 `4,021L / 615,714B`、`.env.example`、`README.md`、9 个 `src/` 模块每文件 `<=253L` 与 4 组动态单测，另加 `tests/tooling/cataloging-workbench.test.mjs`，手写净增 `1,673+ / 43-`）；`uv sync --frozen`（默认不装 L3 `docling`/`mineru`）与 `venv + pip install -e .` 双安装路径 `pytest` `7/7` 全绿；隔离临时目录 E2E 演练（4 真实样件 + 4 噪音跳过 -> SHA-256 锁定 + `manifest.yaml` 校验 `4/4` -> `pcos ingest` 4 行编目单与 `--auto` 上架 -> `pcos search` 全命中 + `pcos doctor` `broken_links=0`、`score=100`）；`${PALACE_ROOT}` 审计零依赖后将 3 个旧本地脚本仅归档至 `99-Archive/legacy-catalog-scripts/`，保留 2 个私有云同步脚本，`pcos doctor` `broken_links=0` / `score=77`；全量门禁全绿 |
 
 ---
 
@@ -403,6 +404,16 @@ PCOS `v1.0.1` 已完成认知微内核与存量资产向个人主宫殿（`${PAL
 - `node scripts/init-assets-vault.mjs --self-test`：**PASS（4/4 vectors）**
 - `git show --shortstat 18b1b27`：**13 files changed, 451 insertions(+), 1 deletion(-)**（`<= 600` LOC 上限）
 - `${ASSETS_ROOT}` 与 `${PALACE_ROOT}` 实盘验收：`init-assets-vault.mjs --verify --json` 返回 `ok: true`（`zones_checked: 8`、`total_entries: 293`、`verified_entries: 293`、`errors: []`）；`pcos doctor --json` 返回 `ok: true`、`score: 77`、`broken_links: 0`、`broken_link_details: []`、`inbox_backlog: 0`、`summary_over_120_count: 0`、`db_isolated: true`；515/515 非模板笔记 Core 6 全绿，123/123 `auto-*` ID 保留，裸 `file:///` 引用 `= 0`（`${PALACE_ROOT}` 提交 `7957e8e`，`65 files changed, 565 insertions(+), 566 deletions(-)`）。
+
+### Phase 3B · `E3-C` Verification Record
+- `npm.cmd run build` & `npm.cmd run typecheck`：**PASS（0 errors）**
+- `npm.cmd test`：**PASS（Unit + Tooling 158/158 PASS + Integration/E2E 38/41 PASS, 0 fail, 3 optional live-fixture skipped）**
+- `npm.cmd run check:limits`：**OK（0 warnings, 0 blocks；`integrations/cataloging-workbench/src/*.py` 全部 ≤253L；`--self-test` 14/14 PASS；11 包 DAG 冻结不变）**
+- `npm.cmd run check:guard` & `--include-untracked`：**OK（401 files checked, 0 secrets, 0 hardcoded paths, 0 binary/runtime leaks；`--self-test` 10/10 PASS）**
+- `uv lock --check`、`uv sync --frozen`（L3 `docling`/`mineru` 未默认安装）与 `python -m venv + pip install -e .` 回退路径：**`pytest` `7/7` 与 `unittest` `7/7` 均 100% PASS**
+- 隔离临时目录 E2E 演练：`init-assets-vault.mjs --verify` `4/4` 通过；`pcos search` 命中全部样本卡片；`pcos doctor --json` 返回 `ok: true`、`score: 100`、`broken_links: 0`、`summary_over_120_count: 0`、`db_isolated: true`。
+- `${PALACE_ROOT}` 与 `${ASSETS_ROOT}` 生产只读核验：`pcos doctor --json` 返回 `ok: true`、`score: 77`、`broken_links: 0`、`summary_over_120_count: 0`、`db_isolated: true`；`init-assets-vault.mjs --verify --json` 返回 `ok: true`、`293/293` 校验通过。
+- `git show --shortstat 675ae8a`：**手写文件 `18 files, 1,673+ / 43-`（≤ 1,800 / 2,200 LOC）；另含 `uv.lock`（`4,021L / 615,714B` < 2 MB 限制）**。
 
 ---
 
