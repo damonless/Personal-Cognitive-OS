@@ -3,7 +3,7 @@ id: pcos-doc-plans-index
 type: moc
 title: PCOS 内核修复与演进计划书总索引（Change Plans Registry）
 status: active
-updated: 2026-12-08
+updated: 2026-12-09
 summary: 统一登记 PCOS 历次内核修复、架构演进与资产迁移可追溯计划书，确保原因、方案、时间戳、Commit 与验证全闭环可溯源。
 tags:
   - plans
@@ -29,7 +29,7 @@ editable: human-owned
 
 ## 2. 强制追溯纪律（适用于所有未来内核变更）
 
-1. **先计划后改码**：动手修改 `packages/*/src/**`、`schemas/**`、`scripts/**` 或 `kits/**` 前，先按模板创建 `docs/plans/NNNN-<slug>.md`（或更新现役编号计划书）。
+1. **先计划后改码**：动手修改 `packages/*/src/**`、`schemas/**`、`scripts/**` 或 `kits/**` 前，先按模板创建 `docs/plans/PLAN-NNNN-<slug>.md`（中文标题统一为 `PCOS 推进计划书 · PLAN-NNNN：<标题>`），或更新现役编号计划书。既有 [`0001-ecosystem-workbench-master-plan.md`](0001-ecosystem-workbench-master-plan.md) 保留原路径以保护引用，自 **`PLAN-0002`** 起严格采用 `PLAN-NNNN-` 前缀；全仓 7 类文档命名契约见 [`../README.md`](../README.md) §2。
 2. **六要素完备**：必须明确记录 ① 问题现象与根本原因、② 能力边界与 Non-Goals、③ 最小不破架构方案、④ 精确动工与完工时间戳、⑤ 逐项 Commit SHA 与自动化测试实证、⑥ 回滚预案。
 3. **公开仓脱敏红线**：本引擎仓为 Public，任何计划书严禁出现雇主仓库名、具体机型、客户名、机密路径或源码业务符号。
 4. **同步远端闭环**：完工并通过全部本地门禁与远端 CI 后，同步更新计划书状态、本表与 `PROJECT_STATE.md` 并推送至 `origin/main`。

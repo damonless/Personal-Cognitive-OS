@@ -18,25 +18,46 @@ flowchart LR
     D7 --> D10["10-四层生态全景蓝图（已冻结）"]
 ```
 
-| 序号 | 文档 | 状态 | 定位与评审目标 |
-| :--- | :--- | :--- | :--- |
-| **00** | [`00-USER-PROFILE-AND-PREFERENCES.md`](00-USER-PROFILE-AND-PREFERENCES.md) | **已完成** | 沉淀用户全量工程习惯、对话偏好、命名洁癖、Commit 规范偏好与反模式红线；作为未来记忆宫殿 `10-Self/` 的 **0 号种子档案** |
-| **01** | [`01-PRD.md`](01-PRD.md) | **已冻结（v1.2）** | 旗舰产品需求文档：双平面 × Ring 0~3 × L0~L2、13 宫区、有环与双脑 Librarian 工作流、5 态演化、多后端 `AssetProvider` 及 **Q1~Q10 / H1~H12 冻结结论** |
-| **02** | [`02-ARCHITECTURE.md`](02-ARCHITECTURE.md) | **已冻结（v1.0）** | 详细技术架构：11 包 DAG 契约（含 H12-A 向下边）、`palace.db` vs `telemetry.db` 物理分库、Multi-Mount、增量索引算法、AST 验鲜与 Windows 实体镜像 |
-| **03** | [`03-UX-INTERACTION.md`](03-UX-INTERACTION.md) | **已冻结（v1.0）** | 双面交互规范：Obsidian 四宫格/MOC 视图、Meta-MCP（`pcos_*`）渐进披露、双脑 Librarian 4 行编目单、偏好 1 行回执 + 1 秒撤销、三选一冲突裁决与 CLI `--json` 契约 |
-| **04** | [`04-ENGINEERING-STANDARDS.md`](04-ENGINEERING-STANDARDS.md) | **已冻结（v1.0）** | 工程与代码红线：Agent-Native Commit 协议、15 个 Scopes、`tsconfig.base.json` 严格选项、**600 物理行与 11 包 DAG 门禁**、四层测试金字塔与 CI 流水线 |
-| **05** | [`05-EVOKERNEL-MIGRATION-PLAN.md`](05-EVOKERNEL-MIGRATION-PLAN.md) | **已冻结（v1.0）** | EvoKernel v0.5（60,474L）与 `eng-kb` 模块级逐一拆解映射、S14 短期双跑对照验证与 5 项一次性切换 SOP 及 60 秒回滚预案 |
-| **06** | [`06-TEST-AND-ACCEPTANCE.md`](06-TEST-AND-ACCEPTANCE.md) | **已冻结（v1.0）** | 全量量化验收标准（`AC-01`~`AC-24`）、Jowi 267 篇 6 组黄金回归基准、10,000 篇性能 SLA 压测规程与 Windows/POSIX 测试矩阵 |
-| **07** | [`07-DEVELOPMENT-PLAN.md`](07-DEVELOPMENT-PLAN.md) | **Phase 1–3 全部闭环（S1–S18 · `v1.0.0`）** | S1–S18 全周期开发总控盘与单卡执行计划（防漂移硬上限、启动读白名单与退出门禁） |
-| **08** | [`08-RELEASE-V1-ACCEPTANCE.md`](08-RELEASE-V1-ACCEPTANCE.md) | **已发布（`v1.0.0` · S18）** | 万级文档 North Star SLA 压测结果、AC-01~AC-24 验收矩阵、真实项目闭环演练、Q10-A 评估与旧版清理清单 |
-| **09** | [`09-REMEDIATION-AND-MIGRATION-PLAN.md`](09-REMEDIATION-AND-MIGRATION-PLAN.md) | **已落地（`v1.0.1` · R1–R6 & M1–M5 完成）** | `v1.0.1` 全量缺陷根因分析与修复（D-01~D-17，D-10 DEFER）、存量知识库与 9 个 `.evo` 源迁移台账、时间戳与验证闭环 |
-| **10** | [`10-SYSTEM-CONCEPT-AND-BLUEPRINT.md`](10-SYSTEM-CONCEPT-AND-BLUEPRINT.md) | **已定稿（EC-01 ~ EC-07 拍板）** | 四层生态全景概念（工作台 × 微内核 × 编目加工台 × 原件库）、角色边界与可替换性矩阵、外部依赖分层与母仓预留结构 |
-| **Plans** | [`plans/README.md`](plans/README.md) | **已启用（长期演进总索引）** | 后续所有 PCOS 内核修复与演进计划书统一索引及标准可追溯模板（[`0000-change-plan-template.md`](plans/0000-change-plan-template.md)） |
-| **ADR** | [`adr/README.md`](adr/README.md) | **已初始化** | 架构决策记录库（含 `0000-template.md` 与 `caused_by` 反向回流产品设计协议） |
+| 序号 | 类别 | 文档 | 状态 | 定位与评审目标 |
+| :--- | :---: | :--- | :--- | :--- |
+| **00** | `STD` | [`00-USER-PROFILE-AND-PREFERENCES.md`](00-USER-PROFILE-AND-PREFERENCES.md) | **已完成** | 沉淀用户全量工程习惯、对话偏好、命名洁癖、Commit 规范偏好与反模式红线；作为未来记忆宫殿 `10-Self/` 的 **0 号种子档案** |
+| **01** | `PRD` | [`01-PRD.md`](01-PRD.md) | **已冻结（v1.2）** | 旗舰产品需求文档：双平面 × Ring 0~3 × L0~L2、13 宫区、有环与双脑 Librarian 工作流、5 态演化、多后端 `AssetProvider` 及 **Q1~Q10 / H1~H12 冻结结论** |
+| **02** | `ARCH` | [`02-ARCHITECTURE.md`](02-ARCHITECTURE.md) | **已冻结（v1.0）** | 详细技术架构：11 包 DAG 契约（含 H12-A 向下边）、`palace.db` vs `telemetry.db` 物理分库、Multi-Mount、增量索引算法、AST 验鲜与 Windows 实体镜像 |
+| **03** | `ARCH / UX` | [`03-UX-INTERACTION.md`](03-UX-INTERACTION.md) | **已冻结（v1.0）** | 双面交互规范：Obsidian 四宫格/MOC 视图、Meta-MCP（`pcos_*`）渐进披露、双脑 Librarian 4 行编目单、偏好 1 行回执 + 1 秒撤销、三选一冲突裁决与 CLI `--json` 契约 |
+| **04** | `STD` | [`04-ENGINEERING-STANDARDS.md`](04-ENGINEERING-STANDARDS.md) | **已冻结（v1.0）** | 工程与代码红线：Agent-Native Commit 协议、15 个 Scopes、`tsconfig.base.json` 严格选项、**600 物理行与 11 包 DAG 门禁**、四层测试金字塔与 CI 流水线 |
+| **05** | `SOP` | [`05-EVOKERNEL-MIGRATION-PLAN.md`](05-EVOKERNEL-MIGRATION-PLAN.md) | **已冻结（v1.0）** | EvoKernel v0.5（60,474L）与 `eng-kb` 模块级逐一拆解映射、S14 短期双跑对照验证与 5 项一次性切换 SOP 及 60 秒回滚预案 |
+| **06** | `STD` | [`06-TEST-AND-ACCEPTANCE.md`](06-TEST-AND-ACCEPTANCE.md) | **已冻结（v1.0）** | 全量量化验收标准（`AC-01`~`AC-24`）、Jowi 267 篇 6 组黄金回归基准、10,000 篇性能 SLA 压测规程与 Windows/POSIX 测试矩阵 |
+| **07** | `PLAN` | [`07-DEVELOPMENT-PLAN.md`](07-DEVELOPMENT-PLAN.md) | **Phase 1–3 全部闭环（S1–S18 · `v1.0.0`）** | S1–S18 全周期开发总控盘与单卡执行计划（防漂移硬上限、启动读白名单与退出门禁） |
+| **08** | `RELEASE` | [`08-RELEASE-V1-ACCEPTANCE.md`](08-RELEASE-V1-ACCEPTANCE.md) | **已发布（`v1.0.0` · S18）** | 万级文档 North Star SLA 压测结果、AC-01~AC-24 验收矩阵、真实项目闭环演练、Q10-A 评估与旧版清理清单 |
+| **09** | `PLAN` | [`09-REMEDIATION-AND-MIGRATION-PLAN.md`](09-REMEDIATION-AND-MIGRATION-PLAN.md) | **已落地（`v1.0.1` · R1–R6 & M1–M5 完成）** | `v1.0.1` 全量缺陷根因分析与修复（D-01~D-17，D-10 DEFER）、存量知识库与 9 个 `.evo` 源迁移台账、时间戳与验证闭环 |
+| **10** | `PRD / ARCH` | [`10-SYSTEM-CONCEPT-AND-BLUEPRINT.md`](10-SYSTEM-CONCEPT-AND-BLUEPRINT.md) | **已定稿（EC-01 ~ EC-07 拍板）** | 四层生态全景概念（工作台 × 微内核 × 编目加工台 × 原件库）、角色边界与可替换性矩阵、外部依赖分层与母仓预留结构 |
+| **Plans** | `PLAN` | [`plans/README.md`](plans/README.md) | **已启用（长期演进总索引）** | 后续所有 PCOS 内核修复与演进计划书统一索引（含 `PLAN-0001`）及标准可追溯模板（[`0000-change-plan-template.md`](plans/0000-change-plan-template.md)） |
+| **ADR** | `ADR` | [`adr/README.md`](adr/README.md) | **已初始化** | 架构决策记录库（含 `0000-template.md` 与 `caused_by` 反向回流产品设计协议） |
 
 ---
 
-## 2. 冻结全局术语速查（全仓零分裂）
+## 2. 7 类工程文档统一命名与分类契约
+
+为保证 10–30 年演进与开源协作清晰可溯，全部工程文档严格划分为 **7 个互不重叠的标准家族**：
+
+| 序号 | 统一中文名 | 统一代号 / 文件名格式 | 唯一职责（只写什么） | 演进方式 | 存放目录 |
+| :---: | :--- | :--- | :--- | :---: | :--- |
+| **1** | **产品需求文档** | **`PRD`**（`PRD-<topic>.md`） | **Why & What**：产品定位、应用场景、用户工作流、功能边界与 Non-Goals（不写代码实现和排期） | 活态更新 / 版本冻结 | `docs/` |
+| **2** | **技术架构设计书** | **`ARCH` / `RFC`**（`ARCH-*.md` / `RFC-NNNN-*.md`） | **How（系统级）**：模块分层、DAG、数据模型、Schema/协议设计、跨层交互（不写施工排期） | 活态更新 / 新特性用 RFC | `docs/`、`docs/rfcs/` |
+| **3** | **架构决策记录** | **`ADR`**（`ADR-NNNN-<slug>.md`） | **Why This Over That**：只记 1 个关键不可逆取舍（背景、备选、拍板理由、对 PRD 的反向回流） | 累加不可变（只可被新 ADR 替代） | `docs/adr/` |
+| **4** | **推进计划书** | **`PLAN`**（`PLAN-NNNN-<slug>.md`） | **When & Steps**：推进某项优化、缺陷修复、迁移或阶段改造的根因、范围、AGY 单卡、时间戳、Commit 与回滚预案 | 累加，完工即冻结归档 | `docs/plans/` |
+| **5** | **版本验收报告** | **`RELEASE`**（`RELEASE-vX.Y.Z.md`） | **Proof（交付实证）**：版本发布时的 AC 全量核验、SLA 压测数据、CI 结果与已知残余风险 | 按版本累加，发完即冻结 | `docs/releases/` |
+| **6** | **工程规范与手册** | **`STD` / `SOP`**（`STD-*.md` / `SOP-*.md`） | **Rules & Playbooks**：代码规范、Commit 协议、CI 门禁、安装/迁移/运维操作手册 | 活态原地维护（唯一真源） | `docs/`、`integrations/*/` |
+| **7** | **重大事故复盘书** | **`POSTMORTEM`**（`PM-YYYYMMDD-<slug>.md`） | **Lessons Learned**：仅用于造成数据损坏、断链失控、CI 长期阻塞或隐私泄漏的重大故障（5-Why 根因 + 防复发门禁） | 按事件累加，写完即冻结 | `docs/postmortems/`（按需建档） |
+
+> **边界与兼容性约定**：
+> 1. **活态真源 vs 时间轴快照**：`PRD`、`ARCH`、`STD / SOP` 为活态真源；`PLAN`、`ADR`、`RELEASE`、`POSTMORTEM` 为按编号或版本累加的时间轴快照，完工即冻结，严禁将新需求硬塞进旧计划书。
+> 2. **运行态指针隔离**：`PROJECT_STATE.md` 属于会话级运行态交接指针（用完即覆写），不归入上述 7 类长期文档。
+> 3. **历史路径零破坏**：既有 `docs/00`–`10` 与 `docs/plans/0001-ecosystem-workbench-master-plan.md` 保持原文件路径以保护历史链接与 Commit 引用；自 **`PLAN-0002`** 及所有新增文档起严格执行 `PLAN-NNNN-<slug>.md`、`ADR-NNNN-<slug>.md`、`RELEASE-vX.Y.Z.md`、`PM-YYYYMMDD-<slug>.md` 等统一命名契约。
+
+---
+
+## 3. 冻结全局术语速查（全仓零分裂）
 
 | 术语 | 唯一定义 | 严禁混用说明 |
 | :--- | :--- | :--- |
@@ -49,7 +70,7 @@ flowchart LR
 
 ---
 
-## 3. 文档维护纪律
+## 4. 文档维护纪律
 
 1. 任何对已定稿 PRD 的架构倒逼修改，必须在 [`adr/`](adr/README.md) 新增 ADR 并标注 `caused_by` 指向对应 PRD 条款。
 2. 文档中所有路径、包名、Scope 名称必须与磁盘物理目录 100% 匹配，禁止出现断链或虚构路径。
