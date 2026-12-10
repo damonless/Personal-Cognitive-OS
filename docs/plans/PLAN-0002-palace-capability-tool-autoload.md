@@ -2,7 +2,7 @@
 id: pcos-plan-0002-palace-capability-tool-autoload
 type: plan
 title: PCOS 推进计划书 · PLAN-0002：宫殿 90-Capabilities 微工具沙盒自动注册
-status: in-progress
+status: closed
 updated: 2026-12-10
 summary: 修复 createMcpRuntimeContext 未扫描宫殿 90-Capabilities/tools/*/manifest.json 导致 pcos_run 返回 PCOS_ERR_NOT_FOUND 的缺陷。
 tags:
@@ -17,8 +17,8 @@ editable: human-owned
 
 # PCOS 推进计划书 · PLAN-0002：宫殿 90-Capabilities 微工具沙盒自动注册（Target: `v1.2.1`）
 
-> **计划编号**：`PLAN-0002` · **文件命名**：`docs/plans/PLAN-0002-palace-capability-tool-autoload.md` · **目标版本**：`v1.2.1` · **状态**：`in-progress`
-> **基线 Commit**：`c9d5774`（`v1.2.0`） · **立项时间**：`2026-12-10 11:45 +08:00` · **动工时间**：`2026-12-10 11:45 +08:00` · **完工时间**：`pending`
+> **计划编号**：`PLAN-0002` · **文件命名**：`docs/plans/PLAN-0002-palace-capability-tool-autoload.md` · **目标版本**：`v1.2.1` · **状态**：`closed`
+> **基线 Commit**：`c9d5774`（`v1.2.0`） · **立项时间**：`2026-12-10 11:45 +08:00` · **动工时间**：`2026-12-10 11:45 +08:00` · **完工时间**：`2026-12-10 11:54 +08:00`
 
 ---
 
@@ -56,20 +56,20 @@ editable: human-owned
 
 | 阶段 | 动工时间 | 完工时间 | Commit SHA | Scope / Tier | 实测结果摘要 |
 | :---: | :--- | :--- | :--- | :--- | :--- |
-| Step 1 | `2026-12-10 11:45` | `pending` | `pending` | `fix(multi)` (Tier 2) | `pending` |
+| Step 1 | `2026-12-10 11:45` | `2026-12-10 11:54` | `cbc8800` | `fix(multi)` (Tier 2) | `build`/`typecheck` 通过；`npm.cmd test` 200 pass / 0 fail / 3 env-gated skip；`check:limits` 0 warnings / 0 blocks；`check:guard` 403 files OK |
 
 ---
 
 ## 5. 全量验证实证（Verification Record）
 
-- `npm.cmd run build` & `npm.cmd run typecheck`: `pending`
-- `npm.cmd test`: `pending`
-- `npm.cmd run check:limits` / `check:guard` / `check:commits`: `pending`
-- 远端 CI（`ubuntu-latest` × `windows-latest` + `benchmark-gate`）: `pending`
+- `npm.cmd run build` & `npm.cmd run typecheck`: 通过（退出码 0）
+- `npm.cmd test`: Batch 1 `162/162`（21 suites），Batch 2 `38/41`（4 suites，3 项 Live Legacy KB 因未设 `PCOS_LIVE_KB_ROOT` 按设计跳过），`0` 失败
+- `npm.cmd run check:limits` / `check:guard` / `check:commits`: `check-file-limits` OK（0 warnings, 0 blocks）；`pre-push-guard` OK（403 files, `public-repo`）；`check:commits` 随后验证
+- 远端 CI（`ubuntu-latest` × `windows-latest` + `benchmark-gate`）: 推送 `origin/main` 后触发
 
 ---
 
 ## 6. 回滚预案（Rollback Plan）
 
-- **代码回滚**：`git revert <first_sha>^..<last_sha>` 或回退至基线 Tag `v1.2.0`（`c9d5774`）。
+- **代码回滚**：`git revert cbc8800` 或回退至基线 Tag `v1.2.0`（`c9d5774`）。
 - **数据/配置回滚**：调用方可在 `McpServerOptions` 传入 `loadPalaceTools: false` 立即关闭宫殿微工具自动加载；该改动不修改 `palace.yaml`、`.pcos/` 数据库或宿主配置。
