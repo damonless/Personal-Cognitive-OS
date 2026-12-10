@@ -4,3 +4,4 @@
 - **Canonical Scope**: `mcp`
 - **职责**: 暴露精简 Meta-MCP 5 工具协议（`pcos_search`、`pcos_inspect`、`pcos_run`、`pcos_propose`、`pcos_curate`），承接 `L0/L1/L2` 渐进披露、`section/line` 精确切片、5 态动态演化映射（H4-A）、`AssetProvider` 资产定位（吸收 `kb_asset_locate`，H8-A）、Ring 过滤与低 Token 预算控制。严禁在路由层堆砌业务逻辑。
 - **EvoKernel 处置**: 复用 Meta-MCP 极简工具协议思想并融合 `legacy-kb-mcp` 切片能力；彻底废弃 4,081L `src/mcp/handlers.ts` 与 `src/mcp/proxy.ts`（H12-A），重写薄路由。
+- **宫殿微工具自动装配（PLAN-0002）**：`createMcpRuntimeContext` 默认启用 `loadPalaceTools`（可传 `loadPalaceTools: false` 关闭），于启动时自动调用 `sandbox.registerPalaceToolsDir("<palaceRoot>/90-Capabilities/tools")`，使宫殿本地微工具可直接经 `pcos_run` 调度执行。

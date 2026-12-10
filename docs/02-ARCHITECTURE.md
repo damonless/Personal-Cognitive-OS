@@ -352,6 +352,7 @@ CREATE INDEX IF NOT EXISTS idx_pref_history_ts ON pref_history(ts DESC);
 
 #### 3.4.2 `@pcos/runtime-exec` 微工具沙盒与双语纠偏信号
 - **沙盒契约**：执行任何 `90-Capabilities/` 或 Ring 1 `kits/` 注册工具前，先校验该脚本文件当前 `sha256` 对应的 `--self-test`（退出码 `0`）缓存；启动子进程时剥离宿主机敏感环境变量（仅保留白名单与 `PATH`），默认 **5s** 超时（Ring 1 文档 Extractor 放宽至 **30s**），标准输出硬截断 **64 KB**；超时或异常退出时，Windows 调用 `taskkill /PID <pid> /T /F`、POSIX 调用 `process.kill(-pgid, "SIGKILL")` 彻底清理进程树。
+- **宫殿微工具自动注册（PLAN-0002）**：`createMcpRuntimeContext` 默认（`loadPalaceTools !== false`）调用 `ToolSandbox.registerPalaceToolsDir("<palaceRoot>/90-Capabilities/tools")`，通过 `extractPalaceToolSpecs` / `parsePalaceToolManifest` 扫描非符号链接子目录内的 `manifest.json`（字段：`id`、`runtime: "node" | "python"`、`entrypoint` 或 `entry_script`、缺省 `self_test_arg: "--self-test"`、可选 `timeout_ms` `500..30000` 与 `description`/`l0_summary`/`title`）。注册优先级严格遵循 `options.registeredTools` > Ring 1 已启用 `kits` > 宫殿本地工具；每个工具以自身子目录为 `rootDir` 强制 `realpath` 越界隔离，且于 MCP 启动时一次性扫描（新增宫殿工具需重载 MCP 进程）。
 - **双语纠偏信号识别**：`correction-detector.ts` 识别中英文显式纠偏模式（如“以后统一用…”、“不要再…”、“always prefer…”、“never use…”），区分 **明确指令**（触发偏好即时写入）与 **模糊推测**（仅建议追问）。
 
 ---
