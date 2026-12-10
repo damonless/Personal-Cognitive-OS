@@ -15,6 +15,7 @@ import {
   buildErrorRunOutput,
   computeFileSha256,
   extractKitToolSpecs,
+  extractPalaceToolSpecs,
   isPlainObject,
   resolveContainedEntrypoint,
 } from './tool-registry.js';
@@ -72,6 +73,17 @@ export class ToolSandbox {
       if (opts?.registerBareIds && !this.tools.has(item.id)) {
         this.registerTool(item);
         registered.push(item.id);
+      }
+    }
+    return registered;
+  }
+
+  registerPalaceToolsDir(palaceToolsDir: string): string[] {
+    const registered: string[] = [];
+    for (const spec of extractPalaceToolSpecs(palaceToolsDir)) {
+      if (!this.tools.has(spec.id)) {
+        this.registerTool(spec);
+        registered.push(spec.id);
       }
     }
     return registered;

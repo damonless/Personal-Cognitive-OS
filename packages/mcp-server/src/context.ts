@@ -32,6 +32,7 @@ export interface McpServerOptions {
   readonly sandbox?: ToolSandbox;
   readonly kitRoots?: readonly string[];
   readonly registeredTools?: readonly RegisteredToolSpec[];
+  readonly loadPalaceTools?: boolean;
   readonly federatedProvider?: FederatedSearchProvider;
   readonly federatedExecutorOptions?: FederatedExecutorOptions;
   readonly serverName?: string;
@@ -105,6 +106,9 @@ export function createMcpRuntimeContext(options: McpServerOptions): McpRuntimeCo
     }
   } else if (manifestKits.some((k) => k.enabled)) {
     registerKitsFromRoots(sandbox, [resolveBuiltInKitsRoot()], manifestKits, true);
+  }
+  if (options.loadPalaceTools !== false) {
+    sandbox.registerPalaceToolsDir(path.join(curator.context.palaceRoot, '90-Capabilities', 'tools'));
   }
 
   const federatedProvider =
