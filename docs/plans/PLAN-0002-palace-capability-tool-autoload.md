@@ -2,7 +2,7 @@
 id: pcos-plan-0002-palace-capability-tool-autoload
 type: plan
 title: PCOS 推进计划书 · PLAN-0002：宫殿 90-Capabilities 微工具沙盒自动注册
-status: closed
+status: archived
 updated: 2026-12-10
 summary: 修复 createMcpRuntimeContext 未扫描宫殿 90-Capabilities/tools/*/manifest.json 导致 pcos_run 返回 PCOS_ERR_NOT_FOUND 的缺陷。
 tags:
@@ -11,7 +11,7 @@ tags:
   - mcp-server
   - capabilities
   - bugfix
-visibility: personal
+visibility: public
 editable: human-owned
 ---
 
@@ -57,6 +57,8 @@ editable: human-owned
 | 阶段 | 动工时间 | 完工时间 | Commit SHA | Scope / Tier | 实测结果摘要 |
 | :---: | :--- | :--- | :--- | :--- | :--- |
 | Step 1 | `2026-12-10 11:45` | `2026-12-10 11:54` | `cbc8800` | `fix(multi)` (Tier 2) | `build`/`typecheck` 通过；`npm.cmd test` 200 pass / 0 fail / 3 env-gated skip；`check:limits` 0 warnings / 0 blocks；`check:guard` 403 files OK |
+| Step 2 | `2026-12-10 11:54` | `2026-12-10 11:54` | `9795a58` | `docs(docs)` (Tier 1) | 收口 `PLAN-0002` 台账与 `docs/plans/README.md`；远端 CI Run `48467934339` 5/5 全绿 |
+| Step 3 | `2026-12-10 14:40` | `2026-12-10 14:45` | `pending` | `docs(multi)` (Tier 1) | 独立红队核查 `cbc8800` 零新缺陷，修复 `PLAN-0002` Core 6 Frontmatter、回填 CI/自检实证并同步架构与包契约文档 |
 
 ---
 
@@ -64,8 +66,9 @@ editable: human-owned
 
 - `npm.cmd run build` & `npm.cmd run typecheck`: 通过（退出码 0）
 - `npm.cmd test`: Batch 1 `162/162`（21 suites），Batch 2 `38/41`（4 suites，3 项 Live Legacy KB 因未设 `PCOS_LIVE_KB_ROOT` 按设计跳过），`0` 失败
-- `npm.cmd run check:limits` / `check:guard` / `check:commits`: `check-file-limits` OK（0 warnings, 0 blocks）；`pre-push-guard` OK（403 files, `public-repo`）；`check:commits` 随后验证
-- 远端 CI（`ubuntu-latest` × `windows-latest` + `benchmark-gate`）: 推送 `origin/main` 后触发
+- `npm.cmd run check:limits` / `check:guard` / `check:commits`: `check-file-limits` OK（0 warnings, 0 blocks）；`pre-push-guard` OK（404 files, `public-repo`）；`check:commits` 通过（103 commits checked，0 违规）
+- 独立红队复核与实时沙盒冒烟：本地宫殿 `18/18` 已注册微工具（8 套件工具 + 10 宫殿本地工具）`verifySelfTest` 全通过；`rootDir` `realpath` 越界隔离、符号链接目录过滤与 Ring 1 优先级均核验无缺陷；仅于 MCP 启动时扫描（新增工具需重载 MCP）
+- 远端 CI（`ubuntu-latest` × `windows-latest` + `benchmark-gate`）: Run `48467934339`（`9795a58`）**5/5 全绿**（`governance-gate`、`typecheck`、`test-matrix (windows-latest)`、`test-matrix (ubuntu-latest)`、`benchmark-gate`）
 
 ---
 
