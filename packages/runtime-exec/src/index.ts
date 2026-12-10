@@ -45,6 +45,8 @@ export {
   type SelfTestVerificationResult,
 } from './sandbox.js';
 
+export { extractPalaceToolSpecs, parsePalaceToolManifest } from './tool-registry.js';
+
 export {
   buildCorrectionGuidanceHint,
   detectCorrectionSignals,

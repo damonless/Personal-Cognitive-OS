@@ -146,3 +146,88 @@ export function buildErrorRunOutput(
 export function isPlainObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
+
+function firstNonEmptyString(candidates: readonly unknown[]): string | undefined {
+  for (const candidate of candidates) {
+    if (typeof candidate === 'string' && candidate.trim().length > 0) {
+      return candidate.trim();
+    }
+  }
+  return undefined;
+}
+
+/**
+ * Parse a palace-local `90-Capabilities/tools/<id>/manifest.json` object into a `RegisteredToolSpec`.
+ */
+export function parsePalaceToolManifest(toolDir: string, raw: unknown): RegisteredToolSpec | null {
+  if (!isPlainObject(raw)) return null;
+  const id = raw['id'];
+  if (typeof id !== 'string' || !TOOL_ID_PATTERN.test(id)) return null;
+
+  const runtime = raw['runtime'];
+  if (runtime !== 'node' && runtime !== 'python') return null;
+
+  const entrypoint = firstNonEmptyString([raw['entrypoint'], raw['entry_script']]);
+  if (!entrypoint) return null;
+
+  const selfTestArg = raw['self_test_arg'] === undefined ? '--self-test' : raw['self_test_arg'];
+  if (selfTestArg !== '--self-test') return null;
+
+  const rawTimeout = raw['timeout_ms'];
+  let timeoutMs: number | undefined;
+  if (rawTimeout !== undefined) {
+    if (
+      typeof rawTimeout !== 'number' ||
+      !Number.isInteger(rawTimeout) ||
+      rawTimeout < MIN_SANDBOX_TIMEOUT_MS ||
+      rawTimeout > MAX_SANDBOX_TIMEOUT_MS
+    ) {
+      return null;
+    }
+    timeoutMs = rawTimeout;
+  }
+
+  const description = firstNonEmptyString([raw['description'], raw['l0_summary'], raw['title']]);
+  return {
+    id,
+    entrypoint,
+    rootDir: path.resolve(toolDir),
+    runtime,
+    selfTestArg: '--self-test',
+    kind: 'tool',
+    ...(timeoutMs !== undefined ? { timeoutMs } : {}),
+    ...(description !== undefined ? { description } : {}),
+  };
+}
+
+/**
+ * Scan `<palaceRoot>/90-Capabilities/tools/<id>/manifest.json` and return valid tool specs.
+ */
+export function extractPalaceToolSpecs(palaceToolsDir: string): readonly RegisteredToolSpec[] {
+  const absRoot = path.resolve(palaceToolsDir);
+  try {
+    if (!fs.statSync(absRoot).isDirectory()) return [];
+  } catch {
+    return [];
+  }
+
+  const specs: RegisteredToolSpec[] = [];
+  const entries = fs
+    .readdirSync(absRoot, { withFileTypes: true })
+    .filter((d) => d.isDirectory())
+    .sort((a, b) => a.name.localeCompare(b.name));
+
+  for (const entry of entries) {
+    const toolDir = path.join(absRoot, entry.name);
+    const manifestPath = path.join(toolDir, 'manifest.json');
+    try {
+      if (!fs.statSync(manifestPath).isFile()) continue;
+      const parsed: unknown = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+      const spec = parsePalaceToolManifest(toolDir, parsed);
+      if (spec) specs.push(spec);
+    } catch {
+      // Skip malformed manifest.json without aborting sibling tool registration.
+    }
+  }
+  return specs;
+}

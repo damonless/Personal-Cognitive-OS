@@ -13,6 +13,7 @@ import {
   MAX_STDOUT_BYTES,
   ToolSandbox,
   executeMcpRun,
+  extractPalaceToolSpecs,
 } from '@pcos/runtime-exec';
 
 const tempDirs: string[] = [];
@@ -377,5 +378,111 @@ describe('@pcos/runtime-exec ToolSandbox', () => {
     assert.equal(goodMcp.exit_code, 0);
     assert.equal(goodMcp.stdout, 'ok');
     assert.equal(validateMcpToolOutput('pcos_run', goodMcp).ok, true);
+  });
+
+  it('auto-loads valid palace 90-Capabilities manifests, skips invalid ones, and enforces containment and precedence', async () => {
+    const palaceRoot = makeTempDir();
+    const toolsDir = path.join(palaceRoot, '90-Capabilities', 'tools');
+
+    // 1. Valid tool using entry_script + l0_summary + implicit --self-test
+    const demoDir = path.join(toolsDir, 'demo-tool');
+    fs.mkdirSync(demoDir, { recursive: true });
+    fs.writeFileSync(
+      path.join(demoDir, 'manifest.json'),
+      JSON.stringify({
+        id: 'demo-tool',
+        l0_summary: 'Demo palace capability tool',
+        runtime: 'node',
+        entry_script: 'run.mjs',
+        timeout_ms: 5000,
+      }),
+      'utf8'
+    );
+    fs.writeFileSync(
+      path.join(demoDir, 'run.mjs'),
+      `if (process.argv.includes('--self-test')) process.exit(0); process.stdout.write(process.argv[2] || 'empty');\n`,
+      'utf8'
+    );
+
+    // 2. Valid tool using entrypoint + description
+    const altDir = path.join(toolsDir, 'alt-tool');
+    fs.mkdirSync(altDir, { recursive: true });
+    fs.writeFileSync(
+      path.join(altDir, 'manifest.json'),
+      JSON.stringify({
+        id: 'alt-tool',
+        description: 'Alternative entrypoint tool',
+        runtime: 'node',
+        entrypoint: 'main.mjs',
+        self_test_arg: '--self-test',
+      }),
+      'utf8'
+    );
+    fs.writeFileSync(
+      path.join(altDir, 'main.mjs'),
+      `if (process.argv.includes('--self-test')) process.exit(0); process.stdout.write('alt-ok');\n`,
+      'utf8'
+    );
+
+    // 3. Invalid manifests (malformed JSON, unsupported runtime, bad self_test_arg, bad timeout)
+    for (const [dirName, body] of [
+      ['bad-json', '{not-json'],
+      ['bad-runtime', JSON.stringify({ id: 'bad-runtime', runtime: 'ruby', entry_script: 'run.rb' })],
+      ['bad-selftest', JSON.stringify({ id: 'bad-selftest', runtime: 'node', entry_script: 'run.mjs', self_test_arg: '--no-test' })],
+      ['bad-timeout', JSON.stringify({ id: 'bad-timeout', runtime: 'node', entry_script: 'run.mjs', timeout_ms: 999999 })],
+    ] as const) {
+      const d = path.join(toolsDir, dirName);
+      fs.mkdirSync(d, { recursive: true });
+      fs.writeFileSync(path.join(d, 'manifest.json'), body, 'utf8');
+    }
+
+    // 4. Escaping entrypoint outside toolDir (should fail containment on run)
+    const escapeTarget = path.join(toolsDir, 'escape.mjs');
+    fs.writeFileSync(escapeTarget, `process.exit(0);\n`, 'utf8');
+    const escapeDir = path.join(toolsDir, 'escape-tool');
+    fs.mkdirSync(escapeDir, { recursive: true });
+    fs.writeFileSync(
+      path.join(escapeDir, 'manifest.json'),
+      JSON.stringify({ id: 'escape-tool', runtime: 'node', entry_script: '../escape.mjs' }),
+      'utf8'
+    );
+
+    const extracted = extractPalaceToolSpecs(toolsDir);
+    assert.deepEqual(
+      extracted.map((s) => s.id),
+      ['alt-tool', 'demo-tool', 'escape-tool']
+    );
+
+    // Pre-registered tool must not be overwritten
+    const overrideScript = path.join(palaceRoot, 'override.mjs');
+    fs.writeFileSync(
+      overrideScript,
+      `if (process.argv.includes('--self-test')) process.exit(0); process.stdout.write('pre-registered');\n`,
+      'utf8'
+    );
+
+    const sandbox = new ToolSandbox({ defaultCwd: palaceRoot });
+    sandbox.registerTool({
+      id: 'alt-tool',
+      entrypoint: overrideScript,
+      rootDir: palaceRoot,
+      runtime: 'node',
+      selfTestArg: '--self-test',
+    });
+
+    const added = sandbox.registerPalaceToolsDir(toolsDir);
+    assert.deepEqual(added, ['demo-tool', 'escape-tool']);
+
+    const demoOut = await sandbox.run({ tool_id: 'demo-tool', args: { x: 42 } });
+    assert.equal(demoOut.exit_code, 0);
+    assert.equal(demoOut.self_test_verified, true);
+    assert.equal(demoOut.stdout, '{"x":42}');
+
+    const altOut = await sandbox.run({ tool_id: 'alt-tool', args: {} });
+    assert.equal(altOut.exit_code, 0);
+    assert.equal(altOut.stdout, 'pre-registered');
+
+    const escapeOut = await sandbox.run({ tool_id: 'escape-tool', args: {} });
+    assert.equal(escapeOut.error?.code, 'PCOS_ERR_GATED_RW_DENIED');
   });
 });

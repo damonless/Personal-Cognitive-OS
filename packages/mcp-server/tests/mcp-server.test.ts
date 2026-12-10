@@ -421,4 +421,55 @@ describe('@pcos/mcp-server 5-tool Meta-MCP', () => {
       fs.rmSync(path.dirname(root), { recursive: true, force: true });
     }
   });
+
+  it('auto-registers palace 90-Capabilities/tools manifests for pcos_run unless disabled', async () => {
+    const { root } = makeTempPalace();
+    try {
+      const toolDir = path.join(root, '90-Capabilities', 'tools', 'demo-calc');
+      fs.mkdirSync(toolDir, { recursive: true });
+      fs.writeFileSync(
+        path.join(toolDir, 'manifest.json'),
+        JSON.stringify({
+          id: 'demo-calc',
+          l0_summary: 'Demo calculator tool',
+          runtime: 'node',
+          entry_script: 'run.mjs',
+          timeout_ms: 5000,
+        }),
+        'utf8'
+      );
+      fs.writeFileSync(
+        path.join(toolDir, 'run.mjs'),
+        `if (process.argv.includes('--self-test')) process.exit(0);\nconst args = JSON.parse(process.argv[2] || '{}');\nprocess.stdout.write(String((args.a || 0) + (args.b || 0)));\n`,
+        'utf8'
+      );
+
+      const server = PcosMcpServer.open({ palaceRoot: root });
+      try {
+        const res = await server.callTool('pcos_run', {
+          tool_id: 'demo-calc',
+          args: { a: 7, b: 5 },
+        });
+        assert.equal(validateMcpToolOutput('pcos_run', res).ok, true);
+        assert.equal(res.exit_code, 0);
+        assert.equal(res.self_test_verified, true);
+        assert.equal(res.stdout, '12');
+      } finally {
+        server.close();
+      }
+
+      const disabledServer = PcosMcpServer.open({ palaceRoot: root, loadPalaceTools: false });
+      try {
+        const disabledRes = await disabledServer.callTool('pcos_run', {
+          tool_id: 'demo-calc',
+          args: { a: 1, b: 2 },
+        });
+        assert.equal(disabledRes.error?.code, 'PCOS_ERR_NOT_FOUND');
+      } finally {
+        disabledServer.close();
+      }
+    } finally {
+      fs.rmSync(path.dirname(root), { recursive: true, force: true });
+    }
+  });
 });
