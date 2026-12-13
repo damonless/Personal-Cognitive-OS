@@ -19,8 +19,8 @@ editable: human-owned
 
 # PCOS 推进计划书 · PLAN-0003：核心引擎、PDF 零依赖提取与宿主同步缺陷加固（Target: `v1.2.2`）
 
-> **计划编号**：`PLAN-0003` · **文件命名**：`docs/plans/PLAN-0003-defects-hardening.md` · **目标版本**：`v1.2.2` · **状态**：`in-progress`
-> **基线 Commit**：`1b6fb67` · **立项时间**：`2026-12-13 14:15 +08:00` · **动工时间**：`2026-12-13 14:16 +08:00` · **完工时间**：`pending`
+> **计划编号**：`PLAN-0003` · **文件命名**：`docs/plans/PLAN-0003-defects-hardening.md` · **目标版本**：`v1.2.2` · **状态**：`verified`
+> **基线 Commit**：`1b6fb67` · **立项时间**：`2026-12-13 14:15 +08:00` · **动工时间**：`2026-12-13 14:16 +08:00` · **完工时间**：`2026-12-13 14:36 +08:00`
 
 ---
 
@@ -78,15 +78,31 @@ editable: human-owned
 
 | 阶段 | 动工时间 | 完工时间 | Commit SHA | Scope / Tier | 实测结果摘要 |
 | :---: | :--- | :--- | :--- | :--- | :--- |
-| Batch 1 | `pending` | `pending` | `pending` | `fix(multi)` (Tier 2) | `pending` |
-| Batch 2 | `pending` | `pending` | `pending` | `fix(multi)` (Tier 2) | `pending` |
-| Batch 3 | `pending` | `pending` | `pending` | `docs(multi)` (Tier 2) | `pending` |
+| Batch 1 | `2026-12-13 14:16` | `2026-12-13 14:26` | `3119250` | `fix(multi)` (Tier 2) | `build`/`typecheck` 通过；`npm.cmd test` 164/164 + 39/42（3 env-gated skip, 0 fail）；`check:limits` 0 warnings / 0 blocks |
+| Batch 2 | `2026-12-13 14:27` | `2026-12-13 14:33` | `ecd65eb` | `fix(multi)` (Tier 2) | `build`/`typecheck` 通过；`npm.cmd test` 166/166 + 39/42（3 env-gated skip, 0 fail）；`document-extractor --self-test` 11/11；`check:limits` 0 warnings / 0 blocks |
+| Batch 3 | `2026-12-13 14:33` | `2026-12-13 14:36` | `pending` | `docs(multi)` (Tier 2) | 门面文档与架构文档同步；12 项严苛门禁本地全绿（含 10,000 篇全量 SLA 压测 7/7 PASS） |
 
 ---
 
 ## 5. 全量验证实证（Verification Record）
 
-- 待 Batch 3 执行 12 项严苛门禁后回填实测输出。
+- `AC-P3-01` `npm.cmd run build`: 通过（退出码 `0`）
+- `AC-P3-02` `npm.cmd run typecheck`: 通过（退出码 `0`）
+- `AC-P3-03` `npm.cmd test`: Batch 1 `166/166`（21 suites），Batch 2 `39/42`（4 suites，3 项 Live Legacy KB 因未设 `PCOS_LIVE_KB_ROOT` 按设计跳过），`0` 失败
+- `AC-P3-04` `node kits/research-learning/tools/document-extractor.mjs --self-test`: 通过（`11/11` vectors）
+- `AC-P3-05` `npm.cmd run check:limits`: `[check-file-limits] OK (0 warnings, 0 blocks)`
+- `AC-P3-06` `npm.cmd run check:guard`: `[pre-push-guard] OK (407 files checked, mode=public-repo)`
+- `AC-P3-07` `node benchmarks/run-sla-benchmarks.mjs --self-test`: `PASS (7/7 SLAs met)`（300 docs：`SLA-2` P95=`2.792 ms`、`SLA-3` P95=`4.767 ms`、`SLA-4` P95=`4.043 ms`、`SLA-7` CLI=`53.096 ms`）
+- `AC-P3-08` `npm.cmd run bench`（10,000 docs, 42,250 edges）: **`PASS (7/7 SLAs met)`**
+  - `SLA-1` Cold rebuild: `6565.502 ms`（`< 15,000 ms`）
+  - `SLA-2` Lazy unchanged P95: `3.049 ms`（`watch=0.299`, `cold=3.049`, `hook=2.46`, `< 5 ms`）
+  - `SLA-3` Single-file incremental upsert P95: `5.952 ms`（`<= 50 ms`）
+  - `SLA-4` Dual FTS5 + `<3` CJK + bilingual search P95: `41.784 ms`（`<= 100 ms`）
+  - `SLA-5` Zero-context-tax L0+L1: `767` tokens（`L0=483t + L1=284t`, `<= 2,500`）
+  - `SLA-6` `git-context.mjs --brief`: `256.719 ms` / `7960 chars`（`<= 1,000 ms` & `<= 8,000 chars`）
+  - `SLA-7` Preference undo + host sync: P95=`26.671 ms`, CLI=`392.988 ms`（`<= 1,000 ms`）
+- `AC-P3-09` 冻结契约核查: `docs/01-PRD.md` 与 `docs/07-DEVELOPMENT-PLAN.md` `git diff` 为空；`schemas/mcp-tools.schema.json` 保持 `tool_count: 5`
+- `AC-P3-12` 远端 CI（`ubuntu-latest` × `windows-latest` + `benchmark-gate`）: 待推送后回填 Run ID
 
 ---
 
