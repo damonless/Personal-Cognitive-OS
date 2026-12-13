@@ -244,11 +244,42 @@ function truncateBlockToTokenBudget(managedBlock: string, maxTokens: number): st
   return best;
 }
 
+function orderCandidateIndices(
+  cards: readonly PreferenceCard[],
+  policyLevel: PreferenceCard['policy_level'],
+  measure: (card: PreferenceCard) => number
+): number[] {
+  const indices: number[] = [];
+  for (let i = 0; i < cards.length; i += 1) {
+    const card = cards[i]!;
+    if (card.policy_level === policyLevel && measure(card) > 0) {
+      indices.push(i);
+    }
+  }
+  indices.sort((a, b) => {
+    const diff = measure(cards[b]!) - measure(cards[a]!);
+    return diff !== 0 ? diff : cards[b]!.doc_key.localeCompare(cards[a]!.doc_key);
+  });
+  return indices;
+}
+
+function renderKeptSections(
+  sorted: readonly PreferenceCard[],
+  kept: readonly boolean[],
+  compacted: readonly boolean[]
+): string[] {
+  const out: string[] = [];
+  for (let i = 0; i < sorted.length; i += 1) {
+    if (kept[i]) out.push(renderCardSection(sorted[i]!, compacted[i]));
+  }
+  return out;
+}
+
 /**
  * Render preference cards with priority-preserving budget trimming:
- * 1) compact trailing `default-preference` bodies,
- * 2) drop trailing `default-preference` cards,
- * 3) compact `hard-invariant` bodies and truncate on clean line boundaries.
+ * 1) compact largest `default-preference` bodies first,
+ * 2) drop largest `default-preference` cards while preserving order,
+ * 3) compact largest `hard-invariant` bodies and truncate on clean line boundaries.
  */
 export function renderPreferenceBlockWithBudget(
   cards: readonly PreferenceCard[],
@@ -271,15 +302,15 @@ export function renderPreferenceBlockWithBudget(
   }
 
   const compacted = new Array<boolean>(sorted.length).fill(false);
+  const kept = new Array<boolean>(sorted.length).fill(true);
   let compactedCount = 0;
 
-  // Cascade 1: compact default-preference cards from lowest priority backward
-  for (let i = sorted.length - 1; i >= 0; i -= 1) {
-    const card = sorted[i]!;
-    if (card.policy_level !== 'default-preference' || !normalizeLf(card.body).trim()) continue;
-    compacted[i] = true;
+  // Cascade 1: compact largest default-preference bodies first (preserving short operational rules)
+  const bodySize = (c: PreferenceCard): number => Buffer.byteLength(normalizeLf(c.body).trim(), 'utf8');
+  for (const idx of orderCandidateIndices(sorted, 'default-preference', bodySize)) {
+    compacted[idx] = true;
     compactedCount += 1;
-    const candidate = wrapManagedSections(sorted.map((c, idx) => renderCardSection(c, compacted[idx])));
+    const candidate = wrapManagedSections(renderKeptSections(sorted, kept, compacted));
     if (fitsBudget(candidate, options)) {
       return {
         block: candidate,
@@ -292,14 +323,14 @@ export function renderPreferenceBlockWithBudget(
     }
   }
 
-  // Cascade 2: drop trailing default-preference cards
-  let keptCount = sorted.length;
+  // Cascade 2: drop largest default-preference cards while keeping stable doc_key ordering
   let droppedCount = 0;
-  while (keptCount > 0 && sorted[keptCount - 1]!.policy_level === 'default-preference') {
-    keptCount -= 1;
+  const compactSize = (c: PreferenceCard): number => Buffer.byteLength(renderCardSection(c, true), 'utf8');
+  for (const idx of orderCandidateIndices(sorted, 'default-preference', compactSize)) {
+    kept[idx] = false;
     droppedCount += 1;
     const notice = `_... (trimmed ${droppedCount} lower-priority card(s) to fit host budget)_`;
-    const keptSections = sorted.slice(0, keptCount).map((c, idx) => renderCardSection(c, compacted[idx]));
+    const keptSections = renderKeptSections(sorted, kept, compacted);
     const candidate =
       keptSections.length > 0
         ? wrapManagedSections(keptSections, notice)
@@ -316,18 +347,14 @@ export function renderPreferenceBlockWithBudget(
     }
   }
 
-  // Cascade 3: compact hard-invariant cards from the end, then line-truncate
-  for (let i = keptCount - 1; i >= 0; i -= 1) {
-    const card = sorted[i]!;
-    if (compacted[i] || !normalizeLf(card.body).trim()) continue;
-    compacted[i] = true;
+  // Cascade 3: compact largest hard-invariant bodies, then line-truncate
+  for (const idx of orderCandidateIndices(sorted, 'hard-invariant', bodySize)) {
+    if (!kept[idx] || compacted[idx]) continue;
+    compacted[idx] = true;
     compactedCount += 1;
     const notice =
       droppedCount > 0 ? `_... (trimmed ${droppedCount} lower-priority card(s) to fit host budget)_` : undefined;
-    const candidate = wrapManagedSections(
-      sorted.slice(0, keptCount).map((c, idx) => renderCardSection(c, compacted[idx])),
-      notice
-    );
+    const candidate = wrapManagedSections(renderKeptSections(sorted, kept, compacted), notice);
     if (fitsBudget(candidate, options)) {
       return {
         block: candidate,
@@ -342,10 +369,7 @@ export function renderPreferenceBlockWithBudget(
 
   const notice =
     droppedCount > 0 ? `_... (trimmed ${droppedCount} lower-priority card(s) to fit host budget)_` : undefined;
-  let block = wrapManagedSections(
-    sorted.slice(0, keptCount).map((c, idx) => renderCardSection(c, compacted[idx])),
-    notice
-  );
+  let block = wrapManagedSections(renderKeptSections(sorted, kept, compacted), notice);
   if (options?.maxChars !== undefined && block.length > options.maxChars) {
     block = truncateManagedBlockToChars(block, options.maxChars).block.trim();
   }

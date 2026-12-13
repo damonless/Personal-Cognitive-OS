@@ -56,14 +56,25 @@ export function toPreferenceCards(docs: readonly HydratedDocument[]): Preference
 export async function syncPreferencesToHosts(ctx: CuratorContext): Promise<number> {
   if (ctx.hostTargets.length === 0) return 0;
   const cards = toPreferenceCards(listActivePreferenceDocs(ctx));
-  let synced = 0;
+  const buckets = new Map<string, typeof ctx.hostTargets[number][]>();
   for (const target of ctx.hostTargets) {
     if (!ctx.hostRegistry.has(target.host_id)) continue;
-    const adapter = ctx.hostRegistry.get(target.host_id);
-    await adapter.syncPreferences(cards, target);
-    synced += 1;
+    const resolved = path.resolve(target.target_path);
+    const key = process.platform === 'win32' ? resolved.toLowerCase() : resolved;
+    const list = buckets.get(key);
+    if (list) list.push(target);
+    else buckets.set(key, [target]);
   }
-  return synced;
+  const counts = await Promise.all(
+    [...buckets.values()].map(async (bucket) => {
+      for (const target of bucket) {
+        const adapter = ctx.hostRegistry.get(target.host_id);
+        await adapter.syncPreferences(cards, target);
+      }
+      return bucket.length;
+    })
+  );
+  return counts.reduce((sum, n) => sum + n, 0);
 }
 
 export interface WritePreferenceParams {
