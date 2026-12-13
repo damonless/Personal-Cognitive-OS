@@ -1,132 +1,188 @@
 import zlib from 'node:zlib';
+import {
+  assessTextQuality,
+  createEmptyCMap,
+  decodePdfHexWithCMap,
+  decodePdfLiteral,
+  mergeToUnicodeCMap,
+  parseToUnicodeCMap,
+  readBalancedLiteral,
+} from './pdf-cmap.mjs';
 
-function decodeHexToCodePoints(hex) {
-  const clean = hex.replace(/\s+/g, '');
-  if (!clean || clean.length % 2 !== 0) return '';
-  const bytes = Buffer.from(clean, 'hex');
-  if (bytes.length >= 2 && bytes[0] === 0xfe && bytes[1] === 0xff) {
-    let out = '';
-    for (let i = 2; i + 1 < bytes.length; i += 2) {
-      out += String.fromCharCode((bytes[i] << 8) | bytes[i + 1]);
-    }
-    return out;
-  }
-  return bytes.toString('latin1');
-}
+const COMPLEX_FALLBACK_HINT = 'complex_or_garbled_pdf_use_cataloging_workbench_or_multimodal';
+const SCANNED_FALLBACK_HINT = 'scanned_or_image_pdf_use_multimodal_read_file';
 
-function parseToUnicodeCMap(text, cmap) {
-  for (const m of text.matchAll(/beginbfchar([\s\S]*?)endbfchar/g)) {
-    for (const pair of (m[1] ?? '').matchAll(/<([0-9a-fA-F]+)>\s*<([0-9a-fA-F]+)>/g)) {
-      if (pair[1] && pair[2]) {
-        cmap.set(pair[1].toUpperCase(), decodeHexToCodePoints(pair[2]));
-      }
-    }
-  }
-  for (const m of text.matchAll(/beginbfrange([\s\S]*?)endbfrange/g)) {
-    for (const r of (m[1] ?? '').matchAll(/<([0-9a-fA-F]+)>\s*<([0-9a-fA-F]+)>\s*<([0-9a-fA-F]+)>/g)) {
-      const start = Number.parseInt(r[1] ?? '0', 16);
-      const end = Number.parseInt(r[2] ?? '0', 16);
-      let dst = Number.parseInt(r[3] ?? '0', 16);
-      const width = (r[1] ?? '').length;
-      for (let code = start; code <= end && code - start < 512; code += 1) {
-        if (dst >= 0 && dst <= 0x10ffff) {
-          cmap.set(code.toString(16).toUpperCase().padStart(width, '0'), String.fromCodePoint(dst));
-        }
-        dst += 1;
-      }
-    }
-  }
-}
-
-function decodePdfLiteral(raw) {
-  let out = '';
-  for (let i = 0; i < raw.length; i += 1) {
-    const ch = raw[i];
-    if (ch !== '\\') {
-      out += ch;
-      continue;
-    }
-    const next = raw[++i];
-    if (next === 'n') out += '\n';
-    else if (next === 'r') out += '\r';
-    else if (next === 't') out += '\t';
-    else if (next === 'b') out += '\b';
-    else if (next === 'f') out += '\f';
-    else if (next === '(' || next === ')' || next === '\\') out += next;
-    else if (next && /[0-7]/.test(next)) {
-      const oct = (next + raw.slice(i + 1, i + 3)).match(/^[0-7]{1,3}/)?.[0] ?? next;
-      i += oct.length - 1;
-      out += String.fromCharCode(Number.parseInt(oct, 8));
-    } else if (next === '\n' || next === '\r') {
-      if (next === '\r' && raw[i + 1] === '\n') i += 1;
-    } else if (next) {
-      out += next;
-    }
-  }
-  return out;
-}
-
-function decodePdfHex(hex, cmap) {
-  const clean = hex.replace(/\s+/g, '').toUpperCase();
-  if (!clean) return '';
-  if (cmap.size > 0) {
-    for (const width of [4, 2]) {
-      if (clean.length % width === 0) {
-        let mapped = '';
-        let hits = 0;
-        for (let i = 0; i < clean.length; i += width) {
-          const code = clean.slice(i, i + width);
-          const val = cmap.get(code);
-          if (val !== undefined) {
-            mapped += val;
-            hits += 1;
-          } else {
-            mapped += decodeHexToCodePoints(code);
-          }
-        }
-        if (hits > 0) return mapped;
-      }
-    }
-  }
-  return decodeHexToCodePoints(clean);
-}
-
-function readBalancedLiteral(src, openIdx) {
+function readBalancedDict(src, openIdx) {
   let depth = 0;
   let i = openIdx;
   while (i < src.length) {
-    const ch = src[i];
-    if (ch === '\\') {
+    if (src[i] === '(') {
+      i = readBalancedLiteral(src, i).endIdx;
+      continue;
+    }
+    if (src[i] === '<' && src[i + 1] === '<') {
+      depth += 1;
       i += 2;
       continue;
     }
-    if (ch === '(') depth += 1;
-    else if (ch === ')') {
+    if (src[i] === '>' && src[i + 1] === '>') {
       depth -= 1;
-      if (depth === 0) return { raw: src.slice(openIdx + 1, i), endIdx: i + 1 };
+      i += 2;
+      if (depth === 0) return { inner: src.slice(openIdx + 2, i - 2), endIdx: i };
+      continue;
     }
     i += 1;
   }
-  return { raw: src.slice(openIdx + 1), endIdx: src.length };
+  return null;
 }
 
-function extractTextFromBtBlock(block, cmap) {
+function decompressStreamBytes(rawStream, dictText) {
+  if (!/\/FlateDecode\b/.test(dictText)) return rawStream;
+  try {
+    return zlib.inflateSync(rawStream);
+  } catch {
+    try {
+      return zlib.inflateRawSync(rawStream);
+    } catch {
+      return null;
+    }
+  }
+}
+
+function parseIndirectObjects(buffer, latin) {
+  const objects = new Map();
+  const objRe = /(?:^|[\r\n])\s*(\d+)\s+(\d+)\s+obj\b/g;
+  for (const m of latin.matchAll(objRe)) {
+    const objNum = Number.parseInt(m[1], 10);
+    const bodyStart = (m.index ?? 0) + m[0].length;
+    const endObjIdx = latin.indexOf('endobj', bodyStart);
+    if (endObjIdx === -1) continue;
+    let dict = '';
+    let dictEnd = bodyStart;
+    const afterWs = latin.slice(bodyStart).match(/^\s*/)?.[0].length ?? 0;
+    const firstPos = bodyStart + afterWs;
+    if (latin[firstPos] === '<' && latin[firstPos + 1] === '<') {
+      const balanced = readBalancedDict(latin, firstPos);
+      if (balanced && balanced.endIdx <= endObjIdx) {
+        dict = balanced.inner;
+        dictEnd = balanced.endIdx;
+      }
+    }
+    let streamText = null;
+    const streamMatch = latin.slice(dictEnd, Math.min(endObjIdx, dictEnd + 64)).match(/^\s*stream\r?\n/);
+    if (streamMatch) {
+      const sStart = dictEnd + streamMatch[0].length;
+      const lenMatch = dict.match(/\/Length\s+(\d+)\b(?!\s+\d+\s+R)/);
+      const declaredLen = lenMatch ? Number.parseInt(lenMatch[1], 10) : -1;
+      let sEnd = -1;
+      if (declaredLen >= 0 && sStart + declaredLen <= endObjIdx) {
+        const tail = latin.slice(sStart + declaredLen, Math.min(endObjIdx, sStart + declaredLen + 16));
+        if (/^\s*endstream/.test(tail)) sEnd = sStart + declaredLen;
+      }
+      if (sEnd === -1) sEnd = latin.indexOf('endstream', sStart);
+      if (sEnd !== -1 && sEnd <= endObjIdx && !/\/Subtype\s*\/Image\b/.test(dict)) {
+        const inflated = decompressStreamBytes(buffer.subarray(sStart, sEnd), dict);
+        if (inflated) streamText = inflated.toString('latin1');
+      }
+    }
+    objects.set(objNum, { objNum, dict, body: latin.slice(bodyStart, endObjIdx), streamText });
+  }
+  return objects;
+}
+
+function extractSubDict(dictText, keyName, objects) {
+  const keyRe = new RegExp(`/${keyName}\\b`);
+  const km = keyRe.exec(dictText);
+  if (!km) return '';
+  const rest = dictText.slice(km.index + km[0].length);
+  const wsLen = rest.match(/^\s*/)?.[0].length ?? 0;
+  const start = km.index + km[0].length + wsLen;
+  if (dictText[start] === '<' && dictText[start + 1] === '<') {
+    return readBalancedDict(dictText, start)?.inner ?? '';
+  }
+  const refMatch = rest.match(/^\s*(\d+)\s+\d+\s+R\b/);
+  if (refMatch) return objects.get(Number.parseInt(refMatch[1], 10))?.dict ?? '';
+  return '';
+}
+
+function resolvePageOrder(objects) {
+  let rootPagesNum = null;
+  for (const obj of objects.values()) {
+    if (/\/Type\s*\/Catalog\b/.test(obj.dict)) {
+      const pm = obj.dict.match(/\/Pages\s+(\d+)\s+\d+\s+R\b/);
+      if (pm) rootPagesNum = Number.parseInt(pm[1], 10);
+      break;
+    }
+  }
+  const pages = [];
+  const visited = new Set();
+  const visit = (objNum, inheritedRes) => {
+    if (visited.has(objNum)) return;
+    visited.add(objNum);
+    const obj = objects.get(objNum);
+    if (!obj) return;
+    const ownRes = extractSubDict(obj.dict, 'Resources', objects);
+    const resDict = ownRes || inheritedRes;
+    const kidsMatch = obj.dict.match(/\/Kids\s*\[([\s\S]*?)\]/);
+    if (kidsMatch && /\/Type\s*\/Pages\b/.test(obj.dict)) {
+      for (const ref of kidsMatch[1].matchAll(/(\d+)\s+\d+\s+R\b/g)) {
+        visit(Number.parseInt(ref[1], 10), resDict);
+      }
+      return;
+    }
+    if (/\/Type\s*\/Page\b(?!s)/.test(obj.dict) || !kidsMatch) {
+      pages.push({ obj, resourcesDict: resDict });
+    }
+  };
+  if (rootPagesNum !== null) visit(rootPagesNum, '');
+  if (pages.length === 0) {
+    for (const obj of objects.values()) {
+      if (/\/Type\s*\/Page\b(?!s)/.test(obj.dict)) {
+        pages.push({ obj, resourcesDict: extractSubDict(obj.dict, 'Resources', objects) });
+      }
+    }
+  }
+  return pages;
+}
+
+function resolvePageFonts(resourcesDict, objects, fontCmapByObj) {
+  const fontMap = new Map();
+  if (!resourcesDict) return fontMap;
+  const fontDict = extractSubDict(resourcesDict, 'Font', objects);
+  if (!fontDict) return fontMap;
+  for (const fm of fontDict.matchAll(/\/([A-Za-z0-9_.+-]+)\s+(\d+)\s+\d+\s+R\b/g)) {
+    const cmap = fontCmapByObj.get(Number.parseInt(fm[2], 10));
+    if (cmap) fontMap.set(fm[1], cmap);
+  }
+  return fontMap;
+}
+
+function extractTextFromBtBlock(block, pageFonts, fallbackCmap) {
   const parts = [];
+  let activeCmap = fallbackCmap;
   let i = 0;
   while (i < block.length) {
     const ch = block[i];
+    if (ch === '/') {
+      const tf = block.slice(i).match(/^\/([A-Za-z0-9_.+-]+)\s+[-+]?\d*\.?\d+\s+Tf\b/);
+      if (tf) {
+        activeCmap = pageFonts.get(tf[1]) ?? fallbackCmap;
+        i += tf[0].length;
+        continue;
+      }
+    }
     if (ch === '(') {
       const { raw, endIdx } = readBalancedLiteral(block, i);
-      const tail = block.slice(endIdx, endIdx + 16);
-      if (/^\s*(?:Tj|'|")/.test(tail)) parts.push(decodePdfLiteral(raw));
+      if (/^\s*(?:Tj|'|")/.test(block.slice(endIdx, endIdx + 16))) parts.push(decodePdfLiteral(raw));
       i = endIdx;
       continue;
     }
     if (ch === '<' && block[i + 1] !== '<') {
       const close = block.indexOf('>', i + 1);
       if (close !== -1) {
-        const tail = block.slice(close + 1, close + 16);
-        if (/^\s*(?:Tj|'|")/.test(tail)) parts.push(decodePdfHex(block.slice(i + 1, close), cmap));
+        if (/^\s*(?:Tj|'|")/.test(block.slice(close + 1, close + 16))) {
+          parts.push(decodePdfHexWithCMap(block.slice(i + 1, close), activeCmap));
+        }
         i = close + 1;
         continue;
       }
@@ -145,7 +201,7 @@ function extractTextFromBtBlock(block, cmap) {
           } else if (inner[j] === '<') {
             const hc = inner.indexOf('>', j + 1);
             if (hc === -1) break;
-            line += decodePdfHex(inner.slice(j + 1, hc), cmap);
+            line += decodePdfHexWithCMap(inner.slice(j + 1, hc), activeCmap);
             j = hc + 1;
           } else {
             j += 1;
@@ -161,71 +217,111 @@ function extractTextFromBtBlock(block, cmap) {
   return parts.join(' ').replace(/\s+/g, ' ').trim();
 }
 
-function decompressStreamBytes(rawStream, dictText) {
-  if (!/\/FlateDecode\b/.test(dictText)) return rawStream;
-  try {
-    return zlib.inflateSync(rawStream);
-  } catch {
-    try {
-      return zlib.inflateRawSync(rawStream);
-    } catch {
-      return null;
-    }
-  }
-}
-
-export function extractPdf(buffer) {
-  const latin = buffer.toString('latin1');
-  if (!latin.startsWith('%PDF-')) {
-    throw new Error('Invalid PDF header (missing %PDF-)');
-  }
-  if (/\/Encrypt\b/.test(latin)) {
-    return {
-      ok: false,
-      encrypted: true,
-      sections: [],
-      text: '',
-      fallback_hint: 'encrypted_pdf_use_multimodal_or_decrypt',
-    };
-  }
-
-  const cmap = new Map();
-  const decodedStreams = [];
-  const streamRe = /<<([\s\S]{0,1200}?)>>\s*stream\r?\n/g;
-  for (const m of latin.matchAll(streamRe)) {
-    const dict = m[1] ?? '';
-    if (/\/Subtype\s*\/Image\b/.test(dict)) continue;
-    const start = (m.index ?? 0) + m[0].length;
-    const end = latin.indexOf('endstream', start);
-    if (end === -1) continue;
-    const rawSlice = buffer.subarray(start, end);
-    const inflated = decompressStreamBytes(rawSlice, dict);
-    if (!inflated) continue;
-    const streamText = inflated.toString('latin1');
-    if (streamText.includes('beginbfchar') || streamText.includes('beginbfrange')) {
-      parseToUnicodeCMap(streamText, cmap);
-    }
-    decodedStreams.push(streamText);
-  }
-
+function extractStreamsText(streams, pageFonts, fallbackCmap) {
   const lines = [];
-  for (const st of decodedStreams) {
+  for (const st of streams) {
     for (const bt of st.matchAll(/BT\b([\s\S]*?)ET\b/g)) {
-      const line = extractTextFromBtBlock(bt[1] ?? '', cmap);
+      const line = extractTextFromBtBlock(bt[1] ?? '', pageFonts, fallbackCmap);
       if (line) lines.push(line);
     }
   }
-  const text = lines.join('\n').trim();
-  if (!text) {
+  return lines.join('\n').trim();
+}
+
+export function extractPdf(buffer, options = {}) {
+  const latin = buffer.toString('latin1');
+  if (!latin.startsWith('%PDF-')) throw new Error('Invalid PDF header (missing %PDF-)');
+  if (/\/Encrypt\b/.test(latin)) {
+    return { ok: false, encrypted: true, total_pages: 0, pages_extracted: 0, sections: [], text: '', fallback_hint: 'encrypted_pdf_use_multimodal_or_decrypt' };
+  }
+
+  const objects = parseIndirectObjects(buffer, latin);
+  const fontCmapByObj = new Map();
+  const fallbackCmap = createEmptyCMap();
+  for (const obj of objects.values()) {
+    if (obj.streamText && (obj.streamText.includes('beginbfchar') || obj.streamText.includes('beginbfrange'))) {
+      mergeToUnicodeCMap(obj.streamText, fallbackCmap);
+    }
+    const tu = obj.dict.match(/\/ToUnicode\s+(\d+)\s+\d+\s+R\b/);
+    if (tu) {
+      const tuObj = objects.get(Number.parseInt(tu[1], 10));
+      if (tuObj?.streamText) fontCmapByObj.set(obj.objNum, parseToUnicodeCMap(tuObj.streamText));
+    }
+  }
+
+  const orderedPages = resolvePageOrder(objects);
+  let pageTexts = [];
+  if (orderedPages.length > 0) {
+    for (const p of orderedPages) {
+      const streams = [];
+      const arrMatch = p.obj.dict.match(/\/Contents\s*\[([\s\S]*?)\]/);
+      const singleMatch = p.obj.dict.match(/\/Contents\s+(\d+)\s+\d+\s+R\b/);
+      const refs = arrMatch ? [...arrMatch[1].matchAll(/(\d+)\s+\d+\s+R\b/g)].map((r) => Number.parseInt(r[1], 10)) : singleMatch ? [Number.parseInt(singleMatch[1], 10)] : [];
+      for (const id of refs) {
+        const st = objects.get(id)?.streamText;
+        if (st) streams.push(st);
+      }
+      pageTexts.push(extractStreamsText(streams, resolvePageFonts(p.resourcesDict, objects, fontCmapByObj), fallbackCmap));
+    }
+  } else {
+    const allStreams = [...objects.values()].map((o) => o.streamText).filter(Boolean);
+    const legacy = extractStreamsText(allStreams, new Map(), fallbackCmap);
+    if (legacy) pageTexts = [legacy];
+  }
+
+  const totalPages = orderedPages.length > 0 ? orderedPages.length : pageTexts.length;
+  const pStart = Number.isInteger(options.page_start) && options.page_start >= 1 ? options.page_start : 1;
+  const pEnd = Number.isInteger(options.page_end) && options.page_end >= pStart ? Math.min(options.page_end, Math.max(totalPages, 1)) : Math.max(totalPages, 1);
+  const slicedSections = [];
+  for (let p = pStart; p <= pEnd && p <= pageTexts.length; p += 1) {
+    const pt = pageTexts[p - 1] ?? '';
+    slicedSections.push({ title: `Page ${p}`, page: p, text: pt, char_count: pt.length, is_likely_scanned: pt.trim().length < 20 });
+  }
+
+  if (options.mode === 'metadata') {
+    return { ok: true, encrypted: false, total_pages: totalPages, pages_extracted: slicedSections.length, sections: slicedSections, text: '' };
+  }
+  const combined = slicedSections.map((s) => s.text).filter(Boolean).join('\n').trim();
+  if (!combined) {
+    const hasObjStm = /\/ObjStm\b/.test(latin);
     return {
       ok: true,
       encrypted: false,
-      sections: [],
+      total_pages: totalPages,
+      pages_extracted: slicedSections.length,
+      sections: slicedSections,
       text: '',
-      fallback_hint: 'scanned_or_image_pdf_use_multimodal_read_file',
+      fallback_hint: hasObjStm ? COMPLEX_FALLBACK_HINT : SCANNED_FALLBACK_HINT,
     };
   }
-  return { ok: true, encrypted: false, sections: [{ title: 'PDF Content', text }], text };
+  const quality = assessTextQuality(combined);
+  if (quality.garbled) {
+    return {
+      ok: true,
+      encrypted: false,
+      total_pages: totalPages,
+      pages_extracted: slicedSections.length,
+      sections: slicedSections,
+      text: combined.slice(0, 400),
+      quality_warning: `High mojibake/control ratio (${quality.mojibakeRatio}); truncated preview.`,
+      fallback_hint: COMPLEX_FALLBACK_HINT,
+    };
+  }
+  return { ok: true, encrypted: false, total_pages: totalPages, pages_extracted: slicedSections.length, sections: slicedSections, text: combined };
+}
+
+function finalizePdfObjects(objs, rootObjNum) {
+  let pdf = '%PDF-1.4\n';
+  const offsets = [0];
+  for (const obj of objs) {
+    offsets.push(Buffer.byteLength(pdf, 'latin1'));
+    pdf += `${obj}\n`;
+  }
+  const xrefPos = Buffer.byteLength(pdf, 'latin1');
+  pdf += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n`;
+  for (let i = 1; i < offsets.length; i += 1) pdf += `${String(offsets[i]).padStart(10, '0')} 00000 n \n`;
+  pdf += `trailer << /Size ${objs.length + 1} /Root ${rootObjNum} 0 R >>\nstartxref\n${xrefPos}\n%%EOF\n`;
+  return Buffer.from(pdf, 'latin1');
 }
 
 export function buildSamplePdfBuffer(lines, compress = false) {
@@ -236,25 +332,30 @@ export function buildSamplePdfBuffer(lines, compress = false) {
   const rawPayload = Buffer.from(ops.join('\n'), 'latin1');
   const payload = compress ? zlib.deflateSync(rawPayload) : rawPayload;
   const filter = compress ? ' /Filter /FlateDecode' : '';
-
-  const objs = [
+  return finalizePdfObjects([
     '1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj',
     '2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj',
     '3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >> endobj',
     `4 0 obj << /Length ${payload.length}${filter} >> stream\n${payload.toString('latin1')}\nendstream endobj`,
     '5 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> endobj',
-  ];
-  let pdf = '%PDF-1.4\n';
-  const offsets = [0];
-  for (const obj of objs) {
-    offsets.push(Buffer.byteLength(pdf, 'latin1'));
-    pdf += `${obj}\n`;
-  }
-  const xrefPos = Buffer.byteLength(pdf, 'latin1');
-  pdf += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n`;
-  for (let i = 1; i < offsets.length; i += 1) {
-    pdf += `${String(offsets[i]).padStart(10, '0')} 00000 n \n`;
-  }
-  pdf += `trailer << /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xrefPos}\n%%EOF\n`;
-  return Buffer.from(pdf, 'latin1');
+  ], 1);
+}
+
+export function buildSampleCjkPdfBuffer() {
+  const cmap1 = zlib.deflateSync(Buffer.from('begincodespacerange\n<0001> <0003>\nendcodespacerange\nbeginbfchar\n<0001> <4E2D>\nendbfchar\nbeginbfrange\n<0002> <0003> [<6587> <6D4B>]\nendbfrange\n', 'latin1'));
+  const cmap2 = zlib.deflateSync(Buffer.from('begincodespacerange\n<0001> <0002>\nendcodespacerange\nbeginbfchar\n<0001> <8BD5>\n<0002> <9875>\nendbfchar\n', 'latin1'));
+  const p1 = zlib.deflateSync(Buffer.from('BT\n/F1 12 Tf\n<000100020003> Tj\n/F2 12 Tf\n<0001> Tj\nET', 'latin1'));
+  const p2 = zlib.deflateSync(Buffer.from('BT\n/F2 12 Tf\n<0002> Tj\nET', 'latin1'));
+  return finalizePdfObjects([
+    '1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj',
+    '2 0 obj << /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 /Resources << /Font << /F1 7 0 R /F2 8 0 R >> >> >> endobj',
+    '3 0 obj << /Type /Page /Parent 2 0 R /Contents 5 0 R >> endobj',
+    '4 0 obj << /Type /Page /Parent 2 0 R /Contents 6 0 R >> endobj',
+    `5 0 obj << /Length ${p1.length} /Filter /FlateDecode >> stream\n${p1.toString('latin1')}\nendstream endobj`,
+    `6 0 obj << /Length ${p2.length} /Filter /FlateDecode >> stream\n${p2.toString('latin1')}\nendstream endobj`,
+    '7 0 obj << /Type /Font /Subtype /Type0 /ToUnicode 9 0 R >> endobj',
+    '8 0 obj << /Type /Font /Subtype /Type0 /ToUnicode 10 0 R >> endobj',
+    `9 0 obj << /Length ${cmap1.length} /Filter /FlateDecode >> stream\n${cmap1.toString('latin1')}\nendstream endobj`,
+    `10 0 obj << /Length ${cmap2.length} /Filter /FlateDecode >> stream\n${cmap2.toString('latin1')}\nendstream endobj`,
+  ], 1);
 }

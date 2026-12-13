@@ -229,4 +229,62 @@ describe('Phase 3 Multi-Host HostAdapters (Q8-B)', () => {
       db.close();
     }
   });
+
+  it('compacts largest default-preference bodies first so short operational rules keep full bodies (DEF-004)', async () => {
+    const palaceDir = makeTempDir('pcos-vol-trim-palace-');
+    const homeDir = makeTempDir('pcos-vol-trim-home-');
+    const wsDir = makeTempDir('pcos-vol-trim-ws-');
+    const db = TelemetryDb.open(palaceDir);
+    try {
+      const cards: PreferenceCard[] = [
+        {
+          doc_key: 'ring0:inv-core',
+          title: 'Core Invariant',
+          summary: 'Always enforce core safety.',
+          body: 'Core invariant body.',
+          policy_level: 'hard-invariant',
+          sha256: 'a'.repeat(64),
+        },
+        {
+          doc_key: 'ring0:a-large-profile',
+          title: 'Large User Profile Seed',
+          summary: 'Verbose profile seed card.',
+          body: 'Detailed background profile line. '.repeat(120),
+          policy_level: 'default-preference',
+          sha256: 'b'.repeat(64),
+        },
+        {
+          doc_key: 'ring0:z-short-op-1',
+          title: 'Short Op One',
+          summary: 'Short rule 1.',
+          body: 'SHORT_RULE_ONE_BODY',
+          policy_level: 'default-preference',
+          sha256: 'c'.repeat(64),
+        },
+        {
+          doc_key: 'ring0:z-short-op-2',
+          title: 'Short Op Two',
+          summary: 'Short rule 2.',
+          body: 'SHORT_RULE_TWO_BODY',
+          policy_level: 'default-preference',
+          sha256: 'd'.repeat(64),
+        },
+      ];
+
+      const res = renderPreferenceBlockWithBudget(cards, { maxChars: 1400, maxTokens: 500 });
+      assert.equal(res.truncated, true);
+      assert.ok(res.block.includes('ring0:inv-core'));
+      assert.ok(res.block.includes('ring0:a-large-profile'));
+      assert.equal(res.block.includes('Detailed background profile line.'), false);
+      assert.ok(res.block.includes('SHORT_RULE_ONE_BODY'));
+      assert.ok(res.block.includes('SHORT_RULE_TWO_BODY'));
+
+      const windsurf = new WindsurfAdapter({ homeDir, telemetryDb: db, maxChars: 1400, maxTokens: 500 });
+      const target = windsurf.resolveDefaultTarget(homeDir, wsDir);
+      await windsurf.syncPreferences(cards, target);
+      assert.equal(await windsurf.checkPreferenceDrift(cards, target), false);
+    } finally {
+      db.close();
+    }
+  });
 });

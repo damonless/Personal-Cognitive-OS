@@ -294,6 +294,51 @@ test('PcosMcpServer auto-discovers enabled kits and pcos_run extracts PDF/DOCX/X
     });
     assert.equal(seOut.exit_code, 0);
     assert.equal(seOut.self_test_verified, true);
+
+    // Dual-font CJK PDF without BOM, beginbfrange array, page slicing, metadata mode, and garble fallback (DEF-002)
+    const { buildSampleCjkPdfBuffer } = (await import(pdfUrl)) as {
+      buildSampleCjkPdfBuffer: () => Buffer;
+    };
+    const cjkPdfPath = path.join(tmp, 'dual-cjk.pdf');
+    fs.writeFileSync(cjkPdfPath, buildSampleCjkPdfBuffer());
+
+    const cjkOut = await server.callTool('pcos_run', {
+      tool_id: 'research-learning/document-extractor',
+      args: { file_path: cjkPdfPath },
+    });
+    assert.equal(cjkOut.exit_code, 0, cjkOut.stderr);
+    const cjkJson = JSON.parse(cjkOut.stdout) as { total_pages: number; text: string };
+    assert.equal(cjkJson.total_pages, 2);
+    assert.ok(cjkJson.text.includes('中文测'));
+    assert.ok(cjkJson.text.includes('试'));
+    assert.ok(cjkJson.text.includes('页'));
+
+    const page2Out = await server.callTool('pcos_run', {
+      tool_id: 'research-learning/document-extractor',
+      args: { file_path: cjkPdfPath, page_start: 2, page_end: 2 },
+    });
+    const page2Json = JSON.parse(page2Out.stdout) as { pages_extracted: number; text: string };
+    assert.equal(page2Json.pages_extracted, 1);
+    assert.equal(page2Json.text, '页');
+
+    const metaOut = await server.callTool('pcos_run', {
+      tool_id: 'research-learning/document-extractor',
+      args: { file_path: cjkPdfPath, mode: 'metadata' },
+    });
+    const metaJson = JSON.parse(metaOut.stdout) as { total_pages: number; text: string; sections: unknown[] };
+    assert.equal(metaJson.total_pages, 2);
+    assert.equal(metaJson.text, '');
+    assert.equal(metaJson.sections.length, 2);
+
+    const garbledPdfPath = path.join(tmp, 'garbled.pdf');
+    fs.writeFileSync(garbledPdfPath, buildSamplePdfBuffer(['\x81\x82\x83\x84\x85\x86\x87\x88\x89\x8a'.repeat(6)], false));
+    const garbledOut = await server.callTool('pcos_run', {
+      tool_id: 'research-learning/document-extractor',
+      args: { file_path: garbledPdfPath },
+    });
+    const garbledJson = JSON.parse(garbledOut.stdout) as { quality_warning?: string; fallback_hint?: string };
+    assert.ok(garbledJson.quality_warning);
+    assert.equal(garbledJson.fallback_hint, 'complex_or_garbled_pdf_use_cataloging_workbench_or_multimodal');
   } finally {
     server.close();
   }

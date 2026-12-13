@@ -254,4 +254,49 @@ describe('@pcos/curator preferences, 1s undo, 3-way conflict & Ring 0 hard-invar
       curator.close();
     }
   });
+
+  it('syncs distinct host targets concurrently while serializing duplicate target paths (DEF-006)', async () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'pcos-pref-par-'));
+    tempDirs.push(tmp);
+    const root = path.join(tmp, 'palace');
+    const sharedPath = path.join(tmp, 'AGENTS_SHARED.md');
+    const claudePath = path.join(tmp, 'CLAUDE.md');
+    const cursorPath = path.join(tmp, 'pcos-preferences.mdc');
+    for (const dir of ['05-Inbox', '10-Self', '99-Archive', '.pcos']) {
+      fs.mkdirSync(path.join(root, dir), { recursive: true });
+    }
+    fs.writeFileSync(
+      path.join(root, 'palace.yaml'),
+      'schema_version: 1\npalace_id: pref-par-test\nowner_ring: ring-0\nasset_policy:\n  employer_allowed_schemes: [local]\n  personal_allowed_schemes: [local]\n  max_git_file_bytes: 2097152\nmounts: []\nindexing:\n  auto_hydrate_human_notes: true\n  strict_validate_agent_writes: true\n  trash_retention_days: 30\n',
+      'utf8'
+    );
+    const curator = CuratorEngine.open(root, {
+      enableWatcher: false,
+      hostTargets: [
+        { host_id: 'antigravity', target_path: sharedPath },
+        { host_id: 'codex', target_path: sharedPath },
+        { host_id: 'claude-code', target_path: claudePath },
+        { host_id: 'cursor', target_path: cursorPath },
+      ],
+    });
+    try {
+      const res = await curator.propose({
+        op: 'create',
+        source_channel: 'explicit_preference',
+        frontmatter: {
+          id: 'pref-parallel-sync',
+          type: 'preference',
+          title: 'Parallel Sync Check',
+          summary: 'Verify multi-target parallel host sync.',
+        },
+        body: 'Always keep distinct host targets in sync.\n',
+      });
+      assert.equal(res.status, 'applied');
+      assert.ok(fs.readFileSync(sharedPath, 'utf8').includes('pref-parallel-sync'));
+      assert.ok(fs.readFileSync(claudePath, 'utf8').includes('pref-parallel-sync'));
+      assert.ok(fs.readFileSync(cursorPath, 'utf8').includes('pref-parallel-sync'));
+    } finally {
+      curator.close();
+    }
+  });
 });
