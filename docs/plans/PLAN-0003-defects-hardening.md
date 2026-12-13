@@ -2,7 +2,7 @@
 id: pcos-plan-0003-defects-hardening
 type: plan
 title: PCOS 推进计划书 · PLAN-0003：核心引擎、PDF 零依赖提取与宿主同步缺陷加固
-status: active
+status: archived
 updated: 2026-12-13
 summary: 分三批修复 DEF-001~DEF-008（冷同步、PDF CMap/分页、project_slug、预算裁剪、锚点计分、并发同步、热发现与文档状态）。
 tags:
@@ -19,7 +19,7 @@ editable: human-owned
 
 # PCOS 推进计划书 · PLAN-0003：核心引擎、PDF 零依赖提取与宿主同步缺陷加固（Target: `v1.2.2`）
 
-> **计划编号**：`PLAN-0003` · **文件命名**：`docs/plans/PLAN-0003-defects-hardening.md` · **目标版本**：`v1.2.2` · **状态**：`verified`
+> **计划编号**：`PLAN-0003` · **文件命名**：`docs/plans/PLAN-0003-defects-hardening.md` · **目标版本**：`v1.2.2` · **状态**：`closed`
 > **基线 Commit**：`1b6fb67` · **立项时间**：`2026-12-13 14:15 +08:00` · **动工时间**：`2026-12-13 14:16 +08:00` · **完工时间**：`2026-12-13 14:36 +08:00`
 
 ---
@@ -80,7 +80,7 @@ editable: human-owned
 | :---: | :--- | :--- | :--- | :--- | :--- |
 | Batch 1 | `2026-12-13 14:16` | `2026-12-13 14:26` | `3119250` | `fix(multi)` (Tier 2) | `build`/`typecheck` 通过；`npm.cmd test` 164/164 + 39/42（3 env-gated skip, 0 fail）；`check:limits` 0 warnings / 0 blocks |
 | Batch 2 | `2026-12-13 14:27` | `2026-12-13 14:33` | `ecd65eb` | `fix(multi)` (Tier 2) | `build`/`typecheck` 通过；`npm.cmd test` 166/166 + 39/42（3 env-gated skip, 0 fail）；`document-extractor --self-test` 11/11；`check:limits` 0 warnings / 0 blocks |
-| Batch 3 | `2026-12-13 14:33` | `2026-12-13 14:36` | `pending` | `docs(multi)` (Tier 2) | 门面文档与架构文档同步；12 项严苛门禁本地全绿（含 10,000 篇全量 SLA 压测 7/7 PASS） |
+| Batch 3 | `2026-12-13 14:33` | `2026-12-13 14:36` | `115a6a0` | `docs(multi)` (Tier 2) | 门面文档与架构文档同步；12 项严苛门禁本地全绿（含 10,000 篇全量 SLA 压测 7/7 PASS） |
 
 ---
 
@@ -102,7 +102,7 @@ editable: human-owned
   - `SLA-6` `git-context.mjs --brief`: `256.719 ms` / `7960 chars`（`<= 1,000 ms` & `<= 8,000 chars`）
   - `SLA-7` Preference undo + host sync: P95=`26.671 ms`, CLI=`392.988 ms`（`<= 1,000 ms`）
 - `AC-P3-09` 冻结契约核查: `docs/01-PRD.md` 与 `docs/07-DEVELOPMENT-PLAN.md` `git diff` 为空；`schemas/mcp-tools.schema.json` 保持 `tool_count: 5`
-- `AC-P3-12` 远端 CI（`ubuntu-latest` × `windows-latest` + `benchmark-gate`）: 待推送后回填 Run ID
+- `AC-P3-12` 远端 CI（`ubuntu-latest` × `windows-latest` + `benchmark-gate`）: Run `49077488915`（`115a6a0`）**5/5 全绿**（`governance-gate`、`typecheck`、`test-matrix (windows-latest)`、`test-matrix (ubuntu-latest)`、`benchmark-gate`）
 
 ---
 

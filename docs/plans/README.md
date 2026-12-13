@@ -26,7 +26,7 @@ editable: human-owned
 | **`v1.0.1`** | [`../09-REMEDIATION-AND-MIGRATION-PLAN.md`](../09-REMEDIATION-AND-MIGRATION-PLAN.md) | 缺陷修复 + 存量迁移（R1–R6 · M1–M6） | ✅ R1–R6 / M1–M5 Done · ⏳ M6 删源待人工终审 | `2026-12-07 22:10` → `2026-12-07 23:40` | `1e17edf` → `e974984`（宫殿 `2a42806`） |
 | **`PLAN-0001`** | [`0001-ecosystem-workbench-master-plan.md`](0001-ecosystem-workbench-master-plan.md) | 四层生态补齐、宫殿精细化、编目原件库与开源脱敏（Phase 0–4） | ✅ Completed（Phase 0–4 全闭环 · `v1.2.0`） | `2026-12-08 20:26` → `2026-12-10 01:18` | `e974984` → `92d3141` (`v1.2.0`) |
 | **`PLAN-0002`** | [`PLAN-0002-palace-capability-tool-autoload.md`](PLAN-0002-palace-capability-tool-autoload.md) | 宫殿 `90-Capabilities/tools` 微工具沙盒自动注册（`runtime-exec` + `mcp-server`） | ✅ Completed（CI `48467934339` 5/5 全绿） | `2026-12-10 11:45` → `2026-12-10 11:54` | `c9d5774` → `cbc8800`, `9795a58` |
-| **`PLAN-0003`** | [`PLAN-0003-defects-hardening.md`](PLAN-0003-defects-hardening.md) | 核心引擎、PDF 零依赖提取与宿主同步缺陷加固（`DEF-001` ~ `DEF-008`） | ✅ Verified (Pending CI) | `2026-12-13 14:16` → `2026-12-13 14:36` | `1b6fb67` → `3119250`, `ecd65eb` |
+| **`PLAN-0003`** | [`PLAN-0003-defects-hardening.md`](PLAN-0003-defects-hardening.md) | 核心引擎、PDF 零依赖提取与宿主同步缺陷加固（`DEF-001` ~ `DEF-008`） | ✅ Completed（CI `49077488915` 5/5 全绿） | `2026-12-13 14:16` → `2026-12-13 14:36` | `1b6fb67` → `3119250`, `ecd65eb`, `115a6a0` |
 | **模板** | [`0000-change-plan-template.md`](0000-change-plan-template.md) | 后续内核变更标准模板 | ✅ Active | — | — |
 
 ## 2. 强制追溯纪律（适用于所有未来内核变更）
