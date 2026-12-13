@@ -201,6 +201,32 @@ export function parsePalaceToolManifest(toolDir: string, raw: unknown): Register
 }
 
 /**
+ * Check whether `childDir` is located inside `parentDir` (case-insensitive on Windows).
+ */
+export function isDirWithin(parentDir: string, childDir: string): boolean {
+  const normParent = process.platform === 'win32' ? path.resolve(parentDir).toLowerCase() : path.resolve(parentDir);
+  const normChild = process.platform === 'win32' ? path.resolve(childDir).toLowerCase() : path.resolve(childDir);
+  return normChild.startsWith(`${normParent}${path.sep}`);
+}
+
+/**
+ * Load and validate a single `<palaceToolsDir>/<id>/manifest.json` without following symlinks.
+ */
+export function loadSinglePalaceToolSpec(toolDir: string): RegisteredToolSpec | null {
+  try {
+    const dirStat = fs.lstatSync(toolDir);
+    if (dirStat.isSymbolicLink() || !dirStat.isDirectory()) return null;
+    const manifestPath = path.join(toolDir, 'manifest.json');
+    const fileStat = fs.lstatSync(manifestPath);
+    if (fileStat.isSymbolicLink() || !fileStat.isFile()) return null;
+    const parsed: unknown = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+    return parsePalaceToolManifest(toolDir, parsed);
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Scan `<palaceRoot>/90-Capabilities/tools/<id>/manifest.json` and return valid tool specs.
  */
 export function extractPalaceToolSpecs(palaceToolsDir: string): readonly RegisteredToolSpec[] {
@@ -218,16 +244,8 @@ export function extractPalaceToolSpecs(palaceToolsDir: string): readonly Registe
     .sort((a, b) => a.name.localeCompare(b.name));
 
   for (const entry of entries) {
-    const toolDir = path.join(absRoot, entry.name);
-    const manifestPath = path.join(toolDir, 'manifest.json');
-    try {
-      if (!fs.statSync(manifestPath).isFile()) continue;
-      const parsed: unknown = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
-      const spec = parsePalaceToolManifest(toolDir, parsed);
-      if (spec) specs.push(spec);
-    } catch {
-      // Skip malformed manifest.json without aborting sibling tool registration.
-    }
+    const spec = loadSinglePalaceToolSpec(path.join(absRoot, entry.name));
+    if (spec) specs.push(spec);
   }
   return specs;
 }

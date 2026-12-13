@@ -320,9 +320,7 @@ export async function runHealthScore(
   const brokenAll = findBrokenLinksWithIndex(ctx, scoredMountFilter);
   const brokenDetails = brokenAll.map(({ src_doc_key, target_ref, src_rel_path, source }) => ({ src_doc_key, target_ref, src_rel_path, source }));
   const anchorFindings = await runAnchorAudit(ctx);
-  const staleAnchors = anchorFindings.filter(
-    (f) => !(f.has_drift === false && (f.branch_warnings?.length ?? 0) > 0)
-  );
+  const staleAnchors = anchorFindings.filter((f) => f.has_drift !== false);
   const decayCandidates = await runDecayAudit(ctx, options);
   const dupes = await runDedupScan(ctx, { include_ro: Boolean(options.include_ro) });
   const readonlyStats = buildReadonlyMountStats(ctx, readonlyMounts, rows, options);

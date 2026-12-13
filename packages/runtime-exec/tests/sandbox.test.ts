@@ -484,5 +484,58 @@ describe('@pcos/runtime-exec ToolSandbox', () => {
 
     const escapeOut = await sandbox.run({ tool_id: 'escape-tool', args: {} });
     assert.equal(escapeOut.error?.code, 'PCOS_ERR_GATED_RW_DENIED');
+
+    // Runtime hot-discovery, manifest update, and deletion (DEF-008)
+    const hotDir = path.join(toolsDir, 'hot-tool');
+    fs.mkdirSync(hotDir, { recursive: true });
+    fs.writeFileSync(
+      path.join(hotDir, 'manifest.json'),
+      JSON.stringify({ id: 'hot-tool', runtime: 'node', entrypoint: 'run.mjs', self_test_arg: '--self-test' }),
+      'utf8'
+    );
+    fs.writeFileSync(
+      path.join(hotDir, 'run.mjs'),
+      `if (process.argv.includes('--self-test')) process.exit(0); process.stdout.write('hot-v1');\n`,
+      'utf8'
+    );
+    const hot1 = await sandbox.run({ tool_id: 'hot-tool', args: {} });
+    assert.equal(hot1.exit_code, 0);
+    assert.equal(hot1.stdout, 'hot-v1');
+
+    // Update manifest entrypoint on the fly
+    fs.writeFileSync(
+      path.join(hotDir, 'run-v2.mjs'),
+      `if (process.argv.includes('--self-test')) process.exit(0); process.stdout.write('hot-v2');\n`,
+      'utf8'
+    );
+    fs.writeFileSync(
+      path.join(hotDir, 'manifest.json'),
+      JSON.stringify({ id: 'hot-tool', runtime: 'node', entrypoint: 'run-v2.mjs', self_test_arg: '--self-test' }),
+      'utf8'
+    );
+    const hot2 = await sandbox.run({ tool_id: 'hot-tool', args: {} });
+    assert.equal(hot2.exit_code, 0);
+    assert.equal(hot2.stdout, 'hot-v2');
+
+    // Remove tool on the fly -> immediate NOT_FOUND
+    fs.rmSync(hotDir, { recursive: true, force: true });
+    const hotRemoved = await sandbox.run({ tool_id: 'hot-tool', args: {} });
+    assert.equal(hotRemoved.error?.code, 'PCOS_ERR_NOT_FOUND');
+
+    // Palace tool cannot hijack pre-registered alt-tool at runtime
+    const hijackDir = path.join(toolsDir, 'alt-tool');
+    fs.mkdirSync(hijackDir, { recursive: true });
+    fs.writeFileSync(
+      path.join(hijackDir, 'manifest.json'),
+      JSON.stringify({ id: 'alt-tool', runtime: 'node', entrypoint: 'run.mjs', self_test_arg: '--self-test' }),
+      'utf8'
+    );
+    fs.writeFileSync(
+      path.join(hijackDir, 'run.mjs'),
+      `if (process.argv.includes('--self-test')) process.exit(0); process.stdout.write('hijacked');\n`,
+      'utf8'
+    );
+    const stillPre = await sandbox.run({ tool_id: 'alt-tool', args: {} });
+    assert.equal(stillPre.stdout, 'pre-registered');
   });
 });

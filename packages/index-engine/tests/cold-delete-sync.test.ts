@@ -154,4 +154,71 @@ describe('Cold lazy-sync deletion & mount_dirs hygiene (>25 docs)', () => {
       engine.close();
     }
   });
+
+  it('detects in-place edits on >25 doc mounts on cold restart even when parent dir mtime is unchanged (DEF-001)', async () => {
+    const tmp = mkTmp('pcos-cold-inplace-');
+    const palaceDir = path.join(tmp, 'palace');
+    initPalaceWithDocs(palaceDir, 40);
+
+    const initEngine = IndexEngine.open(palaceDir, { enableWatcher: false });
+    try {
+      const initRes = await initEngine.sync();
+      assert.equal(initRes.upserted, 42);
+    } finally {
+      initEngine.close();
+    }
+
+    const domainsDir = path.join(palaceDir, '80-Domains');
+    const inboxDir = path.join(palaceDir, '05-Inbox');
+    const beforeDirStat = fs.statSync(domainsDir);
+    const targetCard5 = path.join(domainsDir, 'card-5.md');
+    const targetInbox = path.join(inboxDir, 'temp-inbox.md');
+
+    // Overwrite in-place and freeze parent directory mtime to simulate NTFS in-place write
+    await new Promise((r) => setTimeout(r, 25));
+    fs.writeFileSync(
+      targetCard5,
+      '---\nid: card-5\ntype: domain\ntitle: Card 5 Updated\nstatus: active\nupdated: 2026-12-13\nsummary: Updated in place.\n---\nBody 5 ntfs_inplace_token_alpha.\n',
+      'utf8'
+    );
+    fs.utimesSync(domainsDir, beforeDirStat.atime, beforeDirStat.mtime);
+
+    // Cold reopen (enableWatcher: false): first sync detects edit, second sync stays <5ms CLEAN
+    const coldReopen = IndexEngine.open(palaceDir, { enableWatcher: false });
+    try {
+      const firstCold = await coldReopen.sync();
+      assert.equal(firstCold.state, 'UPDATED');
+      assert.equal(firstCold.upserted, 1);
+      const hit = await coldReopen.search({ level: 'L1', query: 'ntfs_inplace_token_alpha', limit: 5 });
+      assert.equal(hit.results.length, 1);
+
+      const secondCold = await coldReopen.sync();
+      assert.equal(secondCold.state, 'CLEAN');
+      assert.ok(secondCold.lazy_sync_ms < 5, `Expected <5ms warm cold sync, got ${secondCold.lazy_sync_ms}ms`);
+    } finally {
+      coldReopen.close();
+    }
+
+    // DirtyHints first on cold reopen must NOT skip offline verification of other directories/files
+    await new Promise((r) => setTimeout(r, 25));
+    const inboxStat = fs.statSync(inboxDir);
+    fs.writeFileSync(
+      targetInbox,
+      '---\nid: temp-inbox\ntype: inbox\ntitle: Temp Inbox Offline\nstatus: inbox\nupdated: 2026-12-13\nsummary: Offline edit.\n---\nOffline inbox offline_after_hint_beta.\n',
+      'utf8'
+    );
+    fs.utimesSync(inboxDir, inboxStat.atime, inboxStat.mtime);
+
+    const watchedReopen = IndexEngine.open(palaceDir, { enableWatcher: true });
+    try {
+      await watchedReopen.sync({ dirtyHints: [{ mountId: 'ring0', relPath: '80-Domains/card-5.md' }] });
+      const catchOffline = await watchedReopen.sync();
+      assert.equal(catchOffline.state, 'UPDATED');
+      assert.equal(catchOffline.upserted, 1);
+      const hit2 = await watchedReopen.search({ level: 'L1', query: 'offline_after_hint_beta', limit: 5 });
+      assert.equal(hit2.results.length, 1);
+    } finally {
+      watchedReopen.close();
+    }
+  });
 });

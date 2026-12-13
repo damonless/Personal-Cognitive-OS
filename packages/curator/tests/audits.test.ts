@@ -385,4 +385,51 @@ describe('@pcos/curator inbox triage, 180d decay, dedup, anchor audit & health s
       curator.close();
     }
   });
+
+  it('surfaces same-branch line-shifted (moved) anchors in anchor_audit without penalizing health_score (DEF-005)', async () => {
+    const fixedNow = new Date('2026-12-13T00:00:00Z');
+    const { root, repoRoot } = createAuditPalace(fixedNow);
+    const fp = extractSymbolFingerprint(repoRoot, 'src/crc.ts#computeCrc16');
+    assert.ok(fp);
+
+    const curator = CuratorEngine.open(root, { enableWatcher: false, defaultRepoRoot: repoRoot, nowProvider: () => fixedNow });
+    try {
+      const proposed = await curator.propose({
+        op: 'create',
+        source_channel: 'verified_code_memory',
+        project_slug: 'alpha',
+        frontmatter: {
+          id: 'crc-moved-mem',
+          type: 'memory',
+          title: 'CRC16 Line Shift',
+          summary: 'Same-branch line shift should not penalize health_score.',
+          code_anchors: [toCodeAnchor('alpha', fp)],
+        },
+        body: 'Verified via unit test: computeCrc16 handles empty buffer (0) vs 4-byte payload (4) in src/crc.ts.\n',
+      });
+      assert.equal(proposed.status, 'applied');
+
+      // Shift lines downward without changing function signature
+      fs.writeFileSync(
+        path.join(repoRoot, 'src', 'crc.ts'),
+        '// header line 1\n// header line 2\nexport function computeCrc16(buf: Uint8Array): number {\n  return buf.length;\n}\n',
+        'utf8'
+      );
+
+      const audit = await curator.curate({ action: 'anchor_audit' });
+      assert.equal(validateMcpToolOutput('pcos_curate', audit).ok, true);
+      assert.deepEqual(audit.affected_keys, ['ring0:crc-moved-mem']);
+      assert.ok(audit.summary.includes('line-shift only'), `Unexpected summary: ${audit.summary}`);
+      const finding = audit.findings?.[0] as Record<string, unknown>;
+      assert.equal(finding['overall_status'], 'moved');
+      assert.equal(finding['has_drift'], false);
+
+      const health = await curator.curate({ action: 'health_score' });
+      const report = health.findings?.[0] as Record<string, unknown>;
+      assert.equal(report['stale_anchors'], 0);
+      assert.equal(report['score'], 100);
+    } finally {
+      curator.close();
+    }
+  });
 });

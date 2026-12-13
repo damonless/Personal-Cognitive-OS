@@ -1,3 +1,4 @@
+import path from 'node:path';
 import {
   PcosError,
   validateMcpToolInput,
@@ -16,7 +17,9 @@ import {
   computeFileSha256,
   extractKitToolSpecs,
   extractPalaceToolSpecs,
+  isDirWithin,
   isPlainObject,
+  loadSinglePalaceToolSpec,
   resolveContainedEntrypoint,
 } from './tool-registry.js';
 import {
@@ -48,6 +51,8 @@ export type SelfTestVerificationResult =
  */
 export class ToolSandbox {
   private readonly tools = new Map<string, RegisteredToolSpec>();
+  private readonly palaceToolIds = new Set<string>();
+  private readonly palaceToolsDirs = new Set<string>();
   private readonly selfTestCache = new Map<string, SelfTestCacheEntry>();
   private readonly options: ToolSandboxOptions;
 
@@ -58,6 +63,7 @@ export class ToolSandbox {
   registerTool(spec: RegisteredToolSpec): void {
     assertValidToolSpec(spec);
     this.tools.set(spec.id, spec);
+    this.palaceToolIds.delete(spec.id);
   }
 
   registerKitManifest(
@@ -78,18 +84,54 @@ export class ToolSandbox {
     return registered;
   }
 
-  registerPalaceToolsDir(palaceToolsDir: string): string[] {
-    const registered: string[] = [];
-    for (const spec of extractPalaceToolSpecs(palaceToolsDir)) {
-      if (!this.tools.has(spec.id)) {
-        this.registerTool(spec);
-        registered.push(spec.id);
+  private syncSinglePalaceToolsDir(absDir: string): string[] {
+    const newlyRegistered: string[] = [];
+    const seenIds = new Set<string>();
+    for (const spec of extractPalaceToolSpecs(absDir)) {
+      if (this.tools.has(spec.id) && !this.palaceToolIds.has(spec.id)) continue;
+      seenIds.add(spec.id);
+      if (!this.tools.has(spec.id)) newlyRegistered.push(spec.id);
+      assertValidToolSpec(spec);
+      this.tools.set(spec.id, spec);
+      this.palaceToolIds.add(spec.id);
+    }
+    for (const id of [...this.palaceToolIds]) {
+      const cur = this.tools.get(id);
+      if (cur?.rootDir && isDirWithin(absDir, cur.rootDir) && !seenIds.has(id)) {
+        this.tools.delete(id);
+        this.palaceToolIds.delete(id);
       }
     }
-    return registered;
+    return newlyRegistered;
+  }
+
+  registerPalaceToolsDir(palaceToolsDir: string): string[] {
+    const absDir = path.resolve(palaceToolsDir);
+    this.palaceToolsDirs.add(absDir);
+    return this.syncSinglePalaceToolsDir(absDir);
+  }
+
+  private refreshPalaceToolBeforeRun(toolId: string): void {
+    if (this.palaceToolsDirs.size === 0) return;
+    if (!this.tools.has(toolId)) {
+      for (const dir of this.palaceToolsDirs) this.syncSinglePalaceToolsDir(dir);
+      return;
+    }
+    if (!this.palaceToolIds.has(toolId)) return;
+    const spec = this.tools.get(toolId);
+    if (!spec?.rootDir) return;
+    const fresh = loadSinglePalaceToolSpec(spec.rootDir);
+    if (!fresh || fresh.id !== toolId) {
+      this.tools.delete(toolId);
+      this.palaceToolIds.delete(toolId);
+      return;
+    }
+    assertValidToolSpec(fresh);
+    this.tools.set(toolId, fresh);
   }
 
   unregisterTool(toolId: string): boolean {
+    this.palaceToolIds.delete(toolId);
     return this.tools.delete(toolId);
   }
 
@@ -161,6 +203,7 @@ export class ToolSandbox {
     toolId: string,
     overrides?: SandboxRunOverrides
   ): Promise<SelfTestVerificationResult> {
+    this.refreshPalaceToolBeforeRun(toolId);
     const spec = this.tools.get(toolId);
     if (!spec) {
       return {
@@ -247,6 +290,7 @@ export class ToolSandbox {
       return buildErrorRunOutput(input.tool_id, 1, false, 0, reqErr);
     }
 
+    this.refreshPalaceToolBeforeRun(input.tool_id);
     const spec = this.tools.get(input.tool_id);
     if (!spec) {
       this.recordAudit(input.tool_id, 'block', 'PCOS_ERR_NOT_FOUND');

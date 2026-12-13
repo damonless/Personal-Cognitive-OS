@@ -122,6 +122,7 @@ export interface ProposeInput {
   readonly body?: string;
   readonly auto_confirm?: boolean;
   readonly owner_override?: boolean;
+  readonly project_slug?: string;
 }
 
 export type ProposeStatus =

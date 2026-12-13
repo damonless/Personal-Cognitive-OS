@@ -472,4 +472,41 @@ describe('@pcos/mcp-server 5-tool Meta-MCP', () => {
       fs.rmSync(path.dirname(root), { recursive: true, force: true });
     }
   });
+
+  it('discovers newly added 90-Capabilities/tools at runtime without MCP restart and keeps loadPalaceTools:false disabled (DEF-008)', async () => {
+    const { root } = makeTempPalace();
+    try {
+      // Server opens BEFORE 90-Capabilities/tools exists
+      const server = PcosMcpServer.open({ palaceRoot: root });
+      const disabledServer = PcosMcpServer.open({ palaceRoot: root, loadPalaceTools: false });
+      try {
+        const lateDir = path.join(root, '90-Capabilities', 'tools', 'late-mul');
+        fs.mkdirSync(lateDir, { recursive: true });
+        fs.writeFileSync(
+          path.join(lateDir, 'manifest.json'),
+          JSON.stringify({ id: 'late-mul', runtime: 'node', entrypoint: 'run.mjs', self_test_arg: '--self-test' }),
+          'utf8'
+        );
+        fs.writeFileSync(
+          path.join(lateDir, 'run.mjs'),
+          `if (process.argv.includes('--self-test')) process.exit(0);\nconst args = JSON.parse(process.argv[2] || '{}');\nprocess.stdout.write(String((args.a || 0) * (args.b || 0)));\n`,
+          'utf8'
+        );
+
+        const okRes = await server.callTool('pcos_run', { tool_id: 'late-mul', args: { a: 6, b: 7 } });
+        assert.equal(validateMcpToolOutput('pcos_run', okRes).ok, true);
+        assert.equal(okRes.exit_code, 0);
+        assert.equal(okRes.self_test_verified, true);
+        assert.equal(okRes.stdout, '42');
+
+        const disRes = await disabledServer.callTool('pcos_run', { tool_id: 'late-mul', args: { a: 6, b: 7 } });
+        assert.equal(disRes.error?.code, 'PCOS_ERR_NOT_FOUND');
+      } finally {
+        server.close();
+        disabledServer.close();
+      }
+    } finally {
+      fs.rmSync(path.dirname(root), { recursive: true, force: true });
+    }
+  });
 });
