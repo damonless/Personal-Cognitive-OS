@@ -247,6 +247,58 @@ describe('@pcos/curator Dual-Brain Librarian primitives', () => {
         fs.existsSync(path.join(root, '70-Projects', 'alpha', 'memories', 'engine-check-ok.md')),
         true
       );
+
+      // Top-level project_slug decouples palace dir from code_anchors[0].repo_id (DEF-003)
+      const decoupled = await curator.propose({
+        op: 'create',
+        source_channel: 'verified_code_memory',
+        project_slug: 'custom-palace-slug',
+        frontmatter: {
+          id: 'engine-check-decoupled',
+          type: 'memory',
+          title: 'Decoupled Project Slug Memory',
+          summary: 'initEngine handles decoupled project_slug routing.',
+          code_anchors: [{ repo_id: 'alpha', file: 'src/engine.ts', symbol: 'initEngine' }],
+        },
+        body: 'Verified via unit test (src/engine.ts#initEngine): passing "" returned false vs non-empty mode returned true.\n',
+      });
+      assert.equal(decoupled.status, 'applied');
+      assert.equal(
+        fs.existsSync(path.join(root, '70-Projects', 'custom-palace-slug', 'memories', 'engine-check-decoupled.md')),
+        true
+      );
+
+      const superseded = await curator.propose({
+        op: 'supersede',
+        source_channel: 'verified_code_memory',
+        supersedes_id: decoupled.doc_key!,
+        target_id: decoupled.doc_key!,
+        expected_sha256: decoupled.new_sha256!,
+        project_slug: 'custom-palace-slug',
+        frontmatter: {
+          id: 'engine-check-decoupled-v2',
+          type: 'memory',
+          title: 'Decoupled Project Slug Memory v2',
+          summary: 'Supersede also honors top-level project_slug.',
+          code_anchors: [{ repo_id: 'alpha', file: 'src/engine.ts', symbol: 'initEngine' }],
+        },
+        body: 'Verified via unit test (src/engine.ts#initEngine): passing "" returned false vs non-empty mode returned true (v2).\n',
+      });
+      assert.equal(superseded.status, 'applied');
+      assert.equal(
+        fs.existsSync(path.join(root, '70-Projects', 'custom-palace-slug', 'memories', 'engine-check-decoupled-v2.md')),
+        true
+      );
+
+      const badSlug = await curator.propose({
+        op: 'create',
+        source_channel: 'verified_code_memory',
+        project_slug: '../escape',
+        frontmatter: { id: 'bad-slug-mem', type: 'memory', title: 'Bad', summary: 'Bad slug.' },
+        body: 'Verified via unit test: rejected.\n',
+      });
+      assert.equal(badSlug.status, 'rejected');
+      assert.equal(badSlug.error?.code, 'PCOS_ERR_SCHEMA_INVALID');
     } finally {
       curator.close();
     }

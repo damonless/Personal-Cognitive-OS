@@ -130,7 +130,8 @@ async function proposeSupersede(
   nowDate: string,
   requestedRelPath?: string,
   requestedZone?: string,
-  contrastiveEvidence?: string
+  contrastiveEvidence?: string,
+  projectSlug?: string
 ): Promise<ProposeOutput> {
   const oldTarget = await resolveTargetDocument(ctx, input.supersedes_id!);
   const route = routeAuthority({
@@ -140,6 +141,7 @@ async function proposeSupersede(
     frontmatter: rawFm,
     ...(requestedRelPath !== undefined ? { requested_rel_path: requestedRelPath } : {}),
     ...(requestedZone !== undefined ? { requested_zone: requestedZone } : {}),
+    ...(projectSlug !== undefined ? { project_slug: projectSlug } : {}),
     auto_confirm: true,
   });
   const fallbackTitle = makeFallbackTitle(body, docId);
@@ -187,7 +189,7 @@ async function proposeCreate(ctx: CuratorContext, input: ProposeInput): Promise<
   const nowDate = todayIsoDate(ctx.now());
   const requestedRelPath = readExtString(rawFm, 'routing', 'rel_path');
   const requestedZone = readExtString(rawFm, 'routing', 'zone');
-  const projectSlug = readExtString(rawFm, 'routing', 'project_slug');
+  const projectSlug = input.project_slug ?? readExtString(rawFm, 'routing', 'project_slug');
   const contrastiveEvidence = readExtString(rawFm, 'memory', 'evidence');
 
   const route = routeAuthority({
@@ -344,7 +346,8 @@ export async function dispatchPropose(ctx: CuratorContext, input: ProposeInput):
         nowDate,
         readExtString(rawFm, 'routing', 'rel_path'),
         readExtString(rawFm, 'routing', 'zone'),
-        contrastiveEvidence
+        contrastiveEvidence,
+        valid.project_slug ?? readExtString(rawFm, 'routing', 'project_slug')
       );
     }
     return await proposeCreate(ctx, valid);

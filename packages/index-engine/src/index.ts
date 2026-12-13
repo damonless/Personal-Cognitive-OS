@@ -45,6 +45,7 @@ export class IndexEngine {
   readonly palace: PalaceFs;
   readonly db: PalaceDb;
   private readonly watchers = new Map<string, MountWatchState>();
+  private readonly coldVerifiedMounts = new Set<string>();
   private readonly enableWatcher: boolean;
   private readonly lexicon: CompiledLexicon;
   private readonly excludedPrefixes: readonly string[];
@@ -74,12 +75,14 @@ export class IndexEngine {
     return runLazySync(this.db, this.palace, this.watchers, this.enableWatcher, {
       strictConfidentiality: this.strictConfidentiality,
       excludedPrefixes: this.excludedPrefixes,
+      coldVerifiedMounts: this.coldVerifiedMounts,
       ...options,
     });
   }
 
   async rebuild(options: Omit<LazySyncOptions, 'fullScan'> = {}): Promise<LazySyncResult> {
     this.db.clearAllIndexedData();
+    this.coldVerifiedMounts.clear();
     for (const st of this.watchers.values()) {
       st.dirtyFiles.clear();
       st.dirtyDirs.clear();
@@ -153,6 +156,7 @@ export class IndexEngine {
   close(): void {
     for (const st of this.watchers.values()) st.watcher?.close();
     this.watchers.clear();
+    this.coldVerifiedMounts.clear();
     this.db.close();
   }
 

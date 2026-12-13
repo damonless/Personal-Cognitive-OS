@@ -260,7 +260,12 @@
         "frontmatter": { "type": "object" },
         "body": { "type": "string" },
         "auto_confirm": { "type": "boolean", "default": false },
-        "owner_override": { "type": "boolean", "default": false }
+        "owner_override": { "type": "boolean", "default": false },
+        "project_slug": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$",
+          "description": "Optional Ring 0 project directory slug under 70-Projects/<slug>/memories/ for verified_code_memory."
+        }
       },
       "allOf": [
         {
