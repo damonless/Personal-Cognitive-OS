@@ -2,12 +2,12 @@
 
 > **定位**：本目录是 `Personal Cognitive OS` 公开母仓的**生态外接与可复用集成层**，严格独立于 `packages/*` 11 包认知微内核，用于存放面向人类工作台、异构资料编目加工台与第三方工具的可复现安装配方与胶水脚本。
 
-## 1. 预留子集成总览
+## 1. 生态子集成总览
 
 | 子目录 | 目标阶段 | 状态 | 职责边界 |
 | :--- | :---: | :---: | :--- |
-| [`obsidian/`](obsidian/README.md) | **Phase 1 (`E1-B`)** | `Reserved` | Obsidian 4 插件核心配置预设、原生 `Bases`/CSS Snippets、`.obsidian/graph.json` 防噪规范与外部 Obsidian Skills 声明式一键安装配方 |
-| [`cataloging-workbench/`](cataloging-workbench/README.md) | **Phase 3B (`E3-C`)** | `Reserved` | 图书编目加工台：L1 轻量 CPU 提取（`MarkItDown` / `pymupdf` / `pdfplumber` / `openpyxl` / `xlrd` / 泛化 CAD 解析）+ L2 宿主多模态兜底 + L3 `Docling`/`MinerU` Optional Profile + `uv` 依赖工程 |
+| [`obsidian/`](obsidian/README.md) | **Phase 1 (`E1-B`)** | `Active (v1.2.0)` | Obsidian 4 插件核心配置预设、原生 `Bases`/CSS Snippets、`.obsidian/graph.json` 防噪规范与外部 Obsidian Skills 声明式一键安装配方 |
+| [`cataloging-workbench/`](cataloging-workbench/README.md) | **Phase 3B (`E3-C`)** | `Active (v1.2.0)` | 图书编目加工台：L1 轻量 CPU 提取（`MarkItDown` / `pymupdf` / `pdfplumber` / `openpyxl` / `xlrd` / 泛化 CAD 解析）+ L2 宿主多模态兜底 + L3 `Docling`/`MinerU` Optional Profile + `uv` 依赖工程 |
 
 ## 2. 架构边界与工程治理硬约束
 
