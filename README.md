@@ -3,7 +3,7 @@
 **Plain-text lifelong memory palace, zero-dependency cognitive microkernel, and pluggable domain kits—decoupled for 10–30 year portability.**
 
 [![PCOS CI](https://github.com/damonless/Personal-Cognitive-OS/actions/workflows/ci.yml/badge.svg)](https://github.com/damonless/Personal-Cognitive-OS/actions/workflows/ci.yml)
-![Version](https://img.shields.io/badge/version-v1.2.0-blue)
+![Version](https://img.shields.io/badge/version-v1.3.0-blue)
 ![Node](https://img.shields.io/badge/node-%3E%3D22.5-brightgreen)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 

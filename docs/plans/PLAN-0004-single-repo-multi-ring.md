@@ -17,7 +17,7 @@ editable: human-owned
 
 # PCOS 推进计划书 · PLAN-0004：单仓多环宫殿与业务胶囊架构演进（Target: `v1.3.0`）
 
-> **计划编号**：`PLAN-0004` · **文件命名**：`docs/plans/PLAN-0004-single-repo-multi-ring.md` · **目标版本**：`v1.3.0` · **状态**：`completed`（Phase 0–4 已验证，待人工终审发布 `v1.3.0`）
+> **计划编号**：`PLAN-0004` · **文件命名**：`docs/plans/PLAN-0004-single-repo-multi-ring.md` · **目标版本**：`v1.3.0` · **状态**：`completed`（`v1.3.0` 已发布 · 见 [`RELEASE-v1.3.0.md`](../releases/RELEASE-v1.3.0.md)）
 > **基线 Commit**：`bf33656`（`v1.2.0`） · **立项时间**：`2026-12-15 11:45 +08:00` · **动工时间**：`2026-12-15 11:45 +08:00` · **完工时间**：`2026-12-15 16:40 +08:00`
 
 ---
@@ -106,7 +106,7 @@ editable: human-owned
 | Phase 1 (1B) | `2026-12-15 14:52` | `2026-12-15 15:52` | `36fbaff` | `feat(multi)` (`index, telemetry`) | 兄弟根增量同步、`CROSS JOIN` FTS5 与 `activeMountIds`/`visibility` 过滤、FK 安全 `purgeMountTelemetry`（25/26 全绿，1 环境变量跳过） |
 | Phase 1 (1C) | `2026-12-15 15:03` | `2026-12-15 15:51` | `fba6593` | `feat(multi)` (`gatekeeper, curator`) | 两阶段 Gate 1.5、`repo_id` 自动路由、Pack 偏好隔离、跨挂载 `move` 与 `cross_ring_dependencies`（42/42 全绿） |
 | Phase 1 (1D) | `2026-12-15 15:10` | `2026-12-15 15:52` | `838a87f` | `feat(multi)` (`exec, host-sync, mcp, cli`) | `tool-discovery`、2-stat `build-before-swap` 热重载、Hook 环隔离、7 步 `unmount --purge` 与 E2E 5/5 + 10k 7/7 SLA 全绿 |
-| Phase 2–4 | `2026-12-15 16:18` | `2026-12-15 16:40` | `local-palace` | `ops` / `docs(docs)` (Tier 2) | 4 项迁移前护栏就绪；实盘宫殿与原件库对称迁移（Ring 0 + Ring 2，7/7 + 286/286 SHA-256 校验）、宿主/工作区同步、10/10 工具 `--self-test`、临时克隆 7 步 `unmount --purge --delete-files` 零残留及红队终审全部通过；待人工拍板 `v1.3.0` 发布 |
+| Phase 2–4 | `2026-12-15 16:18` | `2026-12-15 16:40` | `c7fb0c0` / `efca724` | `ops` / `docs(docs)` / `chore(multi)` | 4 项迁移前护栏就绪；实盘宫殿与原件库对称迁移（Ring 0 + Ring 2，7/7 + 286/286 SHA-256 校验）、宿主/工作区同步、10/10 工具 `--self-test`、临时克隆 7 步 `unmount --purge --delete-files` 零残留、CI `49499893704` 全绿与 `1.3.0` 版本锁步（`efca724`）全部通过 |
 
 ---
 
