@@ -1,6 +1,6 @@
 # 文档路线图与自顶向下阅读索引
 
-> **开发铁律**：严格自顶向下推进——`v1.0.0`（S1–S18）、`v1.0.1` 缺陷修复与迁移，以及 `PLAN-0001` Phase 0–4 四层生态与开源推广均已闭环发布（`v1.2.0`）。
+> **开发铁律**：严格自顶向下推进——`v1.0.0`（S1–S18）、`v1.0.1` 缺陷修复与迁移、`v1.2.0`（`PLAN-0001` 四层生态与开源就绪），以及 `v1.3.0`（`ADR-0001` & `PLAN-0004` 单仓多环与业务胶囊架构）均已闭环发布。
 
 ## 1. 自顶向下文档矩阵
 
@@ -31,8 +31,9 @@ flowchart LR
 | **08** | `RELEASE` | [`08-RELEASE-V1-ACCEPTANCE.md`](08-RELEASE-V1-ACCEPTANCE.md) | **已发布（`v1.0.0` · S18）** | 万级文档 North Star SLA 压测结果、AC-01~AC-24 验收矩阵、真实项目闭环演练、Q10-A 评估与旧版清理清单 |
 | **09** | `PLAN` | [`09-REMEDIATION-AND-MIGRATION-PLAN.md`](09-REMEDIATION-AND-MIGRATION-PLAN.md) | **已落地（`v1.0.1` · R1–R6 & M1–M5 完成）** | `v1.0.1` 全量缺陷根因分析与修复（D-01~D-17，D-10 DEFER）、存量知识库与 9 个 `.evo` 源迁移台账、时间戳与验证闭环 |
 | **10** | `PRD / ARCH` | [`10-SYSTEM-CONCEPT-AND-BLUEPRINT.md`](10-SYSTEM-CONCEPT-AND-BLUEPRINT.md) | **已定稿（EC-01 ~ EC-07 拍板）** | 四层生态全景概念（工作台 × 微内核 × 编目加工台 × 原件库）、角色边界与可替换性矩阵、外部依赖分层与母仓预留结构 |
-| **Plans** | `PLAN` | [`plans/README.md`](plans/README.md) | **已启用（长期演进总索引）** | 后续所有 PCOS 内核修复与演进计划书统一索引（含 `PLAN-0001`、`PLAN-0002`、`PLAN-0004`）及标准可追溯模板（[`0000-change-plan-template.md`](plans/0000-change-plan-template.md)） |
+| **Plans** | `PLAN` | [`plans/README.md`](plans/README.md) | **已启用（长期演进总索引）** | 后续所有 PCOS 内核修复与演进计划书统一索引（含 `PLAN-0001`、`PLAN-0002`、`PLAN-0003`、`PLAN-0004`）及标准可追溯模板（[`0000-change-plan-template.md`](plans/0000-change-plan-template.md)） |
 | **ADR** | `ADR` | [`adr/README.md`](adr/README.md) | **已启用（含 `ADR-0001`）** | 架构决策记录库（含 `0000-template.md`、`ADR-0001` 单仓多环与业务胶囊架构及 `caused_by` 反向回流产品设计协议） |
+| **Release** | `RELEASE` | [`releases/RELEASE-v1.3.0.md`](releases/RELEASE-v1.3.0.md) | **已发布（`v1.3.0`）** | `v1.3.0` 版本验收报告：涵盖 `PLAN-0002`、`PLAN-0003`、`ADR-0001` 与 `PLAN-0004` 单仓多环及零残留实证 |
 
 ---
 
