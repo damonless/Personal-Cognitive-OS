@@ -3,8 +3,8 @@ id: pcos-doc-02-architecture
 type: architecture
 title: Personal Cognitive OS（PCOS）系统技术架构与契约设计文档
 status: active
-updated: 2026-12-02
-summary: 冻结 PCOS 11 包微内核 DAG、PCOS-YAML-1.0 文法、双库 DDL、Gatekeeper 管线、双脑 Librarian 与 Meta-MCP 5 工具技术规格。
+updated: 2026-12-15
+summary: 冻结 PCOS 11 包微内核 DAG、PCOS-YAML-1.0 文法、单仓多环 Mount 拓扑、双库 DDL、双阶段 Gate 1.5、原子热重载与 Meta-MCP 5 工具技术规格。
 tags:
   - architecture
   - pcos
@@ -17,8 +17,8 @@ editable: human-owned
 
 # 02 — Personal Cognitive OS（PCOS）系统技术架构与契约设计文档
 
-> **文档状态**：`Phase 1 已冻结（v1.0 · Frozen · 2026-12-02 签字 · 对齐 PRD v1.2 Q1–Q10 & H1–H12）`
-> **上游冻结基线**：[`01-PRD.md`](01-PRD.md)（v1.2 Frozen）、[`../schemas/README.md`](../schemas/README.md)
+> **文档状态**：`Phase 1 已冻结（v1.1 · 2026-12-15 · 对齐 ADR-0001 & PLAN-0004）`
+> **上游冻结基线**：[`01-PRD.md`](01-PRD.md)（v1.3 Frozen）、[`adr/ADR-0001-single-repo-multi-ring.md`](adr/ADR-0001-single-repo-multi-ring.md)、[`plans/PLAN-0004-single-repo-multi-ring.md`](plans/PLAN-0004-single-repo-multi-ring.md)、[`../schemas/README.md`](../schemas/README.md)
 > **下游绑定契约**：[`core-frontmatter.schema.json`](../schemas/core-frontmatter.schema.json)、[`palace-manifest.schema.json`](../schemas/palace-manifest.schema.json)、[`schema-adapter.schema.json`](../schemas/schema-adapter.schema.json)、[`kit-manifest.schema.json`](../schemas/kit-manifest.schema.json)、[`mcp-tools.schema.json`](../schemas/mcp-tools.schema.json)、[`git-commit-policy.schema.json`](../schemas/git-commit-policy.schema.json)
 
 ---
@@ -82,7 +82,7 @@ flowchart TD
     P4B --> P3
 ```
 
-> **DAG 无环校验说明（H12-A）**：全部 29 条依赖边均严格满足 `Layer(from) > Layer(to)`，数学保证 0 环；其中新增 3 条严格向下依赖边为 `P3 (@pcos/curator) --> P2E (@pcos/host-sync)`（偏好同步与宿主回滚）、`P4A (@pcos/mcp-server) --> P2E (@pcos/host-sync)`（偏好 1 秒同步/撤销路由）及 `P4A (@pcos/mcp-server) --> P2B (@pcos/anchor-ast)`（`pcos_inspect` 按需 AST 验鲜）。
+> **DAG 无环校验说明（H12-A / ADR-0001 确认）**：全部 29 条依赖边均严格满足 `Layer(from) > Layer(to)`，数学保证 0 环；其中新增 3 条严格向下依赖边为 `P3 (@pcos/curator) --> P2E (@pcos/host-sync)`（偏好同步与宿主回滚）、`P4A (@pcos/mcp-server) --> P2E (@pcos/host-sync)`（偏好 1 秒同步/撤销路由）及 `P4A (@pcos/mcp-server) --> P2B (@pcos/anchor-ast)`（`pcos_inspect` 按需 AST 验鲜）。**`ADR-0001` 单仓多环与业务胶囊演进严格保持 11 包 5 层 29 边 DAG 拓扑不变，且核心包维持 0 三方运行时依赖。**
 
 ### 2.1 11 包职责边界与文件预算矩阵
 
@@ -106,9 +106,16 @@ flowchart TD
 
 ### 3.1 存储平面与 Multi-Mount Registry（`@pcos/palace-fs`）
 
-#### 3.1.1 双轨配置解析与合并顺序
-1. **解析顺序（低到高）**：内置默认值 → 宫殿根 `palace.yaml`（Git 跟踪，强制检查不含绝对路径或密钥，命中则抛 `PCOS_ERR_PORTABILITY_VIOLATION`）→ `.pcos/local.yaml`（Git 忽略，绑定 `machine_id` 与物理路径）→ 进程环境变量 `PCOS_LOCAL_OVERRIDE_JSON`（仅测试夹具使用）。
-2. **占位符展开**：`asset_refs` 中 `local://${ASSETS_ROOT}/rel/path` 在运行时仅通过 `.pcos/local.yaml` 的 `bindings.ASSETS_ROOT` 解析为本机绝对路径；解析前校验 `..` 路径逃逸与盘符规范化（Windows `path.resolve` + 前缀 containment 校验）。
+#### 3.1.1 双轨配置解析、单仓多环 Manifest 与合并顺序
+1. **解析顺序（低到高）**：内置默认值 → 宫殿根 `palace.yaml`（Git 跟踪，**唯一配置 SSOT**，运行时严禁读取或生成 `pack.yaml`；强制检查不含绝对路径或密钥，命中则抛 `PCOS_ERR_PORTABILITY_VIOLATION`）→ `.pcos/local.yaml`（Git 忽略，绑定 `machine_id` 与外部物理路径）→ 进程环境变量 `PCOS_LOCAL_OVERRIDE_JSON`（仅测试夹具使用）。
+2. **双模布局（`PalaceManifest.owner_root_rel_path`）**：
+   - 经典扁平开源模式：`owner_root_rel_path: ""`（默认），Ring 0 宫区直接位于 `${PALACE_ROOT}` 根目录；
+   - 单仓多环互斥兄弟根模式（`ADR-0001`）：`owner_root_rel_path: "00-Personal"`，Ring 0 个人根与 `20-Packs/<business-pack>/`（及可选 `10-Kits/`）互为平级兄弟目录，物理隔离且共享单一 Git 仓库。
+3. **双模挂载项（`MountEntry` `oneOf[rel_path, local_binding_key]`）与约定优于配置**：
+   - `MountEntry` 强制互斥：`rel_path`（仓内相对路径，如 `20-Packs/<business-pack>`）与 `local_binding_key`（经 `.pcos/local.yaml` 解析的外部物理路径）二选一；
+   - Pack 约定子目录与路由字段：`tools_dir`（默认 `tools`）、`projects_dir`（默认 `projects`）、`archive_dir`（默认 `archive`）、`inbox_dir`（默认 `inbox`）、`exclude_paths`、`repo_ids`（绑定 Ring 3 代码仓标识）及 `asset_root_id`（绑定 `asset_roots[].id`）；
+   - 内置校验器：`write_schema_validator: "core-frontmatter"` 无需外部脚本即可在 `gated-rw` 模式下直接复用核心 Frontmatter 校验。
+4. **占位符展开**：`asset_refs` 中 `local://${ASSETS_ROOT}/rel/path` 在运行时仅通过 `.pcos/local.yaml` 的 `bindings.ASSETS_ROOT` 解析为本机绝对路径；解析前校验 `..` 路径逃逸与盘符规范化（Windows `path.resolve` + 前缀 containment 校验）。
 
 #### 3.1.2 `PCOS-YAML-1.0` 受限 YAML 子集文法与 `palace.yaml` 嵌套收敛（H6-A）
 为保证零三方依赖且 100% 确定性解析，`@pcos/palace-fs` 实现 `PCOS-YAML-1.0` 缩进敏感解析器：
@@ -126,6 +133,7 @@ InlineArray := "[" [ Scalar { "," Scalar } ] "]" ;
 Scalar      := QuotedString | Boolean | Number | Null | UnquotedString ;
 ```
 - **硬性禁令（命中即抛 `PCOS_ERR_YAML_UNSUPPORTED`）**：禁止 YAML 锚点/别名（`&` / `*`）、合并键（`<<`）、流式对象（`{a: 1}`）、多文档分隔中嵌套流式结构、**Map 深度 > 2**，以及**数组元素内部再嵌套 Map 或数组**。
+- **空数组序列化不变量**：`PCOS-YAML-1.0` 序列化器对空数组字段强制输出内联形式 `key: []`（如 `tags: []`、`repo_ids: []`），严禁省略键名或输出裸空值导致反序列化歧义。
 - **S2 `palace.yaml` 嵌套深度收敛表（消除原 3~5 层深度冲突）**：
 
 | 原 `palace.yaml` 嵌套路径 | 原深度 | S2 收敛后结构 | 收敛后 Map 深度 | 解析器合规性 |
@@ -134,12 +142,19 @@ Scalar      := QuotedString | Boolean | Number | Null | UnquotedString ;
 | `mounts[].schema_adapter.value_maps.editable.*` | 5 层嵌套 | `mounts[].schema_adapter_ref: legacy-kb-v1` → 顶层 `schema_adapters.legacy-kb-v1`（2 层 Map）+ `value_maps: ["field:from=to"]`（标量数组） | 2 层（无数组内嵌 Map） | ✅ 100% 兼容 |
 | `core-frontmatter` `ext.<pack_id>.*` | 2 层 Map | `ext`（1 层）→ `<pack_id>`（2 层标量/标量数组） | ≤ 2 层 | ✅ 100% 兼容 |
 
-#### 3.1.3 Multi-Mount、全限定寻址与冲突机械裁决
-1. **跨 Mount 寻址**：所有 ID 标准化为 `<mount_id>:<id>`（Ring 0 缺省前缀解析为 `ring0:<id>`）。重名卡片在不同挂载卷间物理共存，永不静默覆盖。
-2. **Ring 优先级与 `policy_level` 裁决引擎**：
+#### 3.1.3 Multi-Mount 拓扑隔离、全限定寻址与冲突机械裁决
+1. **拓扑隔离（`packages/palace-fs/src/mount-topology.ts`）**：
+   - 启动时执行重复 `mount_id` 守卫（命中即抛错阻断）；
+   - 统一解析 `owner_root_rel_path` 与 `mounts[].rel_path` / `local_binding_key` 为规范物理根；
+   - 自动计算并注入 Windows 大小写不敏感的子挂载排除集（child-mount exclusions），确保 Ring 0 扫描绝不越界吞并嵌套或兄弟 Pack 目录。
+2. **跨 Mount 寻址与 `repo_id → mount_id` 路由（`mount-routing.ts`）**：
+   - 所有 ID 标准化为 `<mount_id>:<id>`（Ring 0 缺省前缀解析为 `ring0:<id>`）。重名卡片在不同挂载卷间物理共存，永不静默覆盖。
+   - `mount-routing.ts` 依据 `mounts[].repo_ids` 将代码仓请求自动路由至对应业务 Pack 挂载卷，实现零跨环污染的默认落盘定位。
+3. **作用域隔离的 Ring 优先级与 `policy_level` 裁决引擎**：
+   - `resolveEffectivePolicies` 与 `RING_WEIGHT` 严格限定在当前 `activeMountIds` 作用域内计算，未激活挂载卷的规则与权重不参与当前会话裁决；
    - `policy_level: hard-invariant`：仅 Ring 0 可声明为全局不可覆写硬不变量；Ring 1–3 任何企图覆写或降级同名规则/偏好的写入均被 `@pcos/gatekeeper` 硬拦截（`PCOS_ERR_INVARIANT_OVERRIDE`）。**防僵化条款（H4-A）**：Ring 0 所有者本人可通过 `pcos_propose` / `pcos_curate` 对任意 `hard-invariant` 执行显式编辑、降级为 `default-preference`、`supersede` 或 `retire`。
    - `policy_level: default-preference`：按 **`Ring 3 > Ring 2 > Ring 1 > Ring 0`** 机械合并生效。
-3. **Ring 2 挂载模式与三级 `editable` 权属矩阵（H4-A）**：
+4. **Ring 2 挂载模式与三级 `editable` 权属矩阵（H4-A）**：
    - `mode: ro`：所有写入/更新/删除请求在路由层直接拒绝（`PCOS_ERR_MOUNT_READONLY`）。
    - `mode: gated-rw`：必须同时满足 5 项前置条件才放行回写：① 目标路径匹配 `mounts[].write_whitelist` 相对 glob；② 负载通过 `mounts[].write_schema_validator`；③ 通过 `@pcos/gatekeeper` 全管线；④ 携带匹配当前磁盘文件的 `expected_sha256`；⑤ 已写入 `.pcos/telemetry.db` 写前快照。
 
@@ -263,8 +278,13 @@ CREATE INDEX IF NOT EXISTS idx_edges_target ON edges(edge_type, target_ref);
   - 环级权重 $W_{\text{ring}}$：`ring-3 = 1.15`、`ring-2 = 1.05`、`ring-1 = 1.00`、`ring-0 = 1.00`。
 - **Token 预算硬裁切**：按 `ceil(utf8_bytes / 3)` 保守估算中文/代码混合 Token；`L0` 硬上限 **500 tokens**，`L1` 硬上限 **2,000 tokens**（超限时先截断尾部命中条目，再压缩超长 `tags`）。
 
-#### 3.2.3 `<5ms` 惰性增量同步状态机与 Phase 3 云盘联邦（H11-A / H3-A）
+#### 3.2.3 `<5ms` 惰性增量同步状态机、多挂载索引保障与 Phase 3 云盘联邦（H11-A / H3-A）
 - **状态机**：`CLEAN` → `STAT_SCAN`（遍历已激活挂载目录 `stat()`，或优先消费会话内可选轻量 `fs.watch` 标脏路径集合）→ `DIFF_CLASSIFY`（比对 `(mtime_ms, size_bytes)` 与 `documents` 表，新增/修改/消失）→ `HASH_VERIFY`（仅对尺寸或时间戳变动文件计算 `sha256`）→ `ATOMIC_UPSERT_DELETE`（单事务同步更新 `documents`/`sections`/`edges` 与双 FTS5）→ `CLEAN`。
+- **多挂载同步与图谱不变量**：
+  - `cold-sync.ts`：扫描前剥离 `owner_root_rel_path` 与 Pack `rel_path` 前缀以保持 `zone`/`rel_path` 规范化，并在挂载变更后清理根 `mount_dirs` 幽灵残留；
+  - `lazy-sync.ts`：检测到 `palace.yaml` 或挂载拓扑元数据漂移（metadata drift）时自动触发重扫；
+  - `sync-store.ts`：命中重复 `doc_key` 时执行非中止守卫（记录告警并跳过冲突项，禁止单卡异常拖垮整库事务）；
+  - `graph.ts`：所有边表与邻接查询强制显式 `ORDER BY` 确定性排序，消除跨平台检索抖动。
 - **零守护进程 SLA**：10,000 篇文档无变更时 `STAT_SCAN` + `DIFF_CLASSIFY` 总耗时 **< 5ms**；单文件增量更新 P95 **≤ 50ms**；冷启动全量重建 **< 15s**。
 - **Phase 3 `FederatedSearchProvider`**：当 `visibility === "personal"` 且显式传参 `include_federated: true` 时，通过 `@pcos/runtime-exec` 异步调用 `gwscli` / `drivemcp` `fullText` 接口，仅将远端结果投影为 `L1` 只读候选卡片返回，**严禁写入本地 `palace.db`**。
 
@@ -343,16 +363,20 @@ CREATE INDEX IF NOT EXISTS idx_pref_history_ts ON pref_history(ts DESC);
 `GatePipeline.run(ctx)` 按固定顺序串行执行 `GateMiddleware[]`，任一 `block` 立即短路并记录 `telemetry.db`：
 1. `schema-gate`：Agent 写入/晋升强制通过 `core-frontmatter.schema.json`（含 `summary ≤ 120`）。
 2. `mount-authority-gate`：校验 `mode`（阻断 `ro`）、`gated-rw` 白名单与 `write_schema_validator`、三级 `editable`（禁覆写 `human-owned`）与 Ring 0 `hard-invariant` 不可被低环覆写。
-3. `confidentiality-gate`：校验 `visibility === "employer"` 时 `asset_refs` 严禁出现 `gdrive://`，且严禁将雇主标记内容写入 Ring 0 `10-Self/`。
+3. `confidentiality-gate`：执行 **4 点可见性上限加固**（`hydrator.ts` 挂载可见性继承上限、`locateAsset` 资产路径越界校验、`search.ts` 跨环检索可见性过滤、`preferences.ts` / `context-injector.ts` 禁止 Pack 偏好污染全局宿主上下文）；校验 `visibility === "employer"` 时 `asset_refs` 严禁出现 `gdrive://`，且严禁将雇主标记内容写入 Ring 0 `10-Self/`。
 4. `security-secrets-gate`：匹配高危 Shell 命令（如 `rm -rf /`、`git commit --no-verify`）与 API Key/Token/私钥正则。
 5. `redos-gate`：对规则/微工具内提交的正则表达式执行静态嵌套量词与回溯复杂度扫描，阻断灾难性回溯。
-6. `abstraction-gate`（**Gate 1.5 防伪抽象**）：对目标为 `90-Capabilities/`、`kits/` 或 `80-Domains/` 通用规则的写入，拦截具体产品型号（如 `INV-X100`/`UPS-X200`）、裸业务阈值与具体代码符号名，强制参数化或下沉至 Ring 3 `70-Projects/`。
+6. `abstraction-gate`（**双阶段 Gate 1.5 防伪抽象**）：
+   - **Stage A（Token 抽象校验）**：对 Ring 0/1 `rule|skill|principle`、`90-Capabilities/(rules|skills)/` 防伪路径伪装（anti-spoof）及 Ring 1 `tool` 执行全量 Token 抽象校验；对 Ring 0 `tool` 仅执行产品型号检查；**显式豁免 `domain` 类型及全部 Ring 2/3 资产**；
+   - **Stage B（跨环子句冲突校验）**：调用 `compareRuleClauses` 跨 Ring 0–3 比对规则子句，拦截低环对高环硬不变量的语义抵触。
 7. `evidence-lock-gate`：校验已有文件修改的 `expected_sha256` 乐观锁与代码记忆卡的实测验证依据字段。
 8. `snapshot-guard`：写入前强制落盘 `write_snapshots` 原子回滚点，返回 `snapshot_id`。
 
 #### 3.4.2 `@pcos/runtime-exec` 微工具沙盒与双语纠偏信号
 - **沙盒契约**：执行任何 `90-Capabilities/` 或 Ring 1 `kits/` 注册工具前，先校验该脚本文件当前 `sha256` 对应的 `--self-test`（退出码 `0`）缓存；启动子进程时剥离宿主机敏感环境变量（仅保留白名单与 `PATH`），默认 **5s** 超时（Ring 1 文档 Extractor 放宽至 **30s**），标准输出硬截断 **64 KB**；超时或异常退出时，Windows 调用 `taskkill /PID <pid> /T /F`、POSIX 调用 `process.kill(-pgid, "SIGKILL")` 彻底清理进程树。
-- **宫殿微工具自动注册（PLAN-0002）**：`createMcpRuntimeContext` 默认（`loadPalaceTools !== false`）调用 `ToolSandbox.registerPalaceToolsDir("<palaceRoot>/90-Capabilities/tools")`，通过 `extractPalaceToolSpecs` / `parsePalaceToolManifest` 扫描非符号链接子目录内的 `manifest.json`（字段：`id`、`runtime: "node" | "python"`、`entrypoint` 或 `entry_script`、缺省 `self_test_arg: "--self-test"`、可选 `timeout_ms` `500..30000` 与 `description`/`l0_summary`/`title`）。注册优先级严格遵循 `options.registeredTools` > Ring 1 已启用 `kits` > 宫殿本地工具；每个工具以自身子目录为 `rootDir` 强制 `realpath` 越界隔离，且支持启动扫描与 `pcos_run` 调用期未命中惰性热发现及单清单刷新（零后台守护，新增或更新宫殿工具无需重启 MCP 进程）。
+- **多挂载微工具自动发现与原子热重载（PLAN-0002 / ADR-0001）**：
+  - `tool-discovery.ts` 自动扫描 Ring 0 `90-Capabilities/tools` 及各已激活挂载卷的 `tools_dir`，统一注册为全限定名 `<mount_id>/<tool_id>`，仅在全局无歧义时生成裸别名 `<tool_id>`；注册优先级严格遵循 `options.registeredTools` > Ring 1 已启用 `kits` > 挂载卷本地工具；每个工具以自身子目录为 `rootDir` 强制 `realpath` 越界隔离。
+  - `mcp-server/src/context.ts` 采用**同步双 stat `build-before-swap` 原子热重载**：每次请求仅检查 `palace.yaml` 与 `.pcos/local.yaml` 的 `(mtime_ms, size_bytes)`，发现变更先在后台完整构建新上下文并释放旧 `fs.watch` 句柄，再原子替换活动上下文引用，彻底消除并发半重载与 Windows 句柄泄漏。
 - **双语纠偏信号识别**：`correction-detector.ts` 识别中英文显式纠偏模式（如“以后统一用…”、“不要再…”、“always prefer…”、“never use…”），区分 **明确指令**（触发偏好即时写入）与 **模糊推测**（仅建议追问）。
 
 ---
@@ -411,8 +435,9 @@ export interface HostAdapter {
 
 - **标准错误码（`PCOS_ERR_*`）**：`YAML_UNSUPPORTED`、`SCHEMA_INVALID`、`CONFLICT_SHA256`、`MOUNT_READONLY`、`GATED_RW_DENIED`、`CONFIDENTIALITY_BLOCK`、`INVARIANT_OVERRIDE`、`GATE_1_5_ABSTRACTION`、`REDOS_REJECTED`、`SANDBOX_SELF_TEST_FAILED`、`SANDBOX_TIMEOUT`、`TOKEN_BUDGET_EXCEEDED`、`NOT_FOUND`。
 
-#### 3.6.2 `@pcos/cli` 薄子命令映射与 EvoKernel 遗留处置（H12-A）
-- **保留并重写为薄子命令**（全部支持 `--json` 输出，核心逻辑下沉至 `@pcos/curator` / `@pcos/gatekeeper`）：`pcos init`、`pcos bootstrap`（替代 814L `bootstrap.ts`）、`pcos ingest`（含 `--auto`）、`pcos search`、`pcos inspect`、`pcos curate`、`pcos doctor`（替代 1,938L `audit.ts`）、`pcos stats`（替代 1,350L `score.ts`）、`pcos undo-pref`、`pcos sync --check`。
+#### 3.6.2 `@pcos/cli` 薄子命令映射、7 步零幽灵卸载与 EvoKernel 遗留处置（H12-A）
+- **保留并重写为薄子命令**（全部支持 `--json` 输出，核心逻辑下沉至 `@pcos/curator` / `@pcos/gatekeeper`）：`pcos init`、`pcos mount` / `unmount`、`pcos bootstrap`（替代 814L `bootstrap.ts`）、`pcos ingest`（含 `--auto`）、`pcos search`、`pcos inspect`、`pcos curate`、`pcos doctor`（替代 1,938L `audit.ts`）、`pcos stats`（替代 1,350L `score.ts`）、`pcos undo-pref`、`pcos sync --check`。
+- **7 步 `pcos unmount <id> --purge [--delete-files]` 零幽灵卸载**：① 从 `palace.yaml` 移除挂载槽位 → ② 清理 `.pcos/local.yaml` 绑定 → ③ 级联删除 `palace.db` 中该 `mount_id` 记录与孤儿边 → ④ 调用 `purgeMountTelemetry` 清除 `telemetry.db` 关联遥测/快照 → ⑤ 调用 `purgeMountTrash` 清理 `.pcos/trash/` 内对应挂载条目 → ⑥ 释放运行时工具/上下文缓存 → ⑦ 若显式传 `--delete-files`，将物理目录安全移入回收站或清理，确保卸载后零幽灵残留。
 - **永久废弃剥离**：`mcp/proxy.ts`、`cli/virtualize.ts`、`cli/visualizer.ts` 及所有内嵌 Web UI/IDE 扩展模板。
 
 #### 3.6.3 Ring 1 Kit 清单格式与隔离机制（`kits/*/kit.yaml`）
@@ -437,7 +462,7 @@ export interface HostAdapter {
 
 ## 4. 前置依赖与关联契约索引
 
-- 上游需求真源：[`00-USER-PROFILE-AND-PREFERENCES.md`](00-USER-PROFILE-AND-PREFERENCES.md)、[`01-PRD.md`](01-PRD.md)（v1.2 Frozen）
+- 上游需求真源：[`00-USER-PROFILE-AND-PREFERENCES.md`](00-USER-PROFILE-AND-PREFERENCES.md)、[`01-PRD.md`](01-PRD.md)（v1.3 Frozen）、[`adr/ADR-0001-single-repo-multi-ring.md`](adr/ADR-0001-single-repo-multi-ring.md)、[`plans/PLAN-0004-single-repo-multi-ring.md`](plans/PLAN-0004-single-repo-multi-ring.md)
 - 6 份正式 JSON Schema（Draft 2020-12）：
   - [`schemas/core-frontmatter.schema.json`](../schemas/core-frontmatter.schema.json)
   - [`schemas/palace-manifest.schema.json`](../schemas/palace-manifest.schema.json)
