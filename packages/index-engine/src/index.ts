@@ -104,6 +104,7 @@ export class IndexEngine {
     const syncRes = await this.sync();
     const localOut = executeSearch(this.db, {
       ...opts,
+      activeMountIds: opts.activeMountIds ?? this.palace.config.registry.getActiveMountIds(),
       lexicon: opts.lexicon ?? this.lexicon,
       lazySyncMs: syncRes.lazy_sync_ms,
     });
@@ -214,3 +215,4 @@ export {
   type IndexedSectionRow,
 } from './graph.js';
 export type { DirtyPathHint, LazySyncOptions, LazySyncResult, SyncSkippedError } from './lazy-sync.js';
+export { listDocKeysForMount, purgeMount } from './sync-store.js';

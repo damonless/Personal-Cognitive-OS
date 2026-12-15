@@ -157,3 +157,170 @@ export async function rollbackFromSnapshot(
   }
   return { snapshot_id: snap.snapshot_id, abs_path: snap.abs_path, restored_sha256: restoredSha };
 }
+
+export interface PurgeMountTelemetryResult {
+  readonly pref_history_deleted: number;
+  readonly write_snapshots_deleted: number;
+  readonly gate_events_deleted: number;
+  readonly recall_hits_deleted: number;
+}
+
+const SQL_IN_CHUNK_SIZE = 500;
+
+function escapeLikePattern(value: string): string {
+  return value.replace(/[\\%_]/g, (ch) => `\\${ch}`);
+}
+
+function chunkList<T>(items: readonly T[], size = SQL_IN_CHUNK_SIZE): T[][] {
+  const chunks: T[][] = [];
+  for (let i = 0; i < items.length; i += size) {
+    chunks.push(items.slice(i, i + size));
+  }
+  return chunks;
+}
+
+function placeholders(count: number): string {
+  return Array.from({ length: count }, () => '?').join(', ');
+}
+
+function normalizePathForCompare(targetPath: string): string {
+  const resolved = path.resolve(targetPath);
+  return process.platform === 'win32' ? resolved.toLowerCase() : resolved;
+}
+
+function isPathUnderRoot(candidatePath: string, normalizedRoot: string): boolean {
+  const normalizedCandidate = normalizePathForCompare(candidatePath);
+  const rootPrefix = normalizedRoot.endsWith(path.sep) ? normalizedRoot : `${normalizedRoot}${path.sep}`;
+  return normalizedCandidate === normalizedRoot || normalizedCandidate.startsWith(rootPrefix);
+}
+
+function collectTargetSnapshotIds(
+  db: TelemetryDb,
+  likePattern: string | null,
+  docKeys: readonly string[],
+  normalizedRoot: string | null
+): string[] {
+  const ids = new Set<string>();
+  if (likePattern !== null) {
+    const rows = db.sqlite
+      .prepare("SELECT snapshot_id FROM write_snapshots WHERE doc_key LIKE ? ESCAPE '\\'")
+      .all(likePattern);
+    for (const row of rows) ids.add(String(row['snapshot_id']));
+  }
+  for (const chunk of chunkList(docKeys)) {
+    const rows = db.sqlite
+      .prepare(`SELECT snapshot_id FROM write_snapshots WHERE doc_key IN (${placeholders(chunk.length)})`)
+      .all(...chunk);
+    for (const row of rows) ids.add(String(row['snapshot_id']));
+  }
+  if (normalizedRoot !== null) {
+    const rows = db.sqlite.prepare('SELECT snapshot_id, abs_path FROM write_snapshots').all();
+    for (const row of rows) {
+      if (isPathUnderRoot(String(row['abs_path']), normalizedRoot)) {
+        ids.add(String(row['snapshot_id']));
+      }
+    }
+  }
+  return [...ids];
+}
+
+function collectTargetUndoIds(
+  db: TelemetryDb,
+  snapshotIds: readonly string[],
+  normalizedRoot: string | null
+): string[] {
+  const ids = new Set<string>();
+  for (const chunk of chunkList(snapshotIds)) {
+    const rows = db.sqlite
+      .prepare(`SELECT undo_id FROM pref_history WHERE snapshot_id IN (${placeholders(chunk.length)})`)
+      .all(...chunk);
+    for (const row of rows) ids.add(String(row['undo_id']));
+  }
+  if (normalizedRoot !== null) {
+    const rows = db.sqlite.prepare('SELECT undo_id, target_path FROM pref_history').all();
+    for (const row of rows) {
+      if (isPathUnderRoot(String(row['target_path']), normalizedRoot)) {
+        ids.add(String(row['undo_id']));
+      }
+    }
+  }
+  return [...ids];
+}
+
+function deletePrefHistoryAndSnapshots(
+  db: TelemetryDb,
+  undoIds: readonly string[],
+  snapshotIds: readonly string[]
+): { prefDeleted: number; snapshotsDeleted: number } {
+  for (const chunk of chunkList(undoIds)) {
+    db.sqlite
+      .prepare(`UPDATE pref_history SET prev_undo_id = NULL WHERE prev_undo_id IN (${placeholders(chunk.length)})`)
+      .run(...chunk);
+  }
+  let prefDeleted = 0;
+  for (const chunk of chunkList(undoIds)) {
+    const info = db.sqlite
+      .prepare(`DELETE FROM pref_history WHERE undo_id IN (${placeholders(chunk.length)})`)
+      .run(...chunk);
+    prefDeleted += Number(info.changes);
+  }
+  let snapshotsDeleted = 0;
+  for (const chunk of chunkList(snapshotIds)) {
+    const info = db.sqlite
+      .prepare(`DELETE FROM write_snapshots WHERE snapshot_id IN (${placeholders(chunk.length)})`)
+      .run(...chunk);
+    snapshotsDeleted += Number(info.changes);
+  }
+  return { prefDeleted, snapshotsDeleted };
+}
+
+function deleteByDocKeyTable(
+  db: TelemetryDb,
+  table: 'gate_events' | 'recall_hits',
+  likePattern: string | null,
+  docKeys: readonly string[]
+): number {
+  let deleted = 0;
+  if (likePattern !== null) {
+    const info = db.sqlite
+      .prepare(`DELETE FROM ${table} WHERE doc_key LIKE ? ESCAPE '\\'`)
+      .run(likePattern);
+    deleted += Number(info.changes);
+  }
+  for (const chunk of chunkList(docKeys)) {
+    const info = db.sqlite
+      .prepare(`DELETE FROM ${table} WHERE doc_key IN (${placeholders(chunk.length)})`)
+      .run(...chunk);
+    deleted += Number(info.changes);
+  }
+  return deleted;
+}
+
+/**
+ * Atomically purge all telemetry records associated with a mount in FK-safe order.
+ */
+export function purgeMountTelemetry(
+  db: TelemetryDb,
+  options: { mountId: string; mountRootPath?: string; docKeys?: readonly string[] }
+): PurgeMountTelemetryResult {
+  const likePattern = options.mountId.length > 0 ? `${escapeLikePattern(options.mountId)}:%` : null;
+  const normalizedRoot =
+    typeof options.mountRootPath === 'string' && options.mountRootPath.trim().length > 0
+      ? normalizePathForCompare(options.mountRootPath)
+      : null;
+  const uniqueDocKeys = [...new Set((options.docKeys ?? []).filter((key) => key.length > 0))];
+
+  return db.inTransaction(() => {
+    const snapshotIds = collectTargetSnapshotIds(db, likePattern, uniqueDocKeys, normalizedRoot);
+    const undoIds = collectTargetUndoIds(db, snapshotIds, normalizedRoot);
+    const { prefDeleted, snapshotsDeleted } = deletePrefHistoryAndSnapshots(db, undoIds, snapshotIds);
+    const gateEventsDeleted = deleteByDocKeyTable(db, 'gate_events', likePattern, uniqueDocKeys);
+    const recallHitsDeleted = deleteByDocKeyTable(db, 'recall_hits', likePattern, uniqueDocKeys);
+    return {
+      pref_history_deleted: prefDeleted,
+      write_snapshots_deleted: snapshotsDeleted,
+      gate_events_deleted: gateEventsDeleted,
+      recall_hits_deleted: recallHitsDeleted,
+    };
+  });
+}

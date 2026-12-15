@@ -33,6 +33,7 @@ export interface MountDiffPlan {
 
 function prepareUpsertStatements(db: PalaceDb) {
   return {
+    findByDocKey: db.sqlite.prepare('SELECT rowid, mount_id, rel_path FROM documents WHERE doc_key = ?'),
     selectPrevAtPath: db.sqlite.prepare('SELECT rowid, doc_key FROM documents WHERE mount_id = ? AND rel_path = ?'),
     delFtsU61: db.sqlite.prepare('DELETE FROM docs_fts_u61 WHERE rowid = ?'),
     delFtsTri: db.sqlite.prepare('DELETE FROM docs_fts_tri WHERE rowid = ?'),
@@ -57,27 +58,30 @@ function prepareUpsertStatements(db: PalaceDb) {
       RETURNING rowid`
     ),
     delSections: db.sqlite.prepare('DELETE FROM sections WHERE doc_key = ?'),
-    insertSection: db.sqlite.prepare(
-      'INSERT INTO sections (doc_key, heading, level, line_start, line_end) VALUES (?, ?, ?, ?, ?)'
-    ),
+    insertSection: db.sqlite.prepare('INSERT INTO sections (doc_key, heading, level, line_start, line_end) VALUES (?, ?, ?, ?, ?)'),
     delEdges: db.sqlite.prepare('DELETE FROM edges WHERE src_doc_key = ?'),
     insertEdge: db.sqlite.prepare('INSERT OR IGNORE INTO edges (src_doc_key, edge_type, target_ref) VALUES (?, ?, ?)'),
-    insertFtsU61: db.sqlite.prepare(
-      'INSERT INTO docs_fts_u61 (rowid, doc_key, title, summary, tags_text, body) VALUES (?, ?, ?, ?, ?, ?)'
-    ),
-    insertFtsTri: db.sqlite.prepare(
-      'INSERT INTO docs_fts_tri (rowid, doc_key, title, summary, body) VALUES (?, ?, ?, ?, ?)'
-    ),
+    insertFtsU61: db.sqlite.prepare('INSERT INTO docs_fts_u61 (rowid, doc_key, title, summary, tags_text, body) VALUES (?, ?, ?, ?, ?, ?)'),
+    insertFtsTri: db.sqlite.prepare('INSERT INTO docs_fts_tri (rowid, doc_key, title, summary, body) VALUES (?, ?, ?, ?, ?)'),
   };
 }
 
 type UpsertStatements = ReturnType<typeof prepareUpsertStatements>;
 
-function upsertHydratedDocument(stmts: UpsertStatements, doc: HydratedDocument, isFreshMount: boolean): void {
+function upsertHydratedDocument(stmts: UpsertStatements, doc: HydratedDocument, isFreshMount: boolean, skipped: SyncSkippedError[]): boolean {
+  const existingByKey = stmts.findByDocKey.get(doc.doc_key) as { rowid: number; mount_id: string; rel_path: string } | undefined;
+  if (existingByKey && (existingByKey.mount_id !== doc.mount_id || existingByKey.rel_path !== doc.rel_path)) {
+    skipped.push({
+      mount_id: doc.mount_id,
+      rel_path: doc.rel_path,
+      code: 'PCOS_ERR_DUPLICATE_DOC_KEY',
+      message: `Duplicate doc_key "${doc.doc_key}" collides with ${existingByKey.mount_id}:${existingByKey.rel_path}`,
+    });
+    return false;
+  }
+
   if (!isFreshMount) {
-    const prevAtPath = stmts.selectPrevAtPath.get(doc.mount_id, doc.rel_path) as
-      | { rowid: number; doc_key: string }
-      | undefined;
+    const prevAtPath = stmts.selectPrevAtPath.get(doc.mount_id, doc.rel_path) as { rowid: number; doc_key: string } | undefined;
     if (prevAtPath && prevAtPath.doc_key !== doc.doc_key) {
       stmts.delFtsU61.run(prevAtPath.rowid);
       stmts.delFtsTri.run(prevAtPath.rowid);
@@ -111,23 +115,47 @@ function upsertHydratedDocument(stmts: UpsertStatements, doc: HydratedDocument, 
   ) as { rowid: number };
 
   const rowid = row.rowid;
-  if (!isFreshMount) stmts.delSections.run(doc.doc_key);
+  const shouldCleanPrior = !isFreshMount || Boolean(existingByKey);
+  if (shouldCleanPrior) stmts.delSections.run(doc.doc_key);
   for (const s of extractMarkdownSections(doc.body)) {
     stmts.insertSection.run(doc.doc_key, s.heading, s.level, s.line_start, s.line_end);
   }
 
-  if (!isFreshMount) stmts.delEdges.run(doc.doc_key);
+  if (shouldCleanPrior) stmts.delEdges.run(doc.doc_key);
   for (const e of extractDocumentEdges(doc)) {
     stmts.insertEdge.run(doc.doc_key, e.edge_type, e.target_ref);
   }
 
   const tagsText = buildSearchableTagsText(doc);
-  if (!isFreshMount) {
+  if (shouldCleanPrior) {
     stmts.delFtsU61.run(rowid);
     stmts.delFtsTri.run(rowid);
   }
   stmts.insertFtsU61.run(rowid, doc.doc_key, doc.frontmatter.title, doc.frontmatter.summary, tagsText, doc.body);
   stmts.insertFtsTri.run(rowid, doc.doc_key, doc.frontmatter.title, doc.frontmatter.summary, `${tagsText}\n${doc.body}`);
+  return true;
+}
+
+function hydrateIntoBatch(
+  palace: PalaceFs,
+  mountId: string,
+  relPath: string,
+  strictConfidentiality: boolean,
+  hydratedDocs: HydratedDocument[],
+  skipped: SyncSkippedError[],
+  preloaded?: { rawBuf: Buffer; mtimeMs: number; size: number }
+): void {
+  try {
+    hydratedDocs.push(palace.readDocument(mountId, relPath, preloaded));
+  } catch (err) {
+    if (strictConfidentiality && isPcosError(err) && err.code === 'PCOS_ERR_CONFIDENTIALITY_BLOCK') throw err;
+    skipped.push({
+      mount_id: mountId,
+      rel_path: relPath,
+      code: isPcosError(err) ? err.code : 'PCOS_ERR_SCHEMA_INVALID',
+      message: err instanceof Error ? err.message : String(err),
+    });
+  }
 }
 
 export async function commitMountPlan(
@@ -136,15 +164,14 @@ export async function commitMountPlan(
   mount: ResolvedMount,
   plan: MountDiffPlan,
   strictConfidentiality: boolean,
-  skipped: SyncSkippedError[]
+  skipped: SyncSkippedError[],
+  mountMetaFingerprint?: string
 ): Promise<{ upserted: number; deleted: number; hashNoop: number }> {
   const hydratedDocs: HydratedDocument[] = [];
   if (plan.toUpsert.length > 32) {
-    const BATCH = 32;
-    for (let i = 0; i < plan.toUpsert.length; i += BATCH) {
-      const chunk = plan.toUpsert.slice(i, i + BATCH);
+    for (let i = 0; i < plan.toUpsert.length; i += 32) {
       const loaded = await Promise.all(
-        chunk.map(async (relPath) => {
+        plan.toUpsert.slice(i, i + 32).map(async (relPath) => {
           const absPath = path.join(mount.root_path, relPath);
           try {
             const [rawBuf, st] = await Promise.all([fsp.readFile(absPath), fsp.stat(absPath)]);
@@ -155,36 +182,25 @@ export async function commitMountPlan(
         })
       );
       for (const item of loaded) {
-        try {
-          if (item.err) throw item.err;
-          hydratedDocs.push(palace.readDocument(mount.id, item.relPath, item.preloaded!));
-        } catch (err) {
-          if (strictConfidentiality && isPcosError(err) && err.code === 'PCOS_ERR_CONFIDENTIALITY_BLOCK') throw err;
+        if (item.err) {
           skipped.push({
             mount_id: mount.id,
             rel_path: item.relPath,
-            code: isPcosError(err) ? err.code : 'PCOS_ERR_SCHEMA_INVALID',
-            message: err instanceof Error ? err.message : String(err),
+            code: isPcosError(item.err) ? item.err.code : 'PCOS_ERR_SCHEMA_INVALID',
+            message: item.err instanceof Error ? item.err.message : String(item.err),
           });
+        } else {
+          hydrateIntoBatch(palace, mount.id, item.relPath, strictConfidentiality, hydratedDocs, skipped, item.preloaded!);
         }
       }
     }
   } else {
     for (const relPath of plan.toUpsert) {
-      try {
-        hydratedDocs.push(palace.readDocument(mount.id, relPath));
-      } catch (err) {
-        if (strictConfidentiality && isPcosError(err) && err.code === 'PCOS_ERR_CONFIDENTIALITY_BLOCK') throw err;
-        skipped.push({
-          mount_id: mount.id,
-          rel_path: relPath,
-          code: isPcosError(err) ? err.code : 'PCOS_ERR_SCHEMA_INVALID',
-          message: err instanceof Error ? err.message : String(err),
-        });
-      }
+      hydrateIntoBatch(palace, mount.id, relPath, strictConfidentiality, hydratedDocs, skipped);
     }
   }
 
+  let upsertedCount = 0;
   const nowMs = Date.now();
   const useFastFreshSync = Boolean(plan.isFreshMount);
   if (useFastFreshSync) db.sqlite.exec('PRAGMA synchronous = OFF');
@@ -199,6 +215,11 @@ export async function commitMountPlan(
              root_path = excluded.root_path, last_scan_ms = excluded.last_scan_ms`
         )
         .run(mount.id, mount.ring, mount.mode, mount.visibility, mount.root_path, nowMs);
+      if (mountMetaFingerprint !== undefined) {
+        db.sqlite
+          .prepare('INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value')
+          .run(`mount_meta:${mount.id}`, mountMetaFingerprint);
+      }
 
       for (const del of plan.toDelete) {
         db.sqlite.prepare('DELETE FROM docs_fts_u61 WHERE rowid = ?').run(del.rowid);
@@ -207,23 +228,26 @@ export async function commitMountPlan(
       }
       if (plan.mtimeOnly.length > 0) {
         const updateMtime = db.sqlite.prepare('UPDATE documents SET mtime_ms = ?, size_bytes = ? WHERE doc_key = ?');
-        for (const m of plan.mtimeOnly) {
-          updateMtime.run(m.mtime_ms, m.size_bytes, m.doc_key);
-        }
+        for (const m of plan.mtimeOnly) updateMtime.run(m.mtime_ms, m.size_bytes, m.doc_key);
       }
       if (hydratedDocs.length > 0) {
         const stmts = prepareUpsertStatements(db);
         const isFresh = Boolean(plan.isFreshMount);
-        for (const doc of hydratedDocs) upsertHydratedDocument(stmts, doc, isFresh);
+        for (const doc of hydratedDocs) {
+          if (upsertHydratedDocument(stmts, doc, isFresh, skipped)) upsertedCount += 1;
+        }
       }
 
       if (plan.replaceAllDirs) db.sqlite.prepare('DELETE FROM mount_dirs WHERE mount_id = ?').run(mount.id);
       if (plan.deletedDirs && plan.deletedDirs.length > 0) {
         const delDir = db.sqlite.prepare(
-          'DELETE FROM mount_dirs WHERE mount_id = ? AND (rel_dir = ? OR rel_dir LIKE ?)'
+          "DELETE FROM mount_dirs WHERE mount_id = ? AND (rel_dir = ? OR rel_dir LIKE ? ESCAPE '\\')"
         );
         for (const dd of plan.deletedDirs) {
-          if (dd) delDir.run(mount.id, dd, `${dd}/%`);
+          if (dd) {
+            const escaped = dd.replace(/[\\%_]/g, '\\$&');
+            delDir.run(mount.id, dd, `${escaped}/%`);
+          }
         }
       }
       const upsertDir = db.sqlite.prepare(
@@ -235,27 +259,44 @@ export async function commitMountPlan(
     if (useFastFreshSync) db.sqlite.exec('PRAGMA synchronous = NORMAL');
   }
 
-  return { upserted: hydratedDocs.length, deleted: plan.toDelete.length, hashNoop: plan.mtimeOnly.length };
+  return { upserted: upsertedCount, deleted: plan.toDelete.length, hashNoop: plan.mtimeOnly.length };
+}
+
+export function listDocKeysForMount(db: PalaceDb, mountId: string): string[] {
+  const rows = db.sqlite.prepare('SELECT doc_key FROM documents WHERE mount_id = ? ORDER BY doc_key ASC').all(mountId) as { doc_key: string }[];
+  return rows.map((r) => r.doc_key);
+}
+
+export function purgeMount(db: PalaceDb, mountId: string): { deletedDocs: number; deletedDocKeys: string[] } {
+  return db.inTransaction(() => {
+    const docs = db.sqlite.prepare('SELECT rowid, doc_key FROM documents WHERE mount_id = ? ORDER BY doc_key ASC').all(mountId) as {
+      rowid: number;
+      doc_key: string;
+    }[];
+    const delU61 = db.sqlite.prepare('DELETE FROM docs_fts_u61 WHERE rowid = ?');
+    const delTri = db.sqlite.prepare('DELETE FROM docs_fts_tri WHERE rowid = ?');
+    for (const d of docs) {
+      delU61.run(d.rowid);
+      delTri.run(d.rowid);
+    }
+    db.sqlite.prepare('DELETE FROM mounts WHERE mount_id = ?').run(mountId);
+    db.sqlite.prepare('DELETE FROM meta WHERE key = ?').run(`mount_meta:${mountId}`);
+    return { deletedDocs: docs.length, deletedDocKeys: docs.map((d) => d.doc_key) };
+  });
 }
 
 export function purgeRemovedMounts(db: PalaceDb, activeMountIds: Set<string>): number {
   const rows = db.sqlite.prepare('SELECT mount_id FROM mounts').all() as { mount_id: string }[];
   let deleted = 0;
   for (const row of rows) {
-    if (activeMountIds.has(row.mount_id)) continue;
-    db.inTransaction(() => {
-      const docs = db.sqlite
-        .prepare('SELECT rowid FROM documents WHERE mount_id = ?')
-        .all(row.mount_id) as { rowid: number }[];
-      for (const d of docs) {
-        db.sqlite.prepare('DELETE FROM docs_fts_u61 WHERE rowid = ?').run(d.rowid);
-        db.sqlite.prepare('DELETE FROM docs_fts_tri WHERE rowid = ?').run(d.rowid);
-      }
-      db.sqlite.prepare('DELETE FROM mounts WHERE mount_id = ?').run(row.mount_id);
-      deleted += docs.length;
-    });
+    if (!activeMountIds.has(row.mount_id)) deleted += purgeMount(db, row.mount_id).deletedDocs;
   }
   return deleted;
+}
+
+export function loadExistingDirs(db: PalaceDb, mountId: string): Set<string> {
+  const rows = db.sqlite.prepare('SELECT rel_dir FROM mount_dirs WHERE mount_id = ?').all(mountId) as { rel_dir: string }[];
+  return new Set(rows.map((r) => r.rel_dir));
 }
 
 export function loadExistingDocs(db: PalaceDb, mountId: string): Map<string, ExistingDocMeta> {
@@ -265,18 +306,11 @@ export function loadExistingDocs(db: PalaceDb, mountId: string): Map<string, Exi
   return new Map(rows.map((r) => [r.rel_path, r]));
 }
 
-function loadExistingDocsForPaths(
-  db: PalaceDb,
-  mountId: string,
-  relPaths: readonly string[]
-): Map<string, ExistingDocMeta> {
+function loadExistingDocsForPaths(db: PalaceDb, mountId: string, relPaths: readonly string[]): Map<string, ExistingDocMeta> {
   if (relPaths.length === 0) return new Map();
-  const placeholders = relPaths.map(() => '?').join(',');
+  const ph = relPaths.map(() => '?').join(',');
   const rows = db.sqlite
-    .prepare(
-      `SELECT rowid, doc_key, rel_path, mtime_ms, size_bytes, sha256
-       FROM documents WHERE mount_id = ? AND rel_path IN (${placeholders})`
-    )
+    .prepare(`SELECT rowid, doc_key, rel_path, mtime_ms, size_bytes, sha256 FROM documents WHERE mount_id = ? AND rel_path IN (${ph})`)
     .all(mountId, ...relPaths) as unknown as ExistingDocMeta[];
   return new Map(rows.map((r) => [r.rel_path, r]));
 }
@@ -286,9 +320,7 @@ export interface DirtyPathHint {
   readonly relPath: string;
 }
 
-export function groupDirtyHints(
-  hints: readonly DirtyPathHint[] | undefined
-): Map<string, { files: Set<string>; dirs: Set<string> }> {
+export function groupDirtyHints(hints: readonly DirtyPathHint[] | undefined): Map<string, { files: Set<string>; dirs: Set<string> }> {
   const grouped = new Map<string, { files: Set<string>; dirs: Set<string> }>();
   if (!hints) return grouped;
   for (const h of hints) {
@@ -327,23 +359,12 @@ export function collectDeletedCandidatesForDir(
   const dirPrefix = dirRel ? `${dirRel}/` : '';
   for (const existingRel of existingDocs.keys()) {
     if (seenFiles.has(existingRel)) continue;
-    if (dirRel === '') {
-      if (!existingRel.includes('/')) candidates.add(existingRel);
-    } else if (existingRel.startsWith(dirPrefix)) {
-      candidates.add(existingRel);
-    }
+    if (!dirPrefix || existingRel.startsWith(dirPrefix)) candidates.add(existingRel);
   }
 }
 
-export function loadExistingDocsForDirs(
-  db: PalaceDb,
-  mountId: string,
-  dirtyFiles: Set<string>,
-  dirtyDirs: Set<string>
-): Map<string, ExistingDocMeta> {
-  if (dirtyDirs.size === 0 && dirtyFiles.size <= 200) {
-    return loadExistingDocsForPaths(db, mountId, [...dirtyFiles]);
-  }
+export function loadExistingDocsForDirs(db: PalaceDb, mountId: string, dirtyFiles: Set<string>, dirtyDirs: Set<string>): Map<string, ExistingDocMeta> {
+  if (dirtyDirs.size === 0 && dirtyFiles.size <= 200) return loadExistingDocsForPaths(db, mountId, [...dirtyFiles]);
   if (!dirtyDirs.has('') && dirtyDirs.size <= 20) {
     const clauses: string[] = [];
     const params: string[] = [mountId];
@@ -354,15 +375,11 @@ export function loadExistingDocsForDirs(
       params.push(`${clean}/%`);
     }
     if (dirtyFiles.size > 0 && dirtyFiles.size <= 200) {
-      const ph = [...dirtyFiles].map(() => '?').join(',');
-      clauses.push(`rel_path IN (${ph})`);
+      clauses.push(`rel_path IN (${[...dirtyFiles].map(() => '?').join(',')})`);
       params.push(...dirtyFiles);
     }
     const rows = db.sqlite
-      .prepare(
-        `SELECT rowid, doc_key, rel_path, mtime_ms, size_bytes, sha256
-         FROM documents WHERE mount_id = ? AND (${clauses.join(' OR ')})`
-      )
+      .prepare(`SELECT rowid, doc_key, rel_path, mtime_ms, size_bytes, sha256 FROM documents WHERE mount_id = ? AND (${clauses.join(' OR ')})`)
       .all(...params) as unknown as ExistingDocMeta[];
     return new Map(rows.map((r) => [r.rel_path, r]));
   }

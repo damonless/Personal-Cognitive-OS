@@ -16,8 +16,10 @@ export {
   captureWriteSnapshot,
   getWriteSnapshot,
   listWriteSnapshots,
+  purgeMountTelemetry,
   rollbackFromSnapshot,
   type CaptureSnapshotInput,
+  type PurgeMountTelemetryResult,
   type SnapshotOpType,
   type WriteSnapshotRecord,
 } from './snapshots.js';
