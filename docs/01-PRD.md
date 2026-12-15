@@ -3,8 +3,8 @@ id: pcos-doc-01-prd
 type: prd
 title: Personal Cognitive OS（PCOS）旗舰级产品需求文档
 status: active
-updated: 2026-12-02
-summary: 冻结 PCOS v1.2 基线：双平面、Ring 0~3、13 宫区、有环与双脑图书管理员工作流、5 态演化、多后端资产路由及 Q1~Q10/H1~H12 拍板结论。
+updated: 2026-12-15
+summary: 冻结 PCOS v1.3 基线（含 ADR-0001 双模单仓多环与业务胶囊架构）：双平面、Ring 0~3、13 宫区、有环与双脑图书管理员工作流、5 态演化、多后端资产路由及 Q1~Q10/H1~H12 拍板结论。
 tags:
   - prd
   - pcos
@@ -12,14 +12,15 @@ tags:
   - memory-palace
   - evokernel-v2
   - roadmap
-  - frozen-v1-2
+  - frozen-v1-3
+  - adr-0001
 visibility: personal
 editable: human-owned
 ---
 
 # 01 — Personal Cognitive OS（PCOS）旗舰级产品需求文档（PRD）
 
-> **文档状态**：`Phase 1 已冻结（v1.2 · Frozen · Q1–Q10 与 H1–H12 全部拍板）` — 本 PRD 于 `2026-12-02` 冻结为研发唯一需求真源（SSOT）。
+> **文档状态**：`Phase 1 已冻结（v1.3 · Frozen · 含 ADR-0001 反向回流修订 · Q1–Q10 与 H1–H12 全部拍板）` — 本 PRD 原于 `2026-12-02` 冻结 v1.2，并于 `2026-12-15` 经 [`adr/ADR-0001-single-repo-multi-ring.md`](adr/ADR-0001-single-repo-multi-ring.md) `caused_by` 反向回流修订为 v1.3（唯一需求真源 SSOT）。
 > **工程铁律**：下游 [`02-ARCHITECTURE.md`](02-ARCHITECTURE.md) ~ `06-TEST-AND-ACCEPTANCE.md` 及 [`07-DEVELOPMENT-PLAN.md`](07-DEVELOPMENT-PLAN.md) 严格按本冻结基线推进；任何因物理或架构限制倒逼修改本 PRD 的变更，必须经 ADR `caused_by` 反向回流协议并获用户签字。
 > **事实基线**：本文件引用的全部本地路径、代码行数与痛点均经本机实盘核验 `[置信度: HIGH (≥80%)]`，零虚构路径，详见 [`00-USER-PROFILE-AND-PREFERENCES.md`](00-USER-PROFILE-AND-PREFERENCES.md)。
 
@@ -68,7 +69,7 @@ editable: human-owned
 | 维度 | 必须穿越的现实变迁 | PCOS 的架构级保证（非口号） |
 | :--- | :--- | :--- |
 | **跨设备 / 换电脑** | Windows ↔ macOS/Linux，盘符与外置存储变化 | 宫殿根 `palace.yaml`（Git 跟踪）仅存逻辑槽位与多后端 `AssetProvider` URI（`local://${ASSETS_ROOT}` / `feishu://` / 个人非密级 `gdrive://`）；本机绝对路径隔离在 `.pcos/local.yaml`（Git 忽略）。新机 clone 后 1 条绑定命令全量恢复。 |
-| **跨雇主 / 换工作** | 离职交接、客户密级隔离、行业切换 | 个人终身主宫殿（`Ring 0`）严禁落盘雇主密级；雇主知识库（如 `${EMPLOYER_KB_ROOT}` `employer-kb`）作为 `Ring 2 Pack` 挂载，雇主冷资产硬锁 `local://${ASSETS_ROOT}` / `feishu://`。换工作执行 `pcos unmount` 物理卸载，零机密残留、个人方法论 100% 带走。 |
+| **跨雇主 / 换工作** | 离职交接、客户密级隔离、行业切换 | 个人终身主宫殿（`Ring 0`）严禁落盘雇主密级；支持双模业务隔离：**外挂独立 Ring 2 Pack**（`pcos unmount` 物理卸载）或 **单仓多环业务胶囊**（`20-Packs/<business-pack>/` + `pcos unmount --purge --delete-files` 整包原子清除），雇主冷资产硬锁 `local://${ASSETS_ROOT}` / `feishu://`，零机密残留、个人方法论 100% 带走。 |
 | **跨 AI 模型与宿主** | Antigravity 主力及未来 Claude Code / Codex / Cursor / Windsurf 轮替 | 知识与偏好以纯文本 SSOT 存在，通过 `@pcos/host-sync` 抽象 `HostAdapter`（Phase 2 深度支持 Antigravity，Phase 3 扩展多宿主）、薄 Meta-MCP（`pcos_*`）与 Git `Supersedes` 决策上下文实现换模型零失忆。 |
 | **跨软件与内核代际** | 10 年后 Obsidian 停更或 TS 内核重写为 Rust | `schemas/` 开放契约向后兼容；`.pcos/palace.db` 100% 可从纯文本无损重建。即使整个微内核报废重写，30 年沉淀的 Markdown 资产零损失可读。 |
 | **跨尺度与跨规模扩展** | 从单仓 1 行 bug 修复到宏观产品设计；从 300 篇扩展到 10,000+ 篇 | **尺度上**：宏观（探索/产品/调研/学习）与微观（单仓 Delta Spec/AST 验鲜/Bootstrap SOP）并列一级工作流；**规模上**：单文件增量索引 + `L0 → L1 → L2` 渐进披露维持固定 Token 预算，增长不带来上下文税。 |
@@ -108,9 +109,12 @@ editable: human-owned
 
 ## 3. 系统总架构概念与角色划分
 
-### 3.1 双仓物理边界与双平面拓扑
+### 3.1 双仓物理边界与双平面拓扑（含 ADR-0001 双模部署）
 
-PCOS 严格区分 **OS 引擎源码仓** 与 **用户记忆宫殿数据仓**，通过开放契约（`schemas/`）解耦存储面与执行面：
+PCOS 严格区分 **OS 引擎源码仓** 与 **用户记忆宫殿数据仓**，通过开放契约（`schemas/`）解耦存储面与执行面。数据仓支持两种物理部署形态（**Dual-Mode Deployment**）：
+
+- **模式 A（多仓外挂式，Multi-Repo External Ring 2 Pack）**：`Ring 0` 个人主宫殿与外部 `Ring 2` 领域/雇主库分属独立目录或仓库，通过 `palace.yaml` + `.pcos/local.yaml` 逻辑挂载。
+- **模式 B（单仓多环互斥兄弟根，Single-Repo Multi-Ring Disjoint Sibling Roots）**：同一宫殿仓库内以互斥兄弟根物理分区——`00-Personal/`（`Ring 0` 13 宫区）与 `20-Packs/<pack-id>/`（`Ring 2` 业务胶囊，含专属 `projects/<slug>/`），仅在自研私有领域套件时按需增设 `10-Kits/<kit-id>/`（`Ring 1` 私有覆盖）；OS 内置通用套件始终留在源码仓 `kits/`，**零复制进宫殿**。
 
 ```mermaid
 flowchart TD
@@ -127,11 +131,11 @@ flowchart TD
         FS["存储抽象层：@pcos/palace-fs (Multi-Mount / Auto-Hydration / Schema Adapter / AssetProvider) & @pcos/contracts"]
     end
 
-    subgraph Palace["存储面（Memory Palace Storage Plane · Ring 0 ~ Ring 3）"]
-        R0["Ring 0 Personal Core（独立个人终身 Git 仓 · 13 可见宫区 · palace.yaml）"]
-        R1["Ring 1 Domain Kits（OS 仓 kits/ 或外部通用方法论插件）"]
-        R2["Ring 2 Domain/Employer Packs（可热插拔独立卷，如 ${EMPLOYER_KB_ROOT} employer-kb）"]
-        R3["Ring 3 Workspace Live Instance（各代码仓 .agents/PROFILE.md · PROJECT_STATE · AST 锚点）"]
+    subgraph Palace["存储面（Memory Palace Storage Plane · Dual-Mode Ring 0 ~ Ring 3）"]
+        R0["Ring 0 Personal Core（00-Personal/ 或独立仓根 · 13 可见宫区 · palace.yaml）"]
+        R1["Ring 1 Domain Kits（OS 仓 kits/ 零复制；私有扩展可选 10-Kits/）"]
+        R2["Ring 2 Business Capsules / External Packs（20-Packs/ 或外挂独立卷）"]
+        R3["Ring 3 Workspace Binding & Overlay（代码仓 .agents/PROFILE.md · 业务项目落 20-Packs/projects/ · 个人落 00-Personal/70-Projects/）"]
     end
 
     OBS --> R0
@@ -154,10 +158,10 @@ flowchart TD
 
 | 环级 | 名称与载体 | 典型内容 | 隐私与迁移属性 | 优先级与安全裁决规则 |
 | :--- | :--- | :--- | :--- | :--- |
-| **Ring 0** | **Personal Core（个人终身核心）** | `10-Self/` 偏好与原则、个人跨领域心智模型、通用工程方法、个人探索与学习资产 | 独立个人私有 Git 仓；**绝对禁止**写入雇主代码、客户信息与机密凭证；终身随人迁徙 | **最高安全特权**：Ring 0 声明的安全红线与个人反模式原则，低环（Ring 1–3）**严禁覆写**；但 Ring 0 所有者本人始终保留显式编辑、降级或退役任何 `hard-invariant` 的全权（防僵化，H4-A）。 |
-| **Ring 1** | **Composable Domain Kits（可组合领域套件）** | `kits/software-engineering`、`embedded-power-firmware`、`research-learning`、`deliverable-qa` | 随 OS 仓或插件源分发；只含通用规约、工作流模板与提取/校验微工具，零业务实例参数 | 提供领域默认工作流与规则；业务默认参数可被 Ring 2 / Ring 3 细化。 |
-| **Ring 2** | **Pluggable Domain / Employer Packs（可插拔领域/雇主包）** | 雇主工程库（如 `${EMPLOYER_KB_ROOT}` `employer-kb` 267 篇）、特定行业协议库、合规知识卷 | 物理独立目录/仓库，通过 `palace.yaml` 逻辑槽位 + `.pcos/local.yaml` 本机路径挂载；默认只读（`mode: ro`），支持显式启用受控回写（`mode: gated-rw`，H4-A） | 换工作一键 `pcos unmount` 彻底拔除，Ring 0 零数据残留；`gated-rw` 仅放行白名单路径并强制过写入 Schema 校验器 + Gatekeeper + 回滚快照；领域事实高于 Ring 1 默认模板。 |
-| **Ring 3** | **Workspace Live Instance（项目/代码仓活态实例）** | 单代码仓 `.agents/PROFILE.md`、`PROJECT_STATE.md`、仓内 ADR、AST 锚点记忆（默认落于个人宫殿 `70-Projects/<slug>/memories/`，零污染雇主仓） | 随具体代码仓生命周期存在；规则/插件通过确定性实体镜像 + `--check` 同步（禁跨根软链） | **最高业务实例精度**：项目级事实与硬件参数（如 MCU 型号、寄存器基址）按 `Ring 3 > Ring 2 > Ring 1 > Ring 0` 生效，检索结果必带 `<mount_id>:<id>` 与相对路径溯源。 |
+| **Ring 0** | **Personal Core（个人终身核心）** | `00-Personal/`（或传统独立仓根）下 `10-Self/` 偏好与原则、个人跨领域心智模型、通用工程方法、个人探索/学习与 `70-Projects/<slug>/` | 独立个人私有 Git 仓；**绝对禁止**写入雇主代码、客户信息与机密凭证；终身随人迁徙 | **最高安全特权**：Ring 0 声明的安全红线与个人反模式原则，低环（Ring 1–3）**严禁覆写**；但 Ring 0 所有者本人始终保留显式编辑、降级或退役任何 `hard-invariant` 的全权（防僵化，H4-A）。 |
+| **Ring 1** | **Composable Domain Kits（可组合领域套件）** | OS 仓内置 `kits/software-engineering`、`embedded-power-firmware`、`research-learning`、`deliverable-qa`（零复制进宫殿）；仅自研私有套件时可选 `10-Kits/<kit-id>/` | 随 OS 仓或插件源分发；只含通用规约、工作流模板与提取/校验微工具，零业务实例参数 | 提供领域默认工作流与规则；业务默认参数可被 Ring 2 / Ring 3 细化。 |
+| **Ring 2** | **Pluggable Domain / Employer Packs（可插拔领域/雇主胶囊）** | 外部独立目录（如 `${EMPLOYER_KB_ROOT}` `employer-kb`）或单仓内 `20-Packs/<pack-id>/` 业务胶囊（含专属 `projects/<slug>/`、行业协议库、合规知识卷） | 通过 `palace.yaml` 声明外挂槽位或仓内 `rel_path` 挂载；默认只读（`mode: ro`），支持显式启用受控回写（`mode: gated-rw`，H4-A） | 换工作一键 `pcos unmount`（外挂卸载）或 `pcos unmount --purge --delete-files`（单仓单目录原子清除），Ring 0 零数据残留；`gated-rw` 仅放行白名单路径并强制过写入 Schema 校验器 + Gatekeeper + 回滚快照；领域事实高于 Ring 1 默认模板。 |
+| **Ring 3** | **Workspace Live Instance（工作区绑定与覆盖层）** | 各代码仓 `.agents/PROFILE.md`、`PROJECT_STATE.md`、仓内 ADR、AST 锚点记忆（业务项目落 `20-Packs/<pack-id>/projects/<slug>/`，个人项目落 `00-Personal/70-Projects/<slug>/`，零污染雇主仓） | 随具体代码仓生命周期存在；规则/插件通过确定性实体镜像 + `--check` 同步（禁跨根软链） | **最高业务实例精度**：项目级事实与硬件参数（如 MCU 型号、寄存器基址）按 `Ring 3 > Ring 2 > Ring 1 > Ring 0` 生效，检索结果必带 `<mount_id>:<id>` 与相对路径溯源。 |
 
 #### 冲突裁决可执行机制与跨源唯一寻址
 
@@ -172,10 +176,10 @@ flowchart TD
 
 为防止换电脑后丢失挂载声明，同时避免把本机盘符或大体积二进制提交到 Git，宫殿根目录强制拆分为双轨配置，并采用 **本地唯一主索引 + 多后端 `AssetProvider` URI**：
 
-1. **`palace.yaml`（Git 跟踪，可迁移逻辑契约）**：声明 `schema_version`、启用的 Ring 1 Kits、Ring 2 Pack 逻辑挂载槽位（含 `mode: ro | gated-rw` 与 Read-Time Schema Adapter 规则）以及冷资产逻辑根占位符（`${ASSETS_ROOT}`）与后端白名单策略。**严禁出现绝对路径与密钥。**
+1. **`palace.yaml`（Git 跟踪，唯一可迁移逻辑契约 SSOT）**：声明 `schema_version`、启用的 Ring 1 Kits、Ring 0 逻辑根（支持 `00-Personal/`）、Ring 2 Pack 逻辑挂载槽位（外挂槽位或仓内可移植 `rel_path: 20-Packs/<pack-id>`，含 `mode: ro | gated-rw`、可选 `asset_root_id` 与 Read-Time Schema Adapter 规则）以及冷资产逻辑根占位符（`${ASSETS_ROOT}`）与后端白名单策略。**不引入运行态 `pack.yaml` 分裂真源，严禁出现绝对路径与密钥。**
 2. **`.pcos/local.yaml`（Git 忽略，本机物理绑定）**：仅将逻辑槽位绑定至当前设备的真实路径（如 `employer_kb_path: ${EMPLOYER_KB_ROOT}`、`ASSETS_ROOT: ${ASSETS_ROOT}`）。同目录下物理隔离运行态索引 `.pcos/palace.db`、遥测库 `.pcos/telemetry.db` 与 30 天软删回收站 `.pcos/trash/`。
-3. **多后端 `AssetProvider` URI 路由与密级隔离（Q7 / H3-A）**：
-   - **唯一主索引铁律**：本地 `.pcos/palace.db` 永远是全宫殿唯一主索引；Git 宫殿内仅存 Markdown 摘要卡与 `asset_refs` URI，严禁将大体积二进制载荷穿过 MCP 通道传输。
+3. **多后端 `AssetProvider` URI 路由与 1:1 对称冷资产子库（Q7 / H3-A / ADR-0001）**：
+   - **唯一主索引与 1:1 对称分区铁律**：本地 `.pcos/palace.db` 永远是全宫殿唯一主索引；Git 宫殿内仅存 Markdown 摘要卡与 `asset_refs` URI，严禁将大体积二进制载荷穿过 MCP 通道传输。在单仓多环形态下，`${ASSETS_ROOT}` 采用与宫殿 1:1 对称的子库布局（`${ASSETS_ROOT}/00-Personal/` 对应 `Ring 0`，`${ASSETS_ROOT}/20-Packs/<pack-id>/` 对应业务胶囊，支持按槽位绑定可选 `asset_root_id`）。
    - **雇主/保密资产硬锁定（`visibility: employer`）**：仅允许 `local://${ASSETS_ROOT}/...` 与 `feishu://...` 协议，严禁关联或上传至个人网盘；`@pcos/gatekeeper` 硬拦截跨保密边界引用。
    - **个人非密级大体积资产（`visibility: personal`）**：支持 `local://${ASSETS_ROOT}/...` 与 `gdrive://...`（经 Google Drive Desktop 本地挂载或 `gwscli` 带外传输，绝不经 MCP 传大文件）；**Phase 3** 可选通过 `gwscli` / `drivemcp` 的 `fullText` 接口对个人 `gdrive://` 执行按需二级联邦检索，仅以 L1 摘要形式呈现，不污染本地主索引 `palace.db`。
    - **资产定位收口（H8-A）**：原 `legacy-kb-mcp` 的 `kb_asset_locate` 能力由核心 `AssetProvider` 吸收，通过 `pcos_search` / `pcos_inspect` 统一返回解析后的可用本地路径或外链 URI。
@@ -208,6 +212,7 @@ flowchart TD
 > - **孵化期与跨项目资产**：尚未立项的构想 PRD 放 `30-Product/`，跨项目技术选型与通用架构研究放 `40-Architecture/`。
 > - **正式立项后单项目聚合**：一旦项目正式立项（个人项目或挂钩代码仓），该项目专属的 PRD、Brownfield Delta Spec、ADR 与活态 `PROJECT_STATE.md` **物理聚合在唯一权威位置**（`70-Projects/<slug>/`，或置于代码仓 `docs/` 并在 `70-Projects/<slug>/` 留存同步指针与 `PROJECT_STATE.md`），防止单项目被切碎到 3 个目录导致 Brownfield 迭代与归档困难。
 > - **跨项目一级视角**：`30-Product/` 与 `40-Architecture/` 通过 Core 6 元数据（`type: prd | delta-spec | adr`）由 Obsidian Dataview 与 `pcos_search` 自动渲染跨项目一级总览视图，兼顾人类全局视角与项目物理内聚。
+> - **单向链接不变量（One-Way Link Invariant，ADR-0001）**：**严禁 `Ring 0 → Ring 2` 静态双向链接**（确保 `Ring 2` 卸载或删除后 `Ring 0` 零断链、零雇主符号泄漏）；`Ring 2` 可单向引用 `Ring 0` 通用方法论，跨包联合发现统一经 `pcos_search` / Dataview 动态元数据查询完成。单仓多环形态下，13 宫区整体位于 `00-Personal/` 下，业务项目物理归位 `20-Packs/<pack-id>/projects/<slug>/`。
 > - **50 / 60 / 80 晋升边界**：`50-Research/` 存「有时间与问题边界的实证调查报告」；`60-Learning/` 存「面向个人理解与心智构建的学习过程」；`80-Domains/` 仅存「沉淀后可反复查用的常青客观参考卡与 Ring 2 Pack 桥接卡」。
 
 ### 4.2 Core 6 + Pack 扩展双层 Schema、三级 `editable` 与双兼容机制
@@ -535,6 +540,8 @@ flowchart TD
 - **影响范围**：`palace.yaml`、`00-USER-PROFILE` 迁移目标、Multi-Mount 首批验收场景。
 - `[x] 用户拍板：方案 A（已冻结）`
 
+> **ADR-0001 修订补充（2026-12-15）**：在保留多仓外挂模式 A 为基线的前提下，[`adr/ADR-0001-single-repo-multi-ring.md`](adr/ADR-0001-single-repo-multi-ring.md) 新增支持 **单仓多环互斥兄弟根模式（Mode B）**：允许个人工作区以 `00-Personal/`（`Ring 0`）与 `20-Packs/<pack-id>/`（`Ring 2` 业务胶囊，通过 `palace.yaml` 仓内 `rel_path` 挂载）共处同一宫殿仓，换工作时通过 `pcos unmount --purge --delete-files` 整目录原子清除并严守 `Ring 0 → Ring 2` 静态链接禁用不变量。
+
 #### Q3：新旧 MCP 切换策略（`pcos_*` vs. 现存 `evo_*` 与 `legacy-kb-mcp`）
 
 - **核心矛盾**：本机当前全局 `mcp_config.json` 已注册 `evo-kernel` 与 `legacy-kb-mcp`，一步硬切有工作流中断风险，长期并行又会增加 Agent 工具选择混淆。
@@ -558,6 +565,8 @@ flowchart TD
 - **已否决备选**：方案 B（连同代码记忆一律落 Inbox 阻塞）；方案 C（AI 规则全自动免审晋升）。
 - **影响范围**：`packages/curator`、`packages/gatekeeper`、场景 D 与场景 E。
 - `[x] 用户拍板：方案 A（已冻结）`
+
+> **ADR-0001 修订补充（2026-12-15）**：[`adr/ADR-0001-single-repo-multi-ring.md`](adr/ADR-0001-single-repo-multi-ring.md) 明确 **Gate 1.5 两阶段作用域定界**：当通过 `pcos_propose` 写入 `20-Packs/<pack-id>/` 内项目或业务胶囊时，允许保留业务专属符号与项目上下文；仅当沉淀目标是 `Ring 0`（`00-Personal/80-Domains/`、`00-Personal/90-Capabilities/`、`00-Personal/10-Self/`）或跨场景通用方法论时，Gate 1.5 强制拦截具体型号、业务阈值与雇主符号名。
 
 #### Q6：反巨石化源码单文件行数红线阈值
 
@@ -620,3 +629,7 @@ flowchart TD
 | **H10** | 宿主适配分期与 `git init` 时机（细化 Q8-B） | Phase 2 抽象 `HostAdapter` 并深度实现 Antigravity + Ring 3 实体镜像；`Personal Cognitive OS` 仓库 **`git init` 推迟至 Phase 2 S4** 随 `.githooks/` 同期落地。 | Phase 2 S4, S11 / Phase 3 S17 |
 | **H11** | 零独立后台常驻守护进程 | 严禁常驻后台守护进程；在 MCP 启动/查询及 Antigravity `PreInvocation` hook 中执行 `<5ms` 惰性 `mtime/sha256` 增量检测（会话内可选轻量 `fs.watch`）。 | Phase 2 S6, S11 |
 | **H12** | DAG 向下依赖补边与 EvoKernel 残余模块定性 | 在 [`02-ARCHITECTURE.md`](02-ARCHITECTURE.md) 补充严格无环向下边 `curator -> host-sync`、`mcp-server -> host-sync` 与 `mcp-server -> anchor-ast`；明确将 EvoKernel `mcp/proxy.ts`、`cli/virtualize.ts`、`cli/visualizer.ts` 永久废弃剥离，将 `cli/{bootstrap,audit,score}.ts` 重写为薄 CLI 子命令。 | Phase 1 S1–S2 / Phase 2 S12–S13 |
+
+> **ADR-0001 修订补充（2026-12-15 · 覆盖 H3 / H4）**：
+> - **H3 补充（1:1 对称冷资产子库）**：单仓多环形态下，`${ASSETS_ROOT}` 采用与宫殿兄弟目录 1:1 对称的 `${ASSETS_ROOT}/00-Personal/` 与 `${ASSETS_ROOT}/20-Packs/<pack-id>/` 隔离结构，并在 `palace.yaml` 槽位支持可选 `asset_root_id`，确保业务胶囊卸载时对应冷资产子库可同步物理定位与清理。
+> - **H4 补充（单仓业务胶囊演化与两阶段定界）**：`palace.yaml` 成为单仓多环唯一挂载 SSOT（支持 `rel_path`，不引入运行态 `pack.yaml`）；业务项目落于 `20-Packs/<pack-id>/projects/<slug>/` 并受 `One-Way Link Invariant`（禁止 `Ring 0 → Ring 2` 静态链接）与 Gate 1.5 两阶段作用域约束；`pcos unmount --purge --delete-files` 提供单目录原子卸载能力。

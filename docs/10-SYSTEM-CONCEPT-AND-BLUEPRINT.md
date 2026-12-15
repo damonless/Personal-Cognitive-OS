@@ -3,8 +3,8 @@ id: pcos-doc-10-system-concept-and-blueprint
 type: architecture
 title: Personal Cognitive OS（PCOS）四层生态全景概念与开源蓝图
 status: active
-updated: 2026-12-08
-summary: 敲定 PCOS 四层生态角色边界、可替换性矩阵、外部依赖分层、档案原件库契约与开源母仓预留位蓝图。
+updated: 2026-12-15
+summary: 敲定 PCOS 四层生态角色边界、可替换性矩阵、外部依赖分层、双模单仓多环与 1:1 对称档案原件库契约及开源母仓蓝图。
 tags:
   - concept
   - blueprint
@@ -20,7 +20,7 @@ editable: human-owned
 # 10 — Personal Cognitive OS（PCOS）四层生态全景概念与开源蓝图
 
 > **文档定位**：本文档承接已发布的 PCOS `v1.0.1` 认知微内核（[`01-PRD.md`](01-PRD.md) ~ [`09-REMEDIATION-AND-MIGRATION-PLAN.md`](09-REMEDIATION-AND-MIGRATION-PLAN.md)），正式敲定 **人机工作台 × 认知微内核 × 图书编目加工台 × 不可变档案原件库** 的四层完整生态概念，为后续四阶段渐进补齐与公开开源推广确立唯一蓝图真源。`[置信度: HIGH (≥80%)]`
-> **执行总计划**：分阶段单卡执行细则、量化退出门禁与微内核随行加固清单见 [`plans/0001-ecosystem-workbench-master-plan.md`](plans/0001-ecosystem-workbench-master-plan.md)。
+> **执行总计划**：分阶段单卡执行细则、量化退出门禁与微内核随行加固清单见 [`plans/0001-ecosystem-workbench-master-plan.md`](plans/0001-ecosystem-workbench-master-plan.md)；双模单仓多环与业务胶囊演进见 [`adr/ADR-0001-single-repo-multi-ring.md`](adr/ADR-0001-single-repo-multi-ring.md) 与 [`plans/PLAN-0004-single-repo-multi-ring.md`](plans/PLAN-0004-single-repo-multi-ring.md)。
 
 ---
 
@@ -31,23 +31,23 @@ PCOS 的完整形态不再止步于「纯文本宫殿 + 微内核」，而是由
 ```mermaid
 flowchart TD
     subgraph Layer1["Layer 1 · 人机交互工作台（Surfaces）"]
-        OBS["Obsidian 原生工作台<br/>4 核心插件 + Bases / Canvas / Properties / CSS Snippets"]
-        AI["AI 宿主（Meta-MCP pcos_* / CLI pcos）<br/>L0 -> L1 -> L2 渐进披露与多模态精读"]
+        OBS["Obsidian 原生工作台 · 4 核心插件 + Bases / Canvas / Properties / CSS Snippets"]
+        AI["AI 宿主（Meta-MCP pcos_* / CLI pcos）· L0 -> L1 -> L2 渐进披露与多模态精读"]
     end
 
     subgraph Layer2["Layer 2 · 认知治理微内核（@pcos/* · 11-Package DAG 冻结）"]
-        KERNEL["contracts / palace-fs / telemetry / index-engine / anchor-ast / gatekeeper<br/>runtime-exec / host-sync / curator / mcp-server / cli"]
-        DBS[".pcos/palace.db（可重建索引）<br/>.pcos/telemetry.db（审计与 1 秒撤销）"]
+        KERNEL["contracts / palace-fs / telemetry / index-engine / anchor-ast / gatekeeper / runtime-exec / host-sync / curator / mcp-server / cli"]
+        DBS[".pcos/palace.db（可重建索引） · .pcos/telemetry.db（审计与 1 秒撤销）"]
         KERNEL --- DBS
     end
 
-    subgraph Layer3["Layer 3 · 记忆宫殿与编目加工平面（Palace & Workbench）"]
-        PALACE["记忆宫殿纯文本真源（${PALACE_ROOT} · Git）<br/>Ring 0 ~ Ring 3 · 13 可见宫区 · Core 6 Frontmatter"]
-        WORKBENCH["图书编目加工台（integrations/cataloging-workbench/）<br/>L1 轻量 CPU 提取 + L2 多模态兜底 + 4 行编目单"]
+    subgraph Layer3["Layer 3 · 记忆宫殿与编目加工平面（Dual-Mode Palace & Workbench）"]
+        PALACE["记忆宫殿纯文本真源（${PALACE_ROOT} · Git）· Mode A 多仓外挂 / Mode B 单仓多环（00-Personal/ + 20-Packs/）"]
+        WORKBENCH["图书编目加工台（integrations/cataloging-workbench/）· L1 轻量 CPU 提取 + L2 多模态兜底 + 4 行编目单"]
     end
 
-    subgraph Layer4["Layer 4 · 不可变档案原件库（Immutable Archive · Git 外）"]
-        ASSETS["档案原件库（${ASSETS_ROOT} · 与宫殿兄弟并列）<br/>8 语义分区 + manifest.yaml SHA-256 + 入库即锁定"]
+    subgraph Layer4["Layer 4 · 不可变档案原件库（Immutable Archive · Git 外 1:1 对称子库）"]
+        ASSETS["档案原件库（${ASSETS_ROOT} · 00-Personal/ + 20-Packs/ 对称分区）· 8 语义分区 + manifest.yaml SHA-256"]
     end
 
     OBS <-->|"Markdown / YAML / 双链 / Bases"| PALACE
@@ -66,14 +66,14 @@ flowchart TD
 
 ```mermaid
 flowchart LR
-    RAW["外部原始资料<br/>PDF / Office / 图纸 / 波形"] --> INTAKE["投递入口<br/>${ASSETS_ROOT}/00-Intake/<br/>或 05-Inbox/incoming/"]
-    INTAKE --> EXTRACT["编目加工台提取<br/>L1 轻量默认 / L2 多模态兜底"]
-    EXTRACT --> LOCK["原件入库即锁定<br/>归入 10~60 语义分区<br/>计算 SHA-256 写 manifest.yaml"]
-    EXTRACT --> DRAFT["生成精炼 Markdown 卡片<br/>Core 6 + asset_refs + 摘要"]
+    RAW["外部原始资料（PDF / Office / 图纸 / 波形）"] --> INTAKE["投递入口（${ASSETS_ROOT}/00-Intake/ 或 05-Inbox/incoming/）"]
+    INTAKE --> EXTRACT["编目加工台提取（L1 轻量默认 / L2 多模态兜底）"]
+    EXTRACT --> LOCK["原件入库即锁定（归入 10~60 语义分区 · SHA-256 写 manifest.yaml）"]
+    EXTRACT --> DRAFT["生成精炼 Markdown 卡片（Core 6 + asset_refs + 摘要）"]
     LOCK --> DRAFT
-    DRAFT --> INGEST["pcos ingest 四行编目单<br/>Gatekeeper 校验 + 人工/自动确认"]
-    INGEST --> PALACE["写入目标宫区<br/>palace.db <5ms 增量入索"]
-    PALACE --> CONSUME["Obsidian 图谱/Bases 浏览<br/>AI L0 -> L1 -> L2 按需检索"]
+    DRAFT --> INGEST["pcos ingest 四行编目单（Gatekeeper 校验 + 人工/自动确认）"]
+    INGEST --> PALACE["写入目标宫区（palace.db 5ms 内增量入索）"]
+    PALACE --> CONSUME["Obsidian 图谱/Bases 浏览 · AI L0 -> L1 -> L2 按需检索"]
 ```
 
 ---
@@ -87,9 +87,9 @@ flowchart LR
 | **Layer 1** | Obsidian 工作台（`integrations/obsidian/`） | 人类读写、可视化导航、模板创建、图谱/画布/Bases 浏览与 Git 同步 | Markdown、Core 6 YAML、Wikilinks、`.base`、`.canvas`、CSS Snippets | 禁止将私有插件状态作为唯一真源；禁止提交 `.obsidian/graph.json` 噪音 | 任何支持 Markdown + YAML 的编辑器均可无损接管全部宫殿文档 |
 | **Layer 1** | AI 宿主（Meta-MCP / CLI） | `L0→L1→L2` 渐进检索、对话沉淀、偏好同步与复杂原件多模态兜底精读 | `pcos_*` 5 工具、`pcos` CLI、`HostAdapter` 标记块 | 禁止跳过 Gatekeeper 直写常青区；禁止向上下文倾倒原始二进制或全文 | 切换任意 AI 模型/客户端仅需适配薄 `HostAdapter` 或标准 MCP |
 | **Layer 2** | 认知微内核（`packages/*`） | 多源挂载、双 FTS5 增量索引、AST 锚点验鲜、防毒化门禁、微工具沙盒与体检 | `schemas/*.schema.json`、11 包 5 层 29 边 DAG | **严禁引入第三方运行时 npm 依赖**；严禁内置重量级 PDF/OCR 解析器或重型 WebUI | `.pcos/palace.db` 100% 可重建；内核整体换语言重写零损伤知识资产 |
-| **Layer 3** | 记忆宫殿（`${PALACE_ROOT}`） | 13 可见宫区纯文本知识真源、单项目 `PROJECT_STATE.md` 唯一活态 SSOT | Core 6 Frontmatter、`palace.yaml` + `.pcos/local.yaml` | 禁止入库 >2MB 二进制原件；禁止在外部目录并行维护第二份活态项目状态 | 纯文本 + Git 跨平台开放存储，天然脱离任何商业 SaaS 锁定 |
+| **Layer 3** | 记忆宫殿（`${PALACE_ROOT}`） | 双模 Ring 0–3 纯文本真源（`00-Personal/` 13 宫区 + `20-Packs/<pack-id>/` 业务胶囊或外挂卷）、单项目 `PROJECT_STATE.md` 唯一活态 SSOT | Core 6 Frontmatter、`palace.yaml`（唯一挂载 SSOT，支持 `rel_path`）+ `.pcos/local.yaml` | 禁止入库 >2MB 二进制原件；禁止 `Ring 0 → Ring 2` 静态双向链接；禁止在外部目录并行维护第二份活态项目状态 | 纯文本 + Git 跨平台开放存储，天然脱离任何商业 SaaS 锁定 |
 | **Layer 3** | 图书编目加工台（`integrations/cataloging-workbench/`） | 异构资料提取、原件 SHA-256 锁定、摘要与结构化卡片草拟、`pcos ingest` 串联 | `pyproject.toml`、`manifest.yaml`、`pcos ingest` CLI | 禁止直接绕过微内核修改 `.pcos/*.db`；禁止相对路径跨层直引 `packages/*/src/` | 提取后端（L1/L2/L3）可独立热插拔升级，不影响既有 Markdown 与内核 |
-| **Layer 4** | 档案原件库（`${ASSETS_ROOT}`） | 独立于 Git 的大体积冷资产不可变存档与哈希溯源 | 8 语义分区、`manifest.yaml`（SHA-256）、`local://${ASSETS_ROOT}/...` | 禁止入库编译器/IDE 安装包与临时构建缓存；定稿原件禁止原地改名或覆盖 | 仅需同步目录并在新机器 `.pcos/local.yaml` 重绑 `ASSETS_ROOT` 即可全量恢复 |
+| **Layer 4** | 档案原件库（`${ASSETS_ROOT}`） | 独立于 Git 的大体积冷资产不可变存档与哈希溯源（与宫殿 `00-Personal/` + `20-Packs/<pack-id>/` 1:1 对称分区） | 8 语义分区、`manifest.yaml`（SHA-256）、`local://${ASSETS_ROOT}/...`、可选 `asset_root_id` | 禁止入库编译器/IDE 安装包与临时构建缓存；定稿原件禁止原地改名或覆盖 | 仅需同步目录并在新机器 `.pcos/local.yaml` 重绑 `ASSETS_ROOT` 即可全量恢复 |
 
 ---
 
@@ -135,7 +135,7 @@ Obsidian 定位为人类唯一旗舰阅读与交互工作台，遵循 **「极�
 
 ## 5. 不可变档案原件库契约（`assets-template/` · `${ASSETS_ROOT}`）
 
-1. **物理落点**：与记忆宫殿目录兄弟并列、位于 Git 仓库之外，通用配置一律抽象为 `${ASSETS_ROOT}` 并通过 `.pcos/local.yaml` 绑定至本机目录。
+1. **物理落点与 1:1 对称子库（ADR-0001）**：与记忆宫殿目录兄弟并列、位于 Git 仓库之外，通用配置一律抽象为 `${ASSETS_ROOT}` 并通过 `.pcos/local.yaml` 绑定至本机目录。在单仓多环形态下，`${ASSETS_ROOT}` 采用与宫殿互斥兄弟根 1:1 对称的子库布局——`${ASSETS_ROOT}/00-Personal/`（对应 `Ring 0`）与 `${ASSETS_ROOT}/20-Packs/<pack-id>/`（对应 `Ring 2` 业务胶囊，支持在 `palace.yaml` 槽位声明可选 `asset_root_id`），每个子库内部遵循同一套 8 分区语义分层。
 2. **8 分区语义分层**：
    - `00-Intake/`（待编目暂存区）
    - `10-Documents/`（规范、合同、白皮书、长篇 PDF/Office）
@@ -192,6 +192,6 @@ Personal Cognitive OS/
 | **EC-02** | 公开仓脱敏与推广节奏 | 单列 Phase 4 清理 33 份既有追踪文件、泛化 `palace-template/` 并焕新公众版 `README.md`；即日起所有新建文件与改动 100% 通用脱敏 | **Phase 0 严守 · Phase 4（`E4-A` ~ `E4-B`）** |
 | **EC-03** | Obsidian 补齐边界 | 锁定 4 核心插件 + `v1.15.1` 原生能力；关 3 个冲突核心插件；修 12 份模板；忽略运行态 `.obsidian/graph.json`；经 `integrations/obsidian/` 引入外部 Skills 配方 | **Phase 1（`E1-B`）** |
 | **EC-04** | 宫殿精细化与 SSOT 归口 | `70-Projects/<slug>/PROJECT_STATE.md` 唯一活态 SSOT；48 篇云表快照分层治理；保留 123 篇 `auto-*` ID；活跃孤点 `<10%`、232 篇脏摘要清零、精准修 6 篇 `\n`（护 2 篇串口协议）与标签收敛 | **Phase 2（`E2-B` ~ `E2-C`）** |
-| **EC-05** | 档案原件库定位与骨架 | 与宫殿兄弟并列（`${ASSETS_ROOT}`）；8 分区语义分层 + `manifest.yaml` SHA-256 + 入库即锁定不可变制；迁入有效桌面冷资产（排除安装包）并修全量 `local://` 与 `file:///` 断链 | **Phase 3A（`E3-B`）** |
+| **EC-05** | 档案原件库定位与骨架 | 与宫殿兄弟并列（`${ASSETS_ROOT}`），单仓多环下按 `00-Personal/` + `20-Packs/<pack-id>/` 1:1 对称子库隔离并支持可选 `asset_root_id`；8 分区语义分层 + `manifest.yaml` SHA-256 + 入库即锁定不可变制；迁入有效桌面冷资产（排除安装包）并修全量 `local://` 与 `file:///` 断链（参见 [`ADR-0001`](adr/ADR-0001-single-repo-multi-ring.md) / [`PLAN-0004`](plans/PLAN-0004-single-repo-multi-ring.md)） | **Phase 3A（`E3-B`）· ADR-0001 扩展** |
 | **EC-06** | 编目加工台与依赖标准 | L1 轻量 CPU 提取（`MarkItDown` + `pymupdf`/`pdfplumber` + `openpyxl`/`xlrd` + 泛化 CAD 解析）+ L2 宿主原生多模态 `read_file` 兜底；`Docling`/`MinerU` 作 `Optional Profile`；`uv` + `pyproject.toml`/`uv.lock` 为主力并附镜像与 `venv+pip` 回退 | **Phase 3B（`E3-C`）** |
 | **EC-07** | 微内核 5 项顺带小加固 | 按所属阶段随行落地：`yaml.ts:278` Level-2 空键修复（P1）、`@pcos/anchor-ast` C# 提取器 + `branch` 锚点感知（P2）、`link-index.ts` `asset_refs_json` 盘面校验 + `ingest.ts` 中文空 ID 修复与加工台串联（P3） | **P1（`E1-A`）· P2（`E2-A`）· P3（`E3-A`）** |

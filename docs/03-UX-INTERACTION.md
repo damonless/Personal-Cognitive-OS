@@ -3,8 +3,8 @@ id: pcos-doc-03-ux-interaction
 type: ux-spec
 title: Personal Cognitive OS（PCOS）用户交互与体验设计规范
 status: active
-updated: 2026-12-02
-summary: 冻结人类工作台（Obsidian/CLI）与 AI 交互面（Meta-MCP/Librarian/5 态演化/偏好回执）完整交互契约。
+updated: 2026-12-15
+summary: 冻结人类工作台（Obsidian 单仓多环兄弟根/CLI）与 AI 交互面（Meta-MCP/Librarian/5 态演化/Pack 偏好隔离/偏好回执）完整交互契约。
 tags:
   - ux
   - interaction
@@ -19,8 +19,8 @@ editable: human-owned
 
 # 03 — 用户交互与体验设计规范
 
-> **文档状态**：`Phase 1 已冻结（v1.0 · Frozen · 对齐 PRD v1.2 & 02-ARCHITECTURE）`
-> **上游基线**：[`00-USER-PROFILE-AND-PREFERENCES.md`](00-USER-PROFILE-AND-PREFERENCES.md)、[`01-PRD.md`](01-PRD.md)（v1.2 Frozen）、[`02-ARCHITECTURE.md`](02-ARCHITECTURE.md)
+> **文档状态**：`Phase 1 已冻结（v1.1 · 2026-12-15 · 对齐 ADR-0001 & PLAN-0004）`
+> **上游基线**：[`00-USER-PROFILE-AND-PREFERENCES.md`](00-USER-PROFILE-AND-PREFERENCES.md)、[`01-PRD.md`](01-PRD.md)（v1.3 Frozen）、[`02-ARCHITECTURE.md`](02-ARCHITECTURE.md)、[`adr/ADR-0001-single-repo-multi-ring.md`](adr/ADR-0001-single-repo-multi-ring.md)、[`plans/PLAN-0004-single-repo-multi-ring.md`](plans/PLAN-0004-single-repo-multi-ring.md)
 
 ---
 
@@ -36,11 +36,13 @@ editable: human-owned
 
 ## 2. 人类工作台交互：Obsidian 视图与日常心流
 
-### 2.1 13 个可见宫区的文件树视觉节奏
+### 2.1 单仓多环互斥兄弟根与 13 个可见宫区节奏
 
-宫殿根目录 [`../palace-template/palace.yaml`](../palace-template/palace.yaml) 对人类呈 6 组正交节律，`.pcos/` 与 `.obsidian/` 隐藏运行态文件，零知识文档进入点目录：
+宫殿根目录 [`../palace-template/palace.yaml`](../palace-template/palace.yaml) 支持两种物理布局，`.pcos/` 与 `.obsidian/` 隐藏运行态文件，零知识文档进入点目录：
+- **单仓多环互斥兄弟根模式（`ADR-0001`，推荐）**：设置 `owner_root_rel_path: "00-Personal"`，Ring 0 个人宫区（13 个可见目录）与 `20-Packs/<pack-id>/`（业务胶囊，含 `projects/`、`tools/`、`templates/`、`inbox/`、`archive/`）及可选 `10-Kits/` 互为平级兄弟目录；
+- **经典扁平开源模式**：`owner_root_rel_path: ""`，13 个可见目录直接位于 `${PALACE_ROOT}` 根目录。
 
-| 认知分组 | 可见宫区 | Obsidian 浏览定位 | 默认读写属性 |
+| 认知分组 | 可见宫区（`00-Personal/` 下） | Obsidian 浏览定位 | 默认读写属性 |
 | :--- | :--- | :--- | :--- |
 | **导航与缓冲** | `00-Atlas/`、`05-Inbox/` | 启动大厅、全景仪表盘与唯一隔离缓冲池（含 `05-Inbox/incoming/`） | `00` 人类+`generated` MOC；`05` 零摩擦写入 |
 | **自我与探索** | `10-Self/`、`20-Exploration/` | 用户画像/偏好/原则与苏格拉底式发散证伪区 | `human-owned` 主导（偏好除外） |
@@ -49,9 +51,9 @@ editable: human-owned
 | **工程与领域** | `70-Projects/`、`80-Domains/` | 单项目唯一物理枢纽（含 `PROJECT_STATE.md` / `memories/`）与常青参考卡 | `70` 项目内聚；`80` 经 Curator 审阅晋升 |
 | **能力与归档** | `90-Capabilities/`、`95-Templates/`、`99-Archive/` | 个人规则/技能/微工具、Core 6 标准模板与只追加冷归档 | `90` 经 Gatekeeper；`99` 只追加不篡改 |
 
-### 2.2 `00-Atlas/Home.md` 首页四宫格布局契约
+### 2.2 `00-Personal/00-Atlas/Home.md` 首页四宫格与单向链接不变量
 
-`00-Atlas/Home.md` 作为人类打开 Obsidian 后的首屏入口，采用静态引导区 + 4 个 Dataview 动态查询块（零后台守护进程，随 Obsidian 视图刷新）：
+`00-Personal/00-Atlas/Home.md`（经典模式为 `00-Atlas/Home.md`）作为 Obsidian **Bookmarks** 固定首屏入口，采用静态引导区 + 4 个 Dataview / Obsidian Bases 动态元数据查询块（零后台守护进程）。**单向链接不变量（One-Way Link Invariant）**：严禁从 `Ring 0`（`00-Personal/`）静态双链 `[[...]]` 指向 `Ring 2`（`20-Packs/<pack-id>/`），所有跨环聚合必须通过 Dataview/Bases 动态元数据查询完成：
 
 ```markdown
 ## 1. 活跃挂载与系统状态（Ring 0 ~ Ring 3）
@@ -102,11 +104,14 @@ LIMIT 15
   SORT updated DESC
   ```
 
-### 2.4 Templater 触发流与每周 5 分钟抗熵增仪式
+### 2.4 Templater `folder_templates` 流、`apply-obsidian-preset.mjs` 与每周 5 分钟仪式
 
-1. **Templater 一键新建**：用户使用 `Alt+N` 调用 `95-Templates/` 对应模板，自动填入 Core 6（`id` ULID、`type`、`status: draft`、`updated`、`summary` 占位、`editable: human-owned`）。
-2. **无头手写直通**：用户直接 `Ctrl+N` 粘贴草稿时零阻塞，索引器经 Auto-Hydration 自动赋予 `status: inbox` 与首段摘要。
-3. **每周 5 分钟周回顾 SOP**：① 处理 `05-Inbox/` 待审卡片（`Approve / Edit / Merge / Reject`）；② 审阅 `>180 天` 零召回衰变清单（`Keep / Retire / Downgrade`）；③ 执行 `pcos doctor` 确认零断链与零过期代码锚点。
+1. **预设一键同步（`apply-obsidian-preset.mjs`）**：读取 `palace.yaml` 的 `owner_root_rel_path` 与 `mounts[]`，幂等生成 `.obsidian/` 的 Bookmarks（置顶 `00-Personal/00-Atlas/Home.md`）、忽略目录及 Templater `folder_templates` 映射。
+2. **Templater 分层触发流**：
+   - 个人 `Alt+N`：调用 `00-Personal/95-Templates/`（经典模式为 `95-Templates/`）对应模板，自动填入 Core 6（`id` ULID、`type`、`status: draft`、`updated`、`summary` 占位、`editable: human-owned`）；
+   - 业务 Pack 自动匹配：在 `20-Packs/<pack-id>/` 下新建笔记时，通过 Templater `folder_templates` 自动应用 `20-Packs/<pack-id>/templates/` 专属模板（预填 `visibility: employer` 与对应字段）。
+3. **无头手写直通**：用户直接 `Ctrl+N` 粘贴草稿时零阻塞，索引器经 Auto-Hydration 自动赋予 `status: inbox` 与首段摘要。
+4. **每周 5 分钟周回顾 SOP**：① 处理 `05-Inbox/` 待审卡片（`Approve / Edit / Merge / Reject`）；② 审阅 `>180 天` 零召回衰变清单（`Keep / Retire / Downgrade`）；③ 执行 `pcos doctor` 确认零断链、零 `cross_ring_dependency` 越界静态链与零过期代码锚点。
 
 ---
 
@@ -155,7 +160,7 @@ LIMIT 15
 | :--- | :--- | :--- | :--- |
 | **C1 深度调研** | 调研命题 + 时间盒 | 区分一手实证与二手资料 → 核心结论标置信度（`HIGH/MID/LOW/UNKNOWN`）→ 列明反例与失效边界 | `50-Research/`（常青结论提炼入 `80-Domains/`） |
 | **C2 系统学习** | 新领域或著作 | 绘制概念依赖 DAG → 费曼输出重写 → 设计边界反例自测真懂 | `60-Learning/`（内化模型入 `80-Domains/` / `10-Self/`） |
-| **C3 新仓 Bootstrap** | `pcos bootstrap` | ① 识别项目绑定 Ring 1 Kit → ② 生成 `.agents/PROFILE.md` → ③ 实体镜像 + `--check` → ④ 建 `70-Projects/<slug>/PROJECT_STATE.md` → ⑤ 装配 `.githooks/` | 目标仓 `.agents/` + 个人宫殿 `70-Projects/<slug>/` |
+| **C3 新仓 Bootstrap** | `pcos bootstrap --mount <id>` | ① 识别项目绑定 Ring 1 Kit 与目标挂载卷（写入 `repo_ids`） → ② 生成 `.agents/PROFILE.md` → ③ 实体镜像 + `--check` → ④ 建 `projects/<slug>/PROJECT_STATE.md`（或 `70-Projects/<slug>/`） → ⑤ 装配 `.githooks/` | 目标仓 `.agents/` + 目标挂载 `projects/<slug>/` |
 
 ---
 
@@ -163,10 +168,12 @@ LIMIT 15
 
 ### 4.1 对话偏好捕获：1 行回执、1 秒撤销与三选一冲突裁决（Q4-A / H4-A）
 
-1. **明确指令即时写入**：识别中英文明确指令（“以后统一用…”、“不要再…”、“always prefer…”、“never use…”），立即写入 `10-Self/`、经 `HostAdapter` 更新宿主（Antigravity `GEMINI.md` 的 `<!-- PCOS-MANAGED-BEGIN --> ... <!-- PCOS-MANAGED-END -->` 托管块），并在回复末尾附 **1 行回执**：
-   ```text
-   ⚙️ 偏好已同步 [10-Self/<file>.md → Antigravity]：<偏好摘要>（撤销：回复“撤销偏好”或运行 pcos undo-pref <undo_id>）
-   ```
+1. **明确指令即时写入与 Pack 偏好隔离**：识别中英文明确指令（“以后统一用…”、“不要再…”、“always prefer…”、“never use…”）：
+   - **Ring 0 个人偏好**：立即写入 `10-Self/`、经 `HostAdapter` 更新全局宿主（Antigravity `GEMINI.md` 的 `<!-- PCOS-MANAGED-BEGIN --> ... <!-- PCOS-MANAGED-END -->` 托管块），并在回复末尾附 **1 行回执**：
+     ```text
+     ⚙️ 偏好已同步 [10-Self/<file>.md → Antigravity]：<偏好摘要>（撤销：回复“撤销偏好”或运行 pcos undo-pref <undo_id>）
+     ```
+   - **Pack 作用域偏好隔离（如 `pref-employer-tracker`）**：凡涉及 Ring 2/3 雇主或业务工作流的偏好，严格限定写入对应 Pack 挂载或仓级规则，**严禁同步进入全局宿主托管文件（如 `GEMINI.md`）或 Ring 0 `10-Self/`**。
 2. **模糊推测先问后写**：语义存在歧义时（如“这里代码有点乱”），仅在末尾追加 1 句确认提问，绝不私自修改 `10-Self/`。
 3. **1 秒撤销**：用户回复“撤销偏好”或执行 `pcos undo-pref [undo_id]`，内核读取 `.pcos/telemetry.db` `pref_history` 链表，在 **≤ 1 s** 内恢复 `10-Self/` 与宿主配置文件。
 4. **偏好冲突三选一裁决（3-Way Prompt）**：当新偏好与既有偏好冲突（或涉及 Ring 0 所有者修改 `hard-invariant`）时，暂停写入并展示：
@@ -181,7 +188,8 @@ LIMIT 15
 
 - **入口 1（对话投喂）**：用户粘贴文本、URL 或本地路径；PDF/Office 由 Ring 1 Extractor（`pcos_run`）或原生多模态 `read_file` 提取。
 - **入口 2（投递箱 `<5ms` 提示）**：用户将文件拖入 `05-Inbox/incoming/`，Antigravity `PreInvocation` hook 在会话开场顶部输出 1 行提示：`📥 检测到 05-Inbox/incoming/ 有 N 份待编目资料，回复“编目”或运行 pcos ingest 启动整理。`
-- **入口 3（CLI 投喂）**：`pcos ingest <path>`（支持 `--auto` 跳过确认直达上架，仍保留写前快照与 30 天回收站）。
+- **入口 3（CLI 投喂）**：`pcos ingest <path>`（支持 `--zone <zone>`、`--rel-path <rel>`、`--project-slug <slug>` 精准落盘，以及 `--auto` 跳过确认直达上架，仍保留写前快照与 30 天回收站）。
+- **Meta-MCP 路由（`pcos_propose`）**：支持显式指定 `target_rel_path` / `target_zone`，或传入 `repo_id` 由 `mount-routing.ts` 自动路由至对应业务 Pack 挂载卷。
 
 **单篇人类投喂标准 4 行编目单（默认展示，1 行确认即可上架）**：
 
@@ -202,7 +210,7 @@ LIMIT 15
 | **`create`** | `pcos_propose` | SHA-256 去重 + Gatekeeper 全管线 | 新建前若命中高度相似卡，优先提示转为 `update` 或 `supersede` |
 | **`update`** | `pcos_propose` | `expected_sha256` + `editable !== human-owned`（或人类确认） | 写前落盘 `write_snapshots`；冲突即返回当前磁盘 `sha256` 供人工对比 |
 | **`supersede`** | `pcos_propose` | `expected_sha256` + `supersedes_id` | 事务性写入新卡 `supersedes` 并置旧卡为 `superseded`（检索自动降权至 `0.20`） |
-| **`move`** | `pcos_curate` | `expected_sha256` + 目标宫区合法 | dry-run 展示受影响入站 `links` 重写清单，确认后原子移动并修链 |
+| **`move`** | `pcos_curate` | `expected_sha256` + 目标宫区/挂载合法（跨挂载需显式传 `destination_mount`） | dry-run 展示受影响入站 `links` 重写清单（含跨环可见性校验），确认后原子移动并修链 |
 | **`retire`** | `pcos_curate` | `expected_sha256` + `retire_mode (archive/trash)` | `archive` 移入 `99-Archive/`；`trash` 移入 `.pcos/trash/`（保留 30 天可 `restore`） |
 
 - **Curator 批量分诊与衰变审计**：`pcos_curate(inbox_triage)` 与 `pcos_curate(decay_audit)` 输出统一编号表，支持人类单行指令批处理：
@@ -231,12 +239,12 @@ LIMIT 15
 | 子命令 | 核心职责 | 关键选项 |
 | :--- | :--- | :--- |
 | `pcos init` | 由 `palace-template/` 初始化 Ring 0 宫殿与 `.pcos/local.yaml` | `--dir <path>`、`--assets-root <path>` |
-| `pcos mount` / `unmount` | 绑定或物理卸载 Ring 2 Pack（零残留检验） | `--id <mount>`、`--path <dir>`、`--mode ro\|gated-rw` |
-| `pcos bootstrap` | 执行 C3 新仓 5 步接入（`PROFILE` + 实体镜像 + Hooks） | `--repo <dir>`、`--kit <id>` |
-| `pcos ingest <path>` | Librarian CLI 入口：预提元信息并触发编目 | `--auto`、`--visibility <v>`、`--json` |
+| `pcos mount` / `unmount` | 绑定仓内/外部 Ring 2 Pack，或执行 7 步零幽灵卸载 | `--id <mount>`、`--rel-path <dir>` / `--path <dir>`、`--mode ro\|gated-rw`、`--purge [--delete-files]` |
+| `pcos bootstrap` | 执行 C3 新仓 5 步接入（`PROFILE` + 实体镜像 + Hooks + 挂载绑定） | `--repo <dir>`、`--kit <id>`、`--mount <id>` |
+| `pcos ingest <path>` | Librarian CLI 入口：预提元信息并按路由触发编目 | `--zone <z>`、`--rel-path <r>`、`--project-slug <s>`、`--auto`、`--visibility <v>`、`--json` |
 | `pcos search` / `inspect` | 本地检索与 `L2` 切片；`--rebuild` 无损重建 `palace.db` | `--ring`、`--type`、`--rebuild`、`--section`、`--json` |
 | `pcos curate <action>` | 运行 `inbox-triage`、`decay-audit`、`anchor-audit`、`restore` | `--dry-run`、`--apply`、`--json` |
-| `pcos doctor` / `stats` | 宫殿健康度诊断（断链/孤儿/过期锚点）与遥测统计 | `--fix`、`--json` |
+| `pcos doctor` / `stats` | 按挂载分组诊断（断链/孤儿/过期锚点/`cross_ring_dependency` 告警）与遥测统计 | `--fix`、`--json` |
 | `pcos undo-pref [id]` | 1 秒回滚最近一次或指定 `undo_id` 偏好写入与宿主同步 | `--json` |
 | `pcos sync` | 同步偏好至 `HostAdapter` 及执行 Ring 3 实体镜像（兼容别名 `sync-hosts`） | `--host <id>`、`--check`、`--json` |
 
