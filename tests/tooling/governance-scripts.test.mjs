@@ -94,6 +94,27 @@ test('git-context computeKnowledgeState folds Supersedes and renderBrief enforce
   assert.equal(brief.length <= 8000, true, `Brief exceeded 8000 chars: ${brief.length}`);
 });
 
+test('renderBrief terminates cleanly when omitting >1 invariants under tight budget', () => {
+  const manyInvariants = Array.from({ length: 30 }, (_, idx) => ({
+    key: `inv-tight-${idx}`,
+    text: `Invariant guardrail ${idx} `.repeat(4).trim(),
+    shortSha: 'abc1234',
+    scope: idx % 2 === 0 ? 'palace' : 'index',
+    active: true,
+  }));
+  const brief = renderBrief(
+    {
+      tags: { annotated: [], lightweight: [], all: [] },
+      commits: [{ sha: 'abc1234567890', shortSha: 'abc1234', date: '2026-12-15T00:00:00Z', header: 'feat(palace): init' }],
+      knowledge: { invariants: manyInvariants, decisions: [], rejected: [], supersessions: [] },
+    },
+    { budget: 1800 }
+  );
+  assert.equal(brief.length <= 1800, true, `Brief exceeded 1800 chars: ${brief.length}`);
+  assert.match(brief, /- \(\.\.\. \d+ invariants omitted for budget\)/);
+  assert.doesNotMatch(brief, /### (?:palace|index)\n- \(\.\.\. \d+ invariants omitted for budget\)/);
+});
+
 test('all workspace package.json, kit.yaml, and MCP serverVersion stay aligned with root package version', () => {
   const rootPkg = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'package.json'), 'utf8'));
   const expected = String(rootPkg.version);

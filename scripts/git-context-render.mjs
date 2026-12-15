@@ -45,10 +45,16 @@ function assembleBriefText(parts) {
   }
   sections.push(commitSec.join('\n'));
 
-  sections.push(
-    `## Active Invariants (${parts.activeInvCount} active, ${parts.retiredInvCount} retired)\n` +
-      parts.invariantLines.join('\n')
-  );
+  const invSec = [`## Active Invariants (${parts.activeInvCount} active, ${parts.retiredInvCount} retired)`];
+  if (parts.invariantLines.length === 0 && parts.omittedInvariantsCount === 0) {
+    invSec.push('- (none)');
+  } else {
+    invSec.push(...parts.invariantLines);
+    if (parts.omittedInvariantsCount > 0) {
+      invSec.push(`- (... ${parts.omittedInvariantsCount} invariants omitted for budget)`);
+    }
+  }
+  sections.push(invSec.join('\n'));
 
   const decSec = [`## Recent Active Decisions (${parts.activeDecCount} active)`];
   if (parts.decisionLines.length === 0 && parts.omittedDecisionsCount === 0) {
@@ -80,13 +86,13 @@ function trimBriefToBudget(parts, budget) {
     parts.earlierTagLines.shift();
     output = assembleBriefText(parts);
   }
-  let omittedInvariants = 0;
-  while (output.length > budget && parts.invariantLines.length > 1) {
+  while (output.length > budget && parts.invariantLines.length > 0) {
     const removed = parts.invariantLines.pop();
-    if (removed && !removed.startsWith('### ')) omittedInvariants += 1;
-    if (omittedInvariants > 0) {
-      parts.invariantLines = parts.invariantLines.filter((l) => !l.includes('invariants omitted for budget)'));
-      parts.invariantLines.push(`- (... ${omittedInvariants} invariants omitted for budget)`);
+    if (removed && !removed.startsWith('### ')) {
+      parts.omittedInvariantsCount += 1;
+    }
+    while (parts.invariantLines.length > 0 && parts.invariantLines[parts.invariantLines.length - 1].startsWith('### ')) {
+      parts.invariantLines.pop();
     }
     output = assembleBriefText(parts);
   }
@@ -150,6 +156,7 @@ export function renderBrief(data, opts = {}) {
     commitLines: cappedCommits.map((c) => `- ${c.shortSha} (${shortDate(c.date)}) ${c.header}`),
     omittedCommitsCount: Math.max(0, commitsSinceTag.length - cappedCommits.length),
     invariantLines,
+    omittedInvariantsCount: 0,
     decisionLines: [...activeDecisions].reverse().map((d) => `- [${d.key}] (${d.scope}, ${d.shortSha}) ${d.text}`),
     omittedDecisionsCount: 0,
     footerLines: [
