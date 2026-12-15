@@ -8,6 +8,12 @@ export const L0_HOOK_TOKEN_BUDGET = 500;
 export const L1_HOOK_TOKEN_BUDGET = 2000;
 export const TOTAL_HOOK_TOKEN_BUDGET = 2500;
 
+export interface L0OverviewOptions {
+  readonly maxTokens?: number;
+  readonly activeMountIds?: readonly string[];
+  readonly ring0Only?: boolean;
+}
+
 export interface L0ContextSlice {
   readonly text: string;
   readonly tokens: number;
@@ -62,28 +68,58 @@ export function truncateLinesToBudget(
   return { text, tokens: estimateHookTokens(text), truncated };
 }
 
+function resolveAllowedMountIds(options: L0OverviewOptions): readonly string[] | null {
+  const ring0Only = options.ring0Only !== false;
+  const normalizedActive = options.activeMountIds !== undefined
+    ? [...new Set(options.activeMountIds.map((id) => id.trim()).filter(Boolean))]
+    : undefined;
+  if (ring0Only) {
+    if (normalizedActive !== undefined) {
+      return normalizedActive.includes('ring0') ? ['ring0'] : [];
+    }
+    return ['ring0'];
+  }
+  return normalizedActive ?? null;
+}
+
 /**
  * Load an L0 overview of active `hard-invariant` and `10-Self/` rules from `.pcos/palace.db` within 500 tokens.
  */
 export function loadL0PalaceOverview(
   palaceRoot: string | null | undefined,
-  maxTokens: number = L0_HOOK_TOKEN_BUDGET
+  options?: number | L0OverviewOptions
 ): L0ContextSlice | null {
   if (!palaceRoot) return null;
+  const normalizedOptions: L0OverviewOptions = typeof options === 'number' ? { maxTokens: options } : (options ?? {});
+  const maxTokens = normalizedOptions.maxTokens ?? L0_HOOK_TOKEN_BUDGET;
+  const allowedMountIds = resolveAllowedMountIds(normalizedOptions);
+  if (allowedMountIds !== null && allowedMountIds.length === 0) return null;
+
   const dbPath = path.join(path.resolve(palaceRoot), '.pcos', 'palace.db');
   if (!fs.existsSync(dbPath)) return null;
   let db: DatabaseSync | undefined;
   try {
     db = new DatabaseSync(dbPath, { readOnly: true });
+    let mountClause = '';
+    const params: string[] = [];
+    if (allowedMountIds !== null) {
+      if (allowedMountIds.length === 1) {
+        mountClause = ' AND mount_id = ?';
+        params.push(allowedMountIds[0]!);
+      } else {
+        mountClause = ` AND mount_id IN (${allowedMountIds.map(() => '?').join(', ')})`;
+        params.push(...allowedMountIds);
+      }
+    }
     const rows = db
       .prepare(
         `SELECT doc_key, title, summary, policy_level
          FROM documents
-         WHERE status = 'active' AND (policy_level = 'hard-invariant' OR zone LIKE '10-Self%')
+         WHERE status = 'active' AND (policy_level = 'hard-invariant' OR zone LIKE '10-Self%')${mountClause}
          ORDER BY CASE WHEN policy_level = 'hard-invariant' THEN 0 ELSE 1 END, updated_at DESC
          LIMIT 12`
       )
-      .all() as Array<Record<string, unknown>>;
+      .all(...params) as Array<Record<string, unknown>>;
     if (rows.length === 0) return null;
     const lines = rows.map((row) => {
       const level = String(row['policy_level'] ?? 'default-preference');

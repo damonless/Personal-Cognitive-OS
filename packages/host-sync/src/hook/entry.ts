@@ -20,6 +20,7 @@ export interface HookRuntimeOptions {
   readonly palaceRoot?: string | null;
   readonly notifyDirtyIndex?: boolean;
   readonly includeL0Overview?: boolean;
+  readonly activeMountIds?: readonly string[];
 }
 
 export type HookOutputPayload =
@@ -76,6 +77,16 @@ export function resolveHookPalaceRoot(
     if (found) return found;
   }
   return null;
+}
+
+function resolvePayloadActiveMountIds(
+  payload: Record<string, unknown>,
+  options?: HookRuntimeOptions
+): readonly string[] | undefined {
+  if (options?.activeMountIds !== undefined) return options.activeMountIds;
+  const raw = payload['activeMountIds'] ?? payload['active_mount_ids'];
+  if (!Array.isArray(raw)) return undefined;
+  return raw.filter((item): item is string => typeof item === 'string' && item.trim().length > 0);
 }
 
 function resolveStatePath(conversationId: string, overridePath?: string): string {
@@ -146,10 +157,16 @@ export async function handleHookInvocation(
       convState.turnReminderCount = 0;
     }
 
+    const activeMountIds = resolvePayloadActiveMountIds(payload, options);
     const composed = composeHookInjection({
       probe,
       signals,
-      l0Overview: options?.includeL0Overview ? loadL0PalaceOverview(palaceRoot) : null,
+      l0Overview: options?.includeL0Overview
+        ? loadL0PalaceOverview(palaceRoot, {
+            ring0Only: true,
+            ...(activeMountIds !== undefined ? { activeMountIds } : {}),
+          })
+        : null,
       notifyDirtyIndex: options?.notifyDirtyIndex ?? false,
     });
     if (composed.injectSteps.length > 0 && signals.shouldInject) {

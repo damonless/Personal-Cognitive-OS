@@ -3,6 +3,7 @@ export type { JsonRpcId, JsonRpcResponse } from './server.js';
 export { PCOS_MCP_TOOLS, buildContractEnvelope } from './tool-manifest.js';
 export type { McpToolDescriptor } from './tool-manifest.js';
 export {
+  computeConfigStatSignature,
   createMcpRuntimeContext,
   safeQualifiedFallbackId,
   toErrorEnvelope,

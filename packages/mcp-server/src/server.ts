@@ -4,6 +4,7 @@ import {
   type McpToolName,
 } from '@pcos/contracts';
 import {
+  computeConfigStatSignature,
   createMcpRuntimeContext,
   type McpRuntimeContext,
   type McpServerOptions,
@@ -88,24 +89,74 @@ function tryConsumeFrame(buffer: string): {
  * Thin Layer 4A Meta-MCP server exposing strictly 5 orthogonal tools over stdio JSON-RPC.
  */
 export class PcosMcpServer {
-  readonly context: McpRuntimeContext;
+  private currentContext: McpRuntimeContext;
+  private readonly initOptions: McpServerOptions;
+  private configStatSignature: string;
+  private reloadPromise: Promise<void> | null = null;
 
-  private constructor(context: McpRuntimeContext) {
-    this.context = context;
+  private constructor(
+    context: McpRuntimeContext,
+    initOptions: McpServerOptions,
+    configStatSignature: string
+  ) {
+    this.currentContext = context;
+    this.initOptions = initOptions;
+    this.configStatSignature = configStatSignature;
   }
 
   static open(options: McpServerOptions): PcosMcpServer {
-    return new PcosMcpServer(createMcpRuntimeContext(options));
+    const context = createMcpRuntimeContext(options);
+    const sig = computeConfigStatSignature(context.curator.context.palaceRoot);
+    return new PcosMcpServer(context, options, sig);
+  }
+
+  get context(): McpRuntimeContext {
+    return this.currentContext;
+  }
+
+  private shouldAutoReload(): boolean {
+    return (
+      this.initOptions.autoReload !== false &&
+      this.initOptions.sandbox === undefined &&
+      this.initOptions.federatedProvider === undefined
+    );
+  }
+
+  private async reloadIfConfigChanged(): Promise<void> {
+    if (!this.shouldAutoReload()) return;
+    if (this.reloadPromise) {
+      await this.reloadPromise;
+    }
+    const palaceRoot = this.currentContext.curator.context.palaceRoot;
+    const nextSig = computeConfigStatSignature(palaceRoot);
+    if (nextSig === this.configStatSignature) return;
+
+    const task = (async () => {
+      try {
+        const nextCtx = await createMcpRuntimeContext(this.initOptions);
+        const oldCtx = this.currentContext;
+        this.currentContext = nextCtx;
+        this.configStatSignature = nextSig;
+        await oldCtx.close();
+      } catch {
+        // Build-before-swap: keep currentContext healthy and retryable on next call.
+      } finally {
+        this.reloadPromise = null;
+      }
+    })();
+    this.reloadPromise = task;
+    await task;
   }
 
   listTools(): readonly McpToolDescriptor[] {
     return PCOS_MCP_TOOLS;
   }
 
-  callTool<K extends McpToolName>(
+  async callTool<K extends McpToolName>(
     name: K,
     args: unknown
   ): Promise<McpToolContractMap[K]['output']> {
+    await this.reloadIfConfigChanged();
     switch (name) {
       case 'pcos_search':
         return handlePcosSearch(this.context, args) as Promise<McpToolContractMap[K]['output']>;

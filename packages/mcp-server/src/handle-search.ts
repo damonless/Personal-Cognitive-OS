@@ -93,6 +93,7 @@ export async function handlePcosSearch(ctx: McpRuntimeContext, rawArgs: unknown)
   try {
     const rawOut = await ctx.curator.context.index.search({
       ...input,
+      activeMountIds: ctx.curator.context.index.palace.config.registry.getActiveMountIds(),
       federatedProvider: ctx.federatedProvider,
     });
     const out = attachAssetsWithinBudget(ctx, rawOut);

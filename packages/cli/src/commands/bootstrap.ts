@@ -4,7 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PcosError } from '@pcos/contracts';
 import { checkRing3Workspace, syncRing3Workspace } from '@pcos/host-sync';
-import { formatMarkdownDocument, splitFrontmatter } from '@pcos/palace-fs';
+import { formatMarkdownDocument, getMountSubdirs, loadPalaceConfig, resolveMountForRepoId, splitFrontmatter } from '@pcos/palace-fs';
 import { getBoolFlag, getListFlag, getStringFlag, resolvePalaceRoot, type ParsedCliArgs } from '../args.js';
 import { CLI_EXIT_CODES, type CliCommandOutcome } from '../output.js';
 
@@ -130,9 +130,23 @@ export async function runBootstrapCommand(args: ParsedCliArgs, cwd: string): Pro
   }
 
   let projectStatePath: string | undefined;
+  let targetMountId: string | undefined;
+  const explicitMount = getStringFlag(args.flags, 'mount');
   const palaceRoot = resolvePalaceRoot(args.flags, cwd);
   if (fs.existsSync(path.join(palaceRoot, 'palace.yaml'))) {
-    const projectDir = path.join(palaceRoot, '70-Projects', slug);
+    const config = loadPalaceConfig(palaceRoot);
+    const targetMount = explicitMount
+      ? config.registry.get(explicitMount)
+      : (resolveMountForRepoId(config.registry, slug) ?? config.registry.get('ring0'));
+    if (targetMount.id !== 'ring0' && targetMount.mode === 'ro') {
+      throw new PcosError(
+        'PCOS_ERR_MOUNT_READONLY',
+        `Cannot write PROJECT_STATE.md to read-only mount "${targetMount.id}"`
+      );
+    }
+    targetMountId = targetMount.id;
+    const subdirs = getMountSubdirs(targetMount);
+    const projectDir = path.join(targetMount.root_path, subdirs.projectsDir, slug);
     fs.mkdirSync(projectDir, { recursive: true });
     projectStatePath = path.join(projectDir, 'PROJECT_STATE.md');
     if (!fs.existsSync(projectStatePath)) {
@@ -147,7 +161,7 @@ export async function runBootstrapCommand(args: ParsedCliArgs, cwd: string): Pro
               updated,
               summary: `Live project state hub for ${slug}.`,
               tags: ['project-state', slug],
-              visibility: 'personal',
+              visibility: targetMount.visibility,
               editable: 'human-owned',
             },
             stateBody
@@ -173,6 +187,7 @@ export async function runBootstrapCommand(args: ParsedCliArgs, cwd: string): Pro
       mirrored_files: mirroredFiles,
       hooks_installed: hookOutcome.installed,
       hooks_path_configured: hookOutcome.hooksPathConfigured,
+      ...(targetMountId !== undefined ? { target_mount: targetMountId } : {}),
       ...(projectStatePath !== undefined ? { project_state_path: projectStatePath } : {}),
     },
     humanLines: [

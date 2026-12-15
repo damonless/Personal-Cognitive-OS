@@ -21,6 +21,46 @@ function formatBrokenLinkLines(
   return lines;
 }
 
+function formatMountStatsLines(
+  mountStats?: Readonly<Record<string, { readonly ring: string; readonly mode: string; readonly total_docs: number; readonly broken_links: number; readonly duplicate_pairs: number; readonly decay_candidates: number }>>,
+  readonlyStats?: Readonly<Record<string, { readonly total_docs: number; readonly broken_links: number; readonly duplicate_pairs: number; readonly decay_candidates: number }>>
+): string[] {
+  if (mountStats && Object.keys(mountStats).length > 0) {
+    const rows = Object.entries(mountStats)
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([id, st]) => [
+        id,
+        st.ring,
+        st.mode,
+        String(st.total_docs),
+        String(st.broken_links),
+        String(st.duplicate_pairs),
+        String(st.decay_candidates),
+      ]);
+    return formatAsciiTable(['Mount', 'Ring', 'Mode', 'Docs', 'Broken', 'Dups', 'Decay'], rows);
+  }
+  if (readonlyStats && Object.keys(readonlyStats).length > 0) {
+    const rows = Object.entries(readonlyStats)
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([id, st]) => [id, String(st.total_docs), String(st.broken_links), String(st.duplicate_pairs), String(st.decay_candidates)]);
+    return formatAsciiTable(['Readonly Mount', 'Docs', 'Broken', 'Dups', 'Decay'], rows);
+  }
+  return [];
+}
+
+function formatCrossRingLines(
+  deps?: readonly { readonly src_doc_key: string; readonly src_ring: string; readonly target_ref: string; readonly target_mount_id: string; readonly target_ring: string }[]
+): string[] {
+  if (!deps || deps.length === 0) return [];
+  const lines = deps.slice(0, MAX_BROKEN_LINK_LINES).map(
+    (d) => `  - [cross-ring] ${d.src_doc_key} (${d.src_ring}) -> ${d.target_ref} (${d.target_mount_id}/${d.target_ring})`
+  );
+  if (deps.length > MAX_BROKEN_LINK_LINES) {
+    lines.push(`  ... and ${deps.length - MAX_BROKEN_LINK_LINES} more cross-ring refs (use --json for full list)`);
+  }
+  return lines;
+}
+
 /**
  * `pcos doctor` — palace health diagnostics (broken links, stale code anchors, 180d decay, DB isolation).
  */
@@ -44,6 +84,9 @@ export async function runDoctorCommand(args: ParsedCliArgs, cwd: string): Promis
     if (health.stale_anchors > 0) warnings.push(`${health.stale_anchors} card(s) with stale code anchors`);
     if (health.duplicate_pairs > 0) warnings.push(`${health.duplicate_pairs} duplicate pair(s)`);
     if (health.summary_over_120_count > 0) warnings.push(`${health.summary_over_120_count} summary > 120 chars`);
+    if ((health.cross_ring_dependencies?.length ?? 0) > 0) {
+      warnings.push(`${health.cross_ring_dependencies!.length} cross-ring dependency violation(s)`);
+    }
 
     return {
       ok: true,
@@ -73,7 +116,9 @@ export async function runDoctorCommand(args: ParsedCliArgs, cwd: string): Promis
             ['db_isolated', String(dbIsolated)],
           ]
         ),
+        ...formatMountStatsLines(health.mount_stats, health.readonly_mount_stats),
         ...formatBrokenLinkLines(health.broken_link_details),
+        ...formatCrossRingLines(health.cross_ring_dependencies),
       ],
     };
   } finally {

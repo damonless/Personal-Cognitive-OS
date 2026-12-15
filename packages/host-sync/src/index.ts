@@ -109,6 +109,7 @@ export type {
   HookComposeInput,
   HookInjectionResult,
   L0ContextSlice,
+  L0OverviewOptions,
 } from './hook/context-injector.js';
 
 export { handleHookInvocation, resolveHookPalaceRoot, runHookCli } from './hook/entry.js';

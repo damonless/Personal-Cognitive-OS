@@ -74,7 +74,12 @@ export async function runIngestCommand(args: ParsedCliArgs, cwd: string): Promis
   const fm: Record<string, unknown> = { ...(parsed.frontmatter ?? {}) };
   const visibility = getStringFlag(args.flags, 'visibility');
   const docType = getStringFlag(args.flags, 'type');
-  const targetMount = getStringFlag(args.flags, 'mount') ?? 'ring0';
+  const explicitMount = getStringFlag(args.flags, 'mount');
+  const targetZone = getStringFlag(args.flags, 'zone');
+  const targetRelPath = getStringFlag(args.flags, 'rel-path');
+  const projectSlug = getStringFlag(args.flags, 'project-slug');
+  const repoId = getStringFlag(args.flags, 'repo-id');
+  const targetMount = explicitMount ?? (repoId ? undefined : 'ring0');
   const autoConfirm = getBoolFlag(args.flags, 'auto');
   if (visibility) fm['visibility'] = visibility;
   if (docType) fm['type'] = docType;
@@ -91,7 +96,11 @@ export async function runIngestCommand(args: ParsedCliArgs, cwd: string): Promis
     const out = await curator.propose({
       op: 'create',
       source_channel: 'human_fed',
-      target_mount: targetMount,
+      ...(targetMount !== undefined ? { target_mount: targetMount } : {}),
+      ...(targetZone !== undefined ? { target_zone: targetZone } : {}),
+      ...(targetRelPath !== undefined ? { target_rel_path: targetRelPath } : {}),
+      ...(projectSlug !== undefined ? { project_slug: projectSlug } : {}),
+      ...(repoId !== undefined ? { repo_id: repoId } : {}),
       frontmatter: fm,
       body: parsed.body,
       auto_confirm: autoConfirm,
