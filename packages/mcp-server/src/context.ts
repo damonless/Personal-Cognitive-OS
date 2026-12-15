@@ -129,7 +129,7 @@ export function createMcpRuntimeContext(options: McpServerOptions): McpRuntimeCo
     sandbox,
     federatedProvider,
     serverName: options.serverName ?? 'pcos-mcp-server',
-    serverVersion: options.serverVersion ?? '1.2.0',
+    serverVersion: options.serverVersion ?? '1.3.0',
     async syncHostPreferences(targets?: readonly HostTarget[]): Promise<readonly SyncResult[]> {
       const activeTargets = targets ?? curator.context.hostTargets;
       if (activeTargets.length === 0) return [];
