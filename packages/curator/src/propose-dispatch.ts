@@ -9,6 +9,7 @@ import {
   type ProposeOutput,
 } from '@pcos/contracts';
 import { assertGatePassed } from '@pcos/gatekeeper';
+import { extractFirstCodeAnchorRepoId, resolveMountForPropose } from '@pcos/palace-fs';
 import {
   buildCoreFrontmatter,
   buildGateContext,
@@ -125,7 +126,7 @@ async function proposeSupersede(
   input: ProposeInput,
   rawFm: Record<string, unknown>,
   body: string,
-  mountId: string,
+  explicitMountId: string | undefined,
   docId: string,
   nowDate: string,
   requestedRelPath?: string,
@@ -134,9 +135,12 @@ async function proposeSupersede(
   projectSlug?: string
 ): Promise<ProposeOutput> {
   const oldTarget = await resolveTargetDocument(ctx, input.supersedes_id!);
+  const mountId = explicitMountId ?? oldTarget.mount.id;
+  const targetMount = ctx.index.palace.config.registry.get(mountId);
   const route = routeAuthority({
     source_channel: input.source_channel,
     target_mount: mountId,
+    mount: targetMount,
     doc_id: docId,
     frontmatter: rawFm,
     ...(requestedRelPath !== undefined ? { requested_rel_path: requestedRelPath } : {}),
@@ -169,7 +173,7 @@ async function proposeSupersede(
     ...(input.owner_override !== undefined ? { ownerOverride: input.owner_override } : {}),
     ...(contrastiveEvidence !== undefined ? { contrastiveEvidence } : {}),
   });
-  if (input.source_channel === 'explicit_preference') {
+  if (input.source_channel === 'explicit_preference' && route.target_mount === 'ring0') {
     await syncPreferencesToHosts(ctx);
   }
   return {
@@ -184,17 +188,22 @@ async function proposeSupersede(
 async function proposeCreate(ctx: CuratorContext, input: ProposeInput): Promise<ProposeOutput> {
   const body = input.body ?? '';
   const rawFm = { ...(input.frontmatter ?? {}) };
-  const mountId = input.target_mount ?? 'ring0';
   const docId = resolveDocIdForPropose(input, body);
   const nowDate = todayIsoDate(ctx.now());
-  const requestedRelPath = readExtString(rawFm, 'routing', 'rel_path');
-  const requestedZone = readExtString(rawFm, 'routing', 'zone');
+  const requestedRelPath = input.target_rel_path ?? readExtString(rawFm, 'routing', 'rel_path');
+  const requestedZone = input.target_zone ?? readExtString(rawFm, 'routing', 'zone');
+  const repoId = input.repo_id ?? extractFirstCodeAnchorRepoId(rawFm);
+  const resolvedMount = resolveMountForPropose(ctx.index.palace.config.registry, {
+    ...(input.target_mount !== undefined ? { explicitMount: input.target_mount } : {}),
+    ...(repoId !== undefined ? { repoId } : {}),
+  });
   const projectSlug = input.project_slug ?? readExtString(rawFm, 'routing', 'project_slug');
   const contrastiveEvidence = readExtString(rawFm, 'memory', 'evidence');
 
   const route = routeAuthority({
     source_channel: input.source_channel,
-    target_mount: mountId,
+    target_mount: resolvedMount.id,
+    mount: resolvedMount,
     doc_id: docId,
     frontmatter: rawFm,
     ...(requestedRelPath !== undefined ? { requested_rel_path: requestedRelPath } : {}),
@@ -242,6 +251,7 @@ async function proposeCreate(ctx: CuratorContext, input: ProposeInput): Promise<
       };
     }
     const prefRes = await writePreferenceCard(ctx, {
+      mountId: route.target_mount,
       frontmatter,
       rawFrontmatter: rawMap,
       body,
@@ -341,11 +351,11 @@ export async function dispatchPropose(ctx: CuratorContext, input: ProposeInput):
         valid,
         rawFm,
         body,
-        valid.target_mount ?? 'ring0',
+        valid.target_mount,
         docId,
         nowDate,
-        readExtString(rawFm, 'routing', 'rel_path'),
-        readExtString(rawFm, 'routing', 'zone'),
+        valid.target_rel_path ?? readExtString(rawFm, 'routing', 'rel_path'),
+        valid.target_zone ?? readExtString(rawFm, 'routing', 'zone'),
         contrastiveEvidence,
         valid.project_slug ?? readExtString(rawFm, 'routing', 'project_slug')
       );

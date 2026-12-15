@@ -5,7 +5,13 @@ import {
   type EditableMode,
   type PolicyLevel,
 } from '@pcos/contracts';
-import { splitFrontmatter, type ResolvedMount } from '@pcos/palace-fs';
+import {
+  getMountSubdirs,
+  isPathInMountInbox,
+  splitFrontmatter,
+  type MountRegistry,
+  type ResolvedMount,
+} from '@pcos/palace-fs';
 import type {
   GateExecutionContext,
   GateMiddlewareOutput,
@@ -101,6 +107,44 @@ function checkHardInvariantProtection(
   return null;
 }
 
+function isPathExcluded(relPath: string, patterns: readonly string[] | undefined): boolean {
+  if (!patterns || patterns.length === 0) return false;
+  const posixRel = relPath.replace(/\\/g, '/').replace(/^\/+/, '');
+  const cmpRel = process.platform === 'win32' ? posixRel.toLowerCase() : posixRel;
+  for (const rawPat of patterns) {
+    const normPat = rawPat.replace(/\\/g, '/').replace(/^\/+|\/+$/g, '');
+    if (!normPat) continue;
+    const cmpPat = process.platform === 'win32' ? normPat.toLowerCase() : normPat;
+    if (cmpRel === cmpPat || cmpRel.startsWith(`${cmpPat}/`)) return true;
+    if (/[*?]/.test(normPat) && globToRegExp(normPat).test(posixRel)) return true;
+  }
+  return false;
+}
+
+function checkEmployerRepoBoundary(
+  ctx: GateExecutionContext,
+  registry: MountRegistry | undefined
+): GateMiddlewareOutput | null {
+  if (ctx.ring !== 'ring-0' || ctx.owner_override || !registry) return null;
+  const anchors = ctx.frontmatter.code_anchors ?? [];
+  if (anchors.length === 0) return null;
+  const allMounts = registry.list();
+  for (const anchor of anchors) {
+    const repoId = anchor.repo_id?.trim();
+    if (!repoId) continue;
+    const claiming = allMounts.filter((m) => m.repo_ids?.includes(repoId));
+    if (claiming.length > 0 && claiming.every((m) => m.ring === 'ring-2' && m.visibility === 'employer')) {
+      return {
+        gate_name: 'mount-authority-gate',
+        decision: 'block',
+        reason_code: 'PCOS_ERR_CONFIDENTIALITY_BLOCK',
+        message: `Repo "${repoId}" is exclusively claimed by employer Ring 2 mount(s); cannot write to ring0`,
+      };
+    }
+  }
+  return null;
+}
+
 function checkGatedRwMount(
   ctx: GateExecutionContext,
   mount: ResolvedMount,
@@ -184,9 +228,20 @@ export function createMountAuthorityGate(options: GatePipelineOptions = {}): Gat
       if (invariantBlock) return invariantBlock;
 
       if (mount) {
+        if (isPathExcluded(ctx.rel_path, mount.child_exclusions) || isPathExcluded(ctx.rel_path, mount.exclude_paths)) {
+          return {
+            gate_name: 'mount-authority-gate',
+            decision: 'block',
+            reason_code: 'PCOS_ERR_GATED_RW_DENIED',
+            message: `Path "${ctx.rel_path}" falls inside excluded child mount or exclude_paths of "${mount.id}"`,
+          };
+        }
         const gatedBlock = checkGatedRwMount(ctx, mount, validators);
         if (gatedBlock) return gatedBlock;
       }
+
+      const repoBlock = checkEmployerRepoBoundary(ctx, options.mountRegistry);
+      if (repoBlock) return repoBlock;
 
       const hasExisting = Boolean(ctx.existing_doc) || diskMeta.exists;
       const existingEditable = ctx.existing_doc?.editable ?? diskMeta.editable;
@@ -205,12 +260,14 @@ export function createMountAuthorityGate(options: GatePipelineOptions = {}): Gat
       }
 
       const zone = (ctx.target_zone || ctx.rel_path.split('/')[0] || '').replace(/\/+$/, '');
-      if (ctx.source_channel === 'ai_distilled' && zone !== '05-Inbox') {
+      const inInbox = mount ? isPathInMountInbox(mount, ctx.rel_path) : zone === '05-Inbox';
+      if (ctx.source_channel === 'ai_distilled' && !inInbox) {
+        const expectedInbox = mount ? `${getMountSubdirs(mount).inboxDir}/` : '05-Inbox/';
         return {
           gate_name: 'mount-authority-gate',
           decision: 'block',
           reason_code: 'PCOS_ERR_GATED_RW_DENIED',
-          message: `AI-distilled content must be quarantined in 05-Inbox/, not "${zone}"`,
+          message: `AI-distilled content must be quarantined in ${expectedInbox}, not "${zone}"`,
         };
       }
 

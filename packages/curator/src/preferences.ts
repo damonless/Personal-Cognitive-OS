@@ -8,7 +8,7 @@ import type {
   Sha256,
 } from '@pcos/contracts';
 import { assertGatePassed } from '@pcos/gatekeeper';
-import { resolveContainedPath } from '@pcos/palace-fs';
+import { resolveContainedPath, resolveEffectivePolicies, type PolicyCard } from '@pcos/palace-fs';
 import { recordPreferenceChange, undoPreferenceChange } from '@pcos/telemetry';
 import { buildGateContext, toExistingState } from './context.js';
 import { rollbackSnapshotsSafe } from './evolution.js';
@@ -40,6 +40,41 @@ export function listActivePreferenceDocs(ctx: CuratorContext): HydratedDocument[
     return a.doc_key.localeCompare(b.doc_key);
   });
   return docs;
+}
+
+export function listEffectivePreferenceDocs(
+  ctx: CuratorContext,
+  activeMountIds?: readonly string[]
+): HydratedDocument[] {
+  const byKey = new Map<string, HydratedDocument>();
+  for (const doc of listActivePreferenceDocs(ctx)) {
+    byKey.set(doc.doc_key, doc);
+  }
+  const rows = ctx.index.db.sqlite
+    .prepare("SELECT mount_id, rel_path FROM documents WHERE status = 'active' AND type IN ('preference', 'principle')")
+    .all() as { mount_id: string; rel_path: string }[];
+  for (const row of rows) {
+    try {
+      const doc = ctx.index.palace.readDocument(row.mount_id, row.rel_path);
+      if (doc.frontmatter.status === 'active') byKey.set(doc.doc_key, doc);
+    } catch {
+      // skip unreadable card
+    }
+  }
+  const cards: Array<PolicyCard & { readonly doc: HydratedDocument }> = [...byKey.values()].map((doc) => ({
+    doc_id: doc.frontmatter.id,
+    ring: doc.ring,
+    policy_level: (doc.frontmatter.policy_level ?? 'default-preference') as PolicyLevel,
+    mount_id: doc.mount_id,
+    doc,
+  }));
+  const resolved = resolveEffectivePolicies(cards, activeMountIds).map((c) => c.doc);
+  resolved.sort((a, b) => {
+    const rankA = a.frontmatter.policy_level === 'hard-invariant' ? 0 : 1;
+    const rankB = b.frontmatter.policy_level === 'hard-invariant' ? 0 : 1;
+    return rankA !== rankB ? rankA - rankB : a.doc_key.localeCompare(b.doc_key);
+  });
+  return resolved;
 }
 
 export function toPreferenceCards(docs: readonly HydratedDocument[]): PreferenceCard[] {
@@ -78,6 +113,7 @@ export async function syncPreferencesToHosts(ctx: CuratorContext): Promise<numbe
 }
 
 export interface WritePreferenceParams {
+  readonly mountId?: string;
   readonly frontmatter: CoreFrontmatter;
   readonly rawFrontmatter?: Record<string, unknown>;
   readonly body: string;
@@ -92,15 +128,18 @@ export async function writePreferenceCard(
   ctx: CuratorContext,
   params: WritePreferenceParams
 ): Promise<PreferenceWriteOutcome> {
-  const ring0 = ctx.index.palace.config.registry.get('ring0');
-  const relPath = params.relPath ?? `10-Self/${params.frontmatter.id}.md`;
-  const { absPath } = resolveContainedPath(ring0.root_path, relPath);
-  const existingOnDisk = fs.existsSync(absPath) ? ctx.index.palace.readDocument('ring0', relPath) : undefined;
+  const mountId = params.mountId ?? 'ring0';
+  const mount = ctx.index.palace.config.registry.get(mountId);
+  const defaultRel =
+    mountId === 'ring0' ? `10-Self/${params.frontmatter.id}.md` : `capabilities/preferences/${params.frontmatter.id}.md`;
+  const relPath = params.relPath ?? defaultRel;
+  const { absPath } = resolveContainedPath(mount.root_path, relPath);
+  const existingOnDisk = fs.existsSync(absPath) ? ctx.index.palace.readDocument(mountId, relPath) : undefined;
 
   const gateRes = await ctx.gatePipeline.run(
     buildGateContext(ctx, {
       action: params.isUpdate ? 'update' : 'create',
-      mount: ring0,
+      mount,
       relPath,
       frontmatter: params.frontmatter,
       rawFrontmatter: params.rawFrontmatter ?? params.frontmatter,
@@ -114,7 +153,7 @@ export async function writePreferenceCard(
   );
   assertGatePassed(gateRes);
   const snapshotId = gateRes.snapshot_id ?? '';
-  const docKey = `ring0:${params.frontmatter.id}`;
+  const docKey = `${mountId}:${params.frontmatter.id}`;
 
   const prefRec = recordPreferenceChange(ctx.telemetry, {
     pref_key: docKey,
@@ -126,14 +165,14 @@ export async function writePreferenceCard(
 
   try {
     const writeRes = await ctx.index.palace.writeDocument({
-      mountId: 'ring0',
+      mountId,
       relPath,
       frontmatter: params.frontmatter,
       body: params.body,
       ...(params.expectedSha256 !== undefined ? { expectedSha256: params.expectedSha256 } : { createOnly: !params.isUpdate }),
     });
-    await ctx.index.sync({ dirtyHints: [{ mountId: 'ring0', relPath }] });
-    const hostSyncCount = await syncPreferencesToHosts(ctx);
+    await ctx.index.sync({ dirtyHints: [{ mountId, relPath }] });
+    const hostSyncCount = mountId === 'ring0' ? await syncPreferencesToHosts(ctx) : 0;
     return {
       doc_key: writeRes.doc_key,
       rel_path: relPath,

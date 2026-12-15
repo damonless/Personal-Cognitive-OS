@@ -6,7 +6,7 @@ import {
   type DocType,
   type QualifiedId,
 } from '@pcos/contracts';
-import { computeSha256, splitFrontmatter } from '@pcos/palace-fs';
+import { computeSha256, getMountSubdirs, splitFrontmatter } from '@pcos/palace-fs';
 import {
   assertRing0DirSafe,
   defaultZoneForType,
@@ -233,18 +233,22 @@ function resolveProjectSlug(input: AuthorityRouteInput): string {
  * Deterministic 4-channel authority router (H2-A / Q4-A / Q5-A).
  */
 export function routeAuthority(input: AuthorityRouteInput): AuthorityRouteResult {
-  const mountId = input.target_mount ?? 'ring0';
+  const mountId = input.mount?.id ?? input.target_mount ?? 'ring0';
+  const subdirs = input.mount
+    ? getMountSubdirs(input.mount)
+    : mountId === 'ring0'
+      ? { toolsDir: '90-Capabilities/tools', projectsDir: '70-Projects', archiveDir: '99-Archive', inboxDir: '05-Inbox' }
+      : { toolsDir: 'tools', projectsDir: 'projects', archiveDir: 'archive', inboxDir: 'inbox' };
   const docId = sanitizeSlugId(input.doc_id, JSON.stringify(input.frontmatter));
   const rawType = typeof input.frontmatter['type'] === 'string' ? (input.frontmatter['type'] as DocType) : 'note';
 
   if (input.source_channel === 'explicit_preference') {
-    const rel = input.requested_rel_path
-      ? normalizePosixRelPath(input.requested_rel_path)
-      : `10-Self/${docId}.md`;
-    const zone = rel.split('/')[0] ?? '10-Self';
+    const defaultPrefRel = mountId !== 'ring0' ? `capabilities/preferences/${docId}.md` : `10-Self/${docId}.md`;
+    const rel = input.requested_rel_path ? normalizePosixRelPath(input.requested_rel_path) : defaultPrefRel;
+    const zone = rel.split('/')[0] ?? (mountId !== 'ring0' ? 'capabilities' : '10-Self');
     return {
       source_channel: 'explicit_preference',
-      target_mount: 'ring0',
+      target_mount: mountId,
       target_rel_path: rel,
       target_zone: zone,
       effective_status: 'active',
@@ -254,11 +258,14 @@ export function routeAuthority(input: AuthorityRouteInput): AuthorityRouteResult
   }
 
   if (input.source_channel === 'ai_distilled') {
+    const inboxDir = subdirs.inboxDir.replace(/\\/g, '/').replace(/^\/+|\/+$/g, '');
     const reqPath = input.requested_rel_path ? normalizePosixRelPath(input.requested_rel_path) : undefined;
     const reqZone = input.requested_zone ? resolveSafeZone(input.requested_zone) : undefined;
+    const isInInboxPath = (p: string) =>
+      p === inboxDir || p.startsWith(`${inboxDir}/`) || p === '05-Inbox' || p.startsWith('05-Inbox/');
     const requestedOutsideInbox =
-      (reqPath !== undefined && !reqPath.startsWith('05-Inbox/')) ||
-      (reqZone !== undefined && reqZone !== '05-Inbox');
+      (reqPath !== undefined && !isInInboxPath(reqPath)) ||
+      (reqZone !== undefined && reqZone !== inboxDir && reqZone !== '05-Inbox');
     if (requestedOutsideInbox) {
       const attemptedRel = reqPath ?? `${reqZone}/${docId}.md`;
       return {
@@ -269,14 +276,15 @@ export function routeAuthority(input: AuthorityRouteInput): AuthorityRouteResult
         effective_status: 'active',
         requires_confirmation: false,
         quarantined_inbox: false,
-        bypass_violation_reason: `AI-distilled content must target 05-Inbox/, cannot bypass to "${attemptedRel}"`,
+        bypass_violation_reason: `AI-distilled content must target ${inboxDir}/, cannot bypass to "${attemptedRel}"`,
       };
     }
+    const targetRel = reqPath ?? `${inboxDir}/${docId}.md`;
     return {
       source_channel: 'ai_distilled',
       target_mount: mountId,
-      target_rel_path: reqPath ?? `05-Inbox/${docId}.md`,
-      target_zone: '05-Inbox',
+      target_rel_path: targetRel,
+      target_zone: targetRel.split('/')[0] ?? inboxDir,
       effective_status: 'inbox',
       requires_confirmation: false,
       quarantined_inbox: true,
@@ -285,14 +293,14 @@ export function routeAuthority(input: AuthorityRouteInput): AuthorityRouteResult
 
   if (input.source_channel === 'verified_code_memory') {
     const slug = resolveProjectSlug(input);
-    const defaultRel =
-      mountId === 'ring0' ? `70-Projects/${slug}/memories/${docId}.md` : `memories/${docId}.md`;
+    const projectsDir = subdirs.projectsDir.replace(/\\/g, '/').replace(/^\/+|\/+$/g, '');
+    const defaultRel = `${projectsDir}/${slug}/memories/${docId}.md`;
     const rel = input.requested_rel_path ? normalizePosixRelPath(input.requested_rel_path) : defaultRel;
     return {
       source_channel: 'verified_code_memory',
       target_mount: mountId,
       target_rel_path: rel,
-      target_zone: rel.split('/')[0] ?? '70-Projects',
+      target_zone: rel.split('/')[0] ?? projectsDir,
       effective_status: 'active',
       requires_confirmation: false,
       quarantined_inbox: false,

@@ -161,7 +161,11 @@ export async function resolveTargetDocument(
     row = ctx.index.getDocument(doc_key) ?? (mount_id === defaultMountId ? ctx.index.getDocument(doc_id) : null);
   }
   if (!row || row.mount_id !== mount.id) {
-    const diskHit = findMarkdownFileById(mount.root_path, doc_id);
+    const skipPrefixes = [...(mount.exclude_paths ?? []), ...(mount.child_exclusions ?? [])]
+      .map((p) => p.replace(/\\/g, '/').replace(/^\/+|\/+$/g, ''))
+      .filter(Boolean)
+      .map((p) => (process.platform === 'win32' ? p.toLowerCase() : p));
+    const diskHit = findMarkdownFileById(mount.root_path, doc_id, skipPrefixes);
     if (!diskHit) {
       throw new PcosError('PCOS_ERR_NOT_FOUND', `Document not found: "${targetId}"`);
     }
@@ -175,7 +179,7 @@ export async function resolveTargetDocument(
   return { doc, absPath, mount };
 }
 
-function findMarkdownFileById(rootDir: string, docId: string): string | null {
+function findMarkdownFileById(rootDir: string, docId: string, skipPrefixes: readonly string[] = []): string | null {
   const queue: string[] = [rootDir];
   while (queue.length > 0) {
     const dir = queue.shift()!;
@@ -184,6 +188,9 @@ function findMarkdownFileById(rootDir: string, docId: string): string | null {
       if (entry.name.startsWith('.')) continue;
       const full = path.join(dir, entry.name);
       if (entry.isDirectory()) {
+        const relDir = path.relative(rootDir, full).replace(/\\/g, '/');
+        const cmpDir = process.platform === 'win32' ? relDir.toLowerCase() : relDir;
+        if (skipPrefixes.some((p) => cmpDir === p || cmpDir.startsWith(`${p}/`))) continue;
         queue.push(full);
       } else if (entry.isFile() && entry.name.toLowerCase().endsWith('.md')) {
         const rel = path.relative(rootDir, full).replace(/\\/g, '/');

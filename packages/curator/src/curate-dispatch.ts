@@ -24,6 +24,7 @@ async function runCurateAction(ctx: CuratorContext, input: CurateInput, dryRun: 
         target_id: input.target_id!,
         expected_sha256: input.expected_sha256!,
         destination_zone: input.destination_zone!,
+        ...(input.destination_mount !== undefined ? { destination_mount: input.destination_mount } : {}),
         dry_run: dryRun,
         ...(input.owner_override !== undefined ? { owner_override: input.owner_override } : {}),
       });

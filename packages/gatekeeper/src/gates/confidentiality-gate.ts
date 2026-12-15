@@ -29,6 +29,12 @@ function resolveEffectiveVisibility(ctx: GateExecutionContext, options: GatePipe
       conflictReason: `Cannot downgrade employer mount "${ctx.mount_id}" document visibility to "${ctx.frontmatter.visibility}"`,
     };
   }
+  if (mountVis && mountVis !== 'employer' && ctx.frontmatter.visibility === 'employer') {
+    return {
+      visibility: 'employer',
+      conflictReason: `Cannot place employer-visibility document inside ${mountVis} mount "${ctx.mount_id}"`,
+    };
+  }
   if (ctx.visibility === 'employer' || ctx.frontmatter.visibility === 'employer' || mountVis === 'employer') {
     return { visibility: 'employer' };
   }
@@ -95,7 +101,8 @@ export function createConfidentialityGate(options: GatePipelineOptions = {}): Ga
           };
         }
         const zone = (ctx.target_zone || posixRel.split('/')[0] || '').replace(/\/+$/, '');
-        if (ctx.ring === 'ring-0' || zone === '10-Self' || posixRel.startsWith('10-Self/')) {
+        const isSelfPath = zone === '10-Self' || /(?:^|\/)10-Self(?:\/|$)/.test(posixRel);
+        if (ctx.ring === 'ring-0' || ctx.mount_id === 'ring0' || isSelfPath) {
           return {
             gate_name: 'confidentiality-gate',
             decision: 'block',

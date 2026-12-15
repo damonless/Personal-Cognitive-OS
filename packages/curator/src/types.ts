@@ -11,6 +11,7 @@ import type {
   HostId,
   HostTarget,
   HydratedDocument,
+  MountMode,
   PolicyLevel,
   ProposeOutput,
   QualifiedId,
@@ -99,6 +100,7 @@ export interface IngestProbeResult {
 export interface AuthorityRouteInput {
   readonly source_channel: SourceChannel;
   readonly target_mount?: string;
+  readonly mount?: ResolvedMount;
   readonly requested_rel_path?: string;
   readonly requested_zone?: string;
   readonly doc_id: string;
@@ -199,6 +201,19 @@ export interface ReadonlyMountHealthStats {
   readonly decay_candidates: number;
 }
 
+export interface MountHealthStats extends ReadonlyMountHealthStats {
+  readonly ring: Ring;
+  readonly mode: MountMode;
+}
+
+export interface CrossRingDependencyFinding {
+  readonly src_doc_key: string;
+  readonly src_ring: Ring;
+  readonly target_ref: string;
+  readonly target_mount_id: string;
+  readonly target_ring: Ring;
+}
+
 export interface DecayAuditFinding {
   readonly doc_key: QualifiedId;
   readonly rel_path: string;
@@ -252,6 +267,8 @@ export interface HealthScoreReport {
   readonly summary_over_120_count: number;
   readonly broken_link_details: readonly BrokenLinkDetail[];
   readonly readonly_mount_stats?: Readonly<Record<string, ReadonlyMountHealthStats>>;
+  readonly mount_stats?: Readonly<Record<string, MountHealthStats>>;
+  readonly cross_ring_dependencies?: readonly CrossRingDependencyFinding[];
 }
 
 export interface EvolutionOutcome {
@@ -267,6 +284,7 @@ export interface MoveDocumentInput {
   readonly target_id: QualifiedId;
   readonly expected_sha256: Sha256;
   readonly destination_zone: string;
+  readonly destination_mount?: string;
   readonly new_status?: DocStatus;
   readonly dry_run?: boolean;
   readonly owner_override?: boolean;
