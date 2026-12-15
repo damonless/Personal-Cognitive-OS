@@ -2,7 +2,7 @@
 id: pcos-plan-0004-single-repo-multi-ring
 type: plan
 title: PCOS 推进计划书 · PLAN-0004：单仓多环宫殿与业务胶囊架构演进
-status: draft
+status: active
 updated: 2026-12-15
 summary: 基于 ADR-0001 落地单仓多环宫殿与自包含业务胶囊双模式架构，覆盖 10 项 P0/P1 审计问题、Phase 0–4 实施路线、迁移前护栏与零残留卸载验证。
 tags:
@@ -17,7 +17,7 @@ editable: human-owned
 
 # PCOS 推进计划书 · PLAN-0004：单仓多环宫殿与业务胶囊架构演进（Target: `v1.3.0`）
 
-> **计划编号**：`PLAN-0004` · **文件命名**：`docs/plans/PLAN-0004-single-repo-multi-ring.md` · **目标版本**：`v1.3.0` · **状态**：`draft`
+> **计划编号**：`PLAN-0004` · **文件命名**：`docs/plans/PLAN-0004-single-repo-multi-ring.md` · **目标版本**：`v1.3.0` · **状态**：`active`
 > **基线 Commit**：`bf33656`（`v1.2.0`） · **立项时间**：`2026-12-15 11:45 +08:00` · **动工时间**：`2026-12-15 11:45 +08:00` · **完工时间**：`pending`
 
 ---
@@ -101,24 +101,28 @@ editable: human-owned
 
 | 阶段 | 动工时间 | 完工时间 | Commit SHA | Scope / Tier | 实测结果摘要 |
 | :---: | :--- | :--- | :--- | :--- | :--- |
-| Phase 0 | `2026-12-15 11:45` | `2026-12-15 14:15` | `head` | `docs(docs)` (Tier 2) | 冻结 `ADR-0001`/`PLAN-0004` 并同步 PRD/Arch/UX/Blueprint；`check:guard` 407 文件、`check:limits` 0 告警、90/90 链接、8/8 Mermaid 全绿 |
-| Phase 1 | `pending` | `pending` | `pending` | `feat(contracts,palace)` | 契约扩展、`mount-topology` 与 `mount-routing` |
-| Phase 2 | `pending` | `pending` | `pending` | `feat(index,gate,curation)` | 兄弟根同步、两阶段 Gate 1.5 与 7 步 `unmount --purge` |
-| Phase 3 | `pending` | `pending` | `pending` | `feat(host,exec,mcp)` | `activeMountIds` 宿主同步与 2-stat `build-before-swap` |
-| Phase 4 | `pending` | `pending` | `pending` | `docs(multi)` / `test(e2e)` | 零残留实证、文档同步与全量 CI 门禁 |
+| Phase 0 | `2026-12-15 11:45` | `2026-12-15 14:18` | `201f75e` | `docs(docs)` (Tier 2) | 冻结 `ADR-0001`/`PLAN-0004` 并同步 PRD/Arch/UX/Blueprint；`check:guard` 407 文件、`check:limits` 0 告警、90/90 链接、8/8 Mermaid 全绿 |
+| Phase 1 (1A) | `2026-12-15 14:30` | `2026-12-15 14:52` | `936a8e9` | `feat(multi)` (`contracts, palace`) | 契约扩展、`yaml-stringify` 空数组、`mount-topology`、`mount-routing` 与 `purgeMountTrash`（36/36 全绿） |
+| Phase 1 (1B) | `2026-12-15 14:52` | `2026-12-15 15:52` | `36fbaff` | `feat(multi)` (`index, telemetry`) | 兄弟根增量同步、`CROSS JOIN` FTS5 与 `activeMountIds`/`visibility` 过滤、FK 安全 `purgeMountTelemetry`（25/26 全绿，1 环境变量跳过） |
+| Phase 1 (1C) | `2026-12-15 15:03` | `2026-12-15 15:51` | `fba6593` | `feat(multi)` (`gatekeeper, curator`) | 两阶段 Gate 1.5、`repo_id` 自动路由、Pack 偏好隔离、跨挂载 `move` 与 `cross_ring_dependencies`（42/42 全绿） |
+| Phase 1 (1D) | `2026-12-15 15:10` | `2026-12-15 15:52` | `838a87f` | `feat(multi)` (`exec, host-sync, mcp, cli`) | `tool-discovery`、2-stat `build-before-swap` 热重载、Hook 环隔离、7 步 `unmount --purge` 与 E2E 5/5 + 10k 7/7 SLA 全绿 |
+| Phase 2–4 | `pending` | `pending` | `pending` | `ops` / `docs(multi)` | 私有宫殿与原件库实盘迁移、兄弟仓 `PROFILE.md` 同步、文档收口与 `v1.3.0` 发布 |
 
 ---
 
 ## 5. 全量验证实证（Verification Record）
 
-待 Phase 1–4 实施后逐项填入实测结果：
+Phase 1（Batch 1A–1D）本地实测结果如下（待用户确认后执行提交与远端 CI 闭环）：
 
-- **构建与类型检查**：`npm.cmd run build` & `npm.cmd run typecheck`（预期退出码 `0`）
-- **单测与集成回归矩阵**：`npm.cmd test`（新增回归用例：单仓兄弟根 vs 外挂 Ring 2 双模式、`activeMountIds` 策略与 `RING_WEIGHT` 隔离、Gate 1.5 Stage A/B 分流、MCP 2-stat `build-before-swap` 热重载、`pref-employer-tracker` 作用域生命周期）
-- **临时克隆零残留实证**：在临时克隆宫殿仓执行 `pcos unmount <pack> --purge --delete-files`，校验 `palace.db`、`link-index`、宿主标记块、`snapshots`/`trash` 与物理目录残留均为 `0`
-- **行数与公开仓脱敏门禁**：`npm.cmd run check:limits`（`0 warnings, 0 blocks`）、`npm.cmd run check:guard`（`0 leaks, 0 blocks`）、`npm.cmd run check:commits`
-- **性能压测**：`node benchmarks/run-sla-benchmarks.mjs --self-test` & `npm.cmd run bench`（10,000 篇 `SLA-1 ~ SLA-7` 全绿）
-- **远端 CI**：`ubuntu-latest` × `windows-latest` + `benchmark-gate` 全绿
+- **构建与类型检查**：`npm.cmd run build` & `npm.cmd run typecheck`（11 包 + 全部测试 tsconfig，退出码 `0`）
+- **单测与集成回归矩阵**：`npm.cmd test`（全量退出码 `0`，0 失败；含 `tests/e2e/single-repo-multi-ring.test.ts` 5/5 通过：双模并存、`activeMountIds` 与 `RING_WEIGHT` 隔离、Two-Stage Gate 1.5、MCP 2-stat `build-before-swap` 热重载、`pref-employer-tracker` 作用域隔离、`repo_id` 自动路由、跨挂载 `move` 阻断与 `pcos doctor` `cross_ring_dependency` 告警）
+- **临时克隆零残留实证**：`tests/e2e/single-repo-multi-ring.test.ts` 与 `packages/cli/tests/mount-purge-routing.test.ts` 执行 `pcos unmount --id work-pack --purge --delete-files`，校验 `palace.yaml`、`.pcos/local.yaml`、`palace.db`（`mounts`/`documents`/`docs_fts_*`/`edges`）、`telemetry.db`（`write_snapshots`/`pref_history`/`gate_events`/`recall_hits`）、`.pcos/trash/`、`GEMINI.md` 标记块与物理目录残留均为 `0`
+- **行数与公开仓脱敏门禁**：`npm.cmd run check:limits`（`0 warnings, 0 blocks`）、`node scripts/pre-push-guard.mjs --include-untracked`（`420 files checked, mode=public-repo`）、`npm.cmd run check:commits`（`109 commits checked`）
+- **性能压测**：
+  - `node benchmarks/run-sla-benchmarks.mjs --self-test`（300 docs）：**7/7 PASS**（`SLA-2 P95=3.613 ms`，`SLA-4 P95=6.836 ms`）
+  - `npm.cmd run bench`（10,000 docs）：**7/7 PASS**（`SLA-1=10533.8 ms`、`SLA-2 P95=4.337 ms [watch=0.133, cold=4.337, hook=4.142]`、`SLA-3 P95=11.165 ms`、`SLA-4 P95=68.031 ms`、`SLA-5=767t`、`SLA-6 P95=384.581 ms`、`SLA-7 P95=49.138 ms`）
+- **独立红队复核**：`VERDICT: PASS`（首轮识别 1 P1 + 3 P2 全部修复并复核通过，0 残留 P0/P1/P2）
+- **远端 CI**：`pending`（待提交推送后验证 `ubuntu-latest` × `windows-latest` + `benchmark-gate`）
 
 ---
 
