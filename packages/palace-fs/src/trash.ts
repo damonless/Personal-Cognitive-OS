@@ -170,3 +170,45 @@ export function purgeExpiredTrash(palaceRoot: string, now = new Date()): string[
   }
   return purgedIds;
 }
+
+/**
+ * Purge all trash entries belonging to `mountId` under `.pcos/trash/` and prune empty day directories.
+ */
+export function purgeMountTrash(
+  palaceRoot: string,
+  mountId: string
+): { removed: number; removed_files: string[] } {
+  const trashRoot = path.join(path.resolve(palaceRoot), '.pcos', 'trash');
+  if (!fs.existsSync(trashRoot)) return { removed: 0, removed_files: [] };
+
+  let removed = 0;
+  const removedFiles: string[] = [];
+
+  for (const dayDir of fs.readdirSync(trashRoot, { withFileTypes: true })) {
+    if (!dayDir.isDirectory()) continue;
+    const fullDayDir = path.join(trashRoot, dayDir.name);
+    for (const file of fs.readdirSync(fullDayDir, { withFileTypes: true })) {
+      if (!file.isFile() || !file.name.endsWith('.meta.json')) continue;
+      const { absPath: metaPath } = resolveContainedPath(trashRoot, path.posix.join(dayDir.name, file.name));
+      const meta = JSON.parse(fs.readFileSync(metaPath, 'utf8')) as TrashMetadata;
+      if (meta.mount_id !== mountId) continue;
+
+      if (meta.trash_file_rel) {
+        const { absPath: payloadPath, posixRelPath } = resolveContainedPath(trashRoot, meta.trash_file_rel);
+        if (fs.existsSync(payloadPath)) {
+          fs.rmSync(payloadPath, { force: true });
+          removedFiles.push(posixRelPath);
+        }
+      }
+      if (fs.existsSync(metaPath)) {
+        fs.rmSync(metaPath, { force: true });
+      }
+      removed += 1;
+    }
+    if (fs.existsSync(fullDayDir) && fs.readdirSync(fullDayDir).length === 0) {
+      fs.rmdirSync(fullDayDir);
+    }
+  }
+
+  return { removed, removed_files: removedFiles };
+}

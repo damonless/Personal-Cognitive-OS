@@ -246,3 +246,61 @@ test('legacy-kb-v1 SchemaAdapter projects file:/// URIs with percent-encoding an
     (err) => isPcosError(err) && err.code === 'PCOS_ERR_CONFIDENTIALITY_BLOCK'
   );
 });
+
+test('hydrateCoreFrontmatter enforces employer visibility ceiling and valid enum fallback', (t) => {
+  const { packDir, palace } = setupPalaceWithPackFixture(t);
+  const plainPackDir = path.join(path.dirname(packDir), 'plain-pack');
+  fs.mkdirSync(plainPackDir, { recursive: true });
+  fs.writeFileSync(
+    path.join(plainPackDir, 'forced-employer.md'),
+    [
+      '---',
+      'id: forced-emp',
+      'type: note',
+      'title: Attempted Downgrade',
+      'status: active',
+      'updated: 2026-12-15',
+      'summary: Employer mount must clamp personal visibility.',
+      'visibility: personal',
+      '---',
+      '# Body',
+    ].join('\n'),
+    'utf8'
+  );
+  fs.writeFileSync(
+    path.join(palace.config.palaceRoot, '50-Research', 'bad-vis.md'),
+    [
+      '---',
+      'id: bad-vis-doc',
+      'type: research',
+      'title: Invalid Visibility Fallback',
+      'status: active',
+      'updated: 2026-12-15',
+      'summary: Unknown visibility falls back to mountVisibility.',
+      'visibility: internal-only',
+      '---',
+      '# Body',
+    ].join('\n'),
+    'utf8'
+  );
+
+  const badVisDoc = palace.readDocument('ring0', '50-Research/bad-vis.md');
+  assert.equal(badVisDoc.frontmatter.visibility, 'personal');
+
+  const empPalaceRoot = path.join(path.dirname(packDir), 'emp-palace');
+  fs.mkdirSync(empPalaceRoot, { recursive: true });
+  const manifest = fs
+    .readFileSync(path.join(REPO_ROOT, 'palace-template', 'palace.yaml'), 'utf8')
+    .replace('enabled: false\n    local_binding_key: employer_kb_path\n    visibility: employer\n    schema_adapter_ref: legacy-kb-v1',
+      'enabled: true\n    local_binding_key: employer_kb_path\n    visibility: employer');
+  fs.writeFileSync(path.join(empPalaceRoot, 'palace.yaml'), manifest, 'utf8');
+  const empPalace = PalaceFs.open(empPalaceRoot, {
+    localOverrideJson: JSON.stringify({
+      schema_version: 1,
+      machine_id: 'test',
+      bindings: { employer_kb_path: plainPackDir },
+    }),
+  });
+  const clamped = empPalace.readDocument('employer-kb-example', 'forced-employer.md');
+  assert.equal(clamped.frontmatter.visibility, 'employer');
+});

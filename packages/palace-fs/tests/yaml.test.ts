@@ -224,3 +224,36 @@ test('Category 5: stringifyPcosYaml round-trips Level-2 empty keys and arrays an
     (err) => isPcosError(err) && err.code === 'PCOS_ERR_YAML_UNSUPPORTED'
   );
 });
+
+test('YAML round-trips empty scalar array inside array-of-objects and rejects empty first key with non-list child', () => {
+  const doc = {
+    mounts: [
+      { id: 'pack-empty', repo_ids: [], exclude_paths: ['tmp', 'cache'] },
+      { id: 'pack-next', repo_ids: ['fw-1'] },
+    ],
+  };
+  const serialized = stringifyPcosYaml(doc);
+  assert.ok(serialized.includes('repo_ids: []'));
+  assert.deepEqual(parsePcosYaml(serialized), doc);
+
+  const invalidFirstNested = [
+    'mounts:',
+    '  - nested:',
+    '      x: 1',
+    '    id: bad',
+  ].join('\n');
+  assert.throws(
+    () => parsePcosYaml(invalidFirstNested),
+    (err) => isPcosError(err) && err.code === 'PCOS_ERR_YAML_UNSUPPORTED'
+  );
+
+  const invalidFirstSibling = [
+    'mounts:',
+    '  - empty_first:',
+    '    id: bad',
+  ].join('\n');
+  assert.throws(
+    () => parsePcosYaml(invalidFirstSibling),
+    (err) => isPcosError(err) && err.code === 'PCOS_ERR_YAML_UNSUPPORTED'
+  );
+});

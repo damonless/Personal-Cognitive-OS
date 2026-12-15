@@ -235,3 +235,97 @@ test('validateCoreFrontmatter validates optional code_anchors[].branch patterns'
     assert.equal(validateCoreFrontmatter(mkDoc(invalidBranch)).ok, false, `expected invalid branch: ${invalidBranch}`);
   }
 });
+
+test('validatePalaceManifest enforces oneOf[rel_path, local_binding_key] and new single-repo fields', () => {
+  const base = {
+    schema_version: 1,
+    palace_id: 'single-repo-palace',
+    owner_ring: 'ring-0',
+    owner_root_rel_path: '00-Personal',
+    asset_policy: {
+      employer_allowed_schemes: ['local', 'feishu'],
+      personal_allowed_schemes: ['local', 'feishu', 'gdrive'],
+      max_git_file_bytes: 2097152,
+    },
+    indexing: {
+      auto_hydrate_human_notes: true,
+      strict_validate_agent_writes: true,
+      trash_retention_days: 30,
+    },
+  };
+
+  const withRelPath = validatePalaceManifest({
+    ...base,
+    mounts: [
+      {
+        id: 'pack-a',
+        ring: 'ring-2',
+        mode: 'gated-rw',
+        enabled: true,
+        rel_path: '20-Packs/pack-a',
+        visibility: 'employer',
+        asset_root_id: 'ASSETS_ROOT',
+        repo_ids: ['repo-alpha', 'repo-beta'],
+        tools_dir: 'tools',
+        projects_dir: 'projects',
+        archive_dir: 'archive',
+        inbox_dir: 'inbox',
+        exclude_paths: ['tmp', 'drafts'],
+        write_whitelist: ['**'],
+        write_schema_validator: 'core-frontmatter',
+      },
+    ],
+  });
+  assert.equal(withRelPath.ok, true, JSON.stringify(withRelPath));
+
+  const bothLocationFields = validatePalaceManifest({
+    ...base,
+    mounts: [
+      {
+        id: 'pack-both',
+        ring: 'ring-2',
+        mode: 'ro',
+        enabled: true,
+        rel_path: '20-Packs/pack-both',
+        local_binding_key: 'pack_both_path',
+        visibility: 'employer',
+      },
+    ],
+  });
+  assert.equal(bothLocationFields.ok, false);
+
+  const neitherLocationField = validatePalaceManifest({
+    ...base,
+    mounts: [
+      {
+        id: 'pack-neither',
+        ring: 'ring-2',
+        mode: 'ro',
+        enabled: true,
+        visibility: 'employer',
+      },
+    ],
+  });
+  assert.equal(neitherLocationField.ok, false);
+
+  assert.equal(
+    validateMcpToolInput('pcos_propose', {
+      op: 'create',
+      source_channel: 'verified_code_memory',
+      target_rel_path: 'projects/demo/note.md',
+      target_zone: 'projects',
+      repo_id: 'repo-alpha',
+    }).ok,
+    true
+  );
+  assert.equal(
+    validateMcpToolInput('pcos_curate', {
+      action: 'move',
+      target_id: 'ring0:doc-1',
+      expected_sha256: VALID_SHA,
+      destination_zone: 'projects',
+      destination_mount: 'pack-a',
+    }).ok,
+    true
+  );
+});

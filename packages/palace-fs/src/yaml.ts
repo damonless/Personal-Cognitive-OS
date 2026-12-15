@@ -208,6 +208,10 @@ function parseRootArray(lines: YamlLine[], idx: number, baseIndent: number): { i
     if (firstVal) {
       obj[firstKey] = parseInlineValue(firstVal, line.lineNo);
     } else {
+      const nextLine = lines[i];
+      if (!nextLine || nextLine.indent <= baseIndent || !nextLine.text.startsWith('-')) {
+        failYaml(line.lineNo, `Nested map "${firstKey}" inside array object is unsupported`);
+      }
       const sub = parseScalarArrayAtOrAbove(lines, i, baseIndent + 2);
       obj[firstKey] = sub.items;
       i = sub.nextIdx;

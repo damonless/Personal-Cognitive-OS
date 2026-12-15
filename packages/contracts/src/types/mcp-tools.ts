@@ -115,6 +115,9 @@ export interface ProposeInput {
   readonly op: ProposeOp;
   readonly source_channel: SourceChannel;
   readonly target_mount?: string;
+  readonly target_rel_path?: string;
+  readonly target_zone?: string;
+  readonly repo_id?: string;
   readonly target_id?: QualifiedId;
   readonly supersedes_id?: QualifiedId;
   readonly expected_sha256?: Sha256;
@@ -163,6 +166,7 @@ export interface CurateInput {
   readonly target_id?: QualifiedId;
   readonly expected_sha256?: Sha256;
   readonly destination_zone?: string;
+  readonly destination_mount?: string;
   readonly retire_mode?: RetireMode;
   readonly conflict_choice?: ConflictChoice;
   readonly undo_id?: string;
