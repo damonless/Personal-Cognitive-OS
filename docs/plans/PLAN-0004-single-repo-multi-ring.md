@@ -2,7 +2,7 @@
 id: pcos-plan-0004-single-repo-multi-ring
 type: plan
 title: PCOS 推进计划书 · PLAN-0004：单仓多环宫殿与业务胶囊架构演进
-status: active
+status: completed
 updated: 2026-12-15
 summary: 基于 ADR-0001 落地单仓多环宫殿与自包含业务胶囊双模式架构，覆盖 10 项 P0/P1 审计问题、Phase 0–4 实施路线、迁移前护栏与零残留卸载验证。
 tags:
@@ -17,8 +17,8 @@ editable: human-owned
 
 # PCOS 推进计划书 · PLAN-0004：单仓多环宫殿与业务胶囊架构演进（Target: `v1.3.0`）
 
-> **计划编号**：`PLAN-0004` · **文件命名**：`docs/plans/PLAN-0004-single-repo-multi-ring.md` · **目标版本**：`v1.3.0` · **状态**：`active`
-> **基线 Commit**：`bf33656`（`v1.2.0`） · **立项时间**：`2026-12-15 11:45 +08:00` · **动工时间**：`2026-12-15 11:45 +08:00` · **完工时间**：`pending`
+> **计划编号**：`PLAN-0004` · **文件命名**：`docs/plans/PLAN-0004-single-repo-multi-ring.md` · **目标版本**：`v1.3.0` · **状态**：`completed`（Phase 0–4 已验证，待人工终审发布 `v1.3.0`）
+> **基线 Commit**：`bf33656`（`v1.2.0`） · **立项时间**：`2026-12-15 11:45 +08:00` · **动工时间**：`2026-12-15 11:45 +08:00` · **完工时间**：`2026-12-15 16:40 +08:00`
 
 ---
 
@@ -106,7 +106,7 @@ editable: human-owned
 | Phase 1 (1B) | `2026-12-15 14:52` | `2026-12-15 15:52` | `36fbaff` | `feat(multi)` (`index, telemetry`) | 兄弟根增量同步、`CROSS JOIN` FTS5 与 `activeMountIds`/`visibility` 过滤、FK 安全 `purgeMountTelemetry`（25/26 全绿，1 环境变量跳过） |
 | Phase 1 (1C) | `2026-12-15 15:03` | `2026-12-15 15:51` | `fba6593` | `feat(multi)` (`gatekeeper, curator`) | 两阶段 Gate 1.5、`repo_id` 自动路由、Pack 偏好隔离、跨挂载 `move` 与 `cross_ring_dependencies`（42/42 全绿） |
 | Phase 1 (1D) | `2026-12-15 15:10` | `2026-12-15 15:52` | `838a87f` | `feat(multi)` (`exec, host-sync, mcp, cli`) | `tool-discovery`、2-stat `build-before-swap` 热重载、Hook 环隔离、7 步 `unmount --purge` 与 E2E 5/5 + 10k 7/7 SLA 全绿 |
-| Phase 2–4 | `pending` | `pending` | `pending` | `ops` / `docs(multi)` | 私有宫殿与原件库实盘迁移、兄弟仓 `PROFILE.md` 同步、文档收口与 `v1.3.0` 发布 |
+| Phase 2–4 | `2026-12-15 16:18` | `2026-12-15 16:40` | `local-palace` | `ops` / `docs(docs)` (Tier 2) | 4 项迁移前护栏就绪；实盘宫殿与原件库对称迁移（Ring 0 + Ring 2，7/7 + 286/286 SHA-256 校验）、宿主/工作区同步、10/10 工具 `--self-test`、临时克隆 7 步 `unmount --purge --delete-files` 零残留及红队终审全部通过；待人工拍板 `v1.3.0` 发布 |
 
 ---
 
@@ -122,7 +122,11 @@ Phase 1（Batch 1A–1D）本地实测结果如下（待用户确认后执行提
   - `node benchmarks/run-sla-benchmarks.mjs --self-test`（300 docs）：**7/7 PASS**（`SLA-2 P95=3.613 ms`，`SLA-4 P95=6.836 ms`）
   - `npm.cmd run bench`（10,000 docs）：**7/7 PASS**（`SLA-1=10533.8 ms`、`SLA-2 P95=4.337 ms [watch=0.133, cold=4.337, hook=4.142]`、`SLA-3 P95=11.165 ms`、`SLA-4 P95=68.031 ms`、`SLA-5=767t`、`SLA-6 P95=384.581 ms`、`SLA-7 P95=49.138 ms`）
 - **独立红队复核**：`VERDICT: PASS`（首轮识别 1 P1 + 3 P2 全部修复并复核通过，0 残留 P0/P1/P2）
-- **远端 CI**：`pending`（待提交推送后验证 `ubuntu-latest` × `windows-latest` + `benchmark-gate`）
+- **远端 CI（Phase 1）**：GitHub Actions Run `49494801565`（`2026-12-15T08:10:43Z`，`2m42s`）**5/5 全绿**：`governance-gate`（`8s`）、`typecheck`（`31s`）、`test-matrix (windows-latest)`（`1m25s`）、`test-matrix (ubuntu-latest)`（`36s`）、`benchmark-gate`（`26s`）。
+- **Phase 2–4 实盘单仓多环迁移与零残留实证**：
+  - **4 项迁移前护栏**：确认桌面端关闭、建立宫殿回滚 Tag `pre-multi-ring-migration`、`telemetry.db` 通过 `VACUUM INTO` 只读备份并退役迁移前 17 条历史 `pref_history`、原件库 `--dry-run` 生成 `src -> dst` 回滚映射 JSON（`7 + 286 = 293`）。
+  - **对称迁移与索引健康**：完成 `00-Personal/`（Ring 0）与 `20-Packs/<pack-id>/`（Ring 2 `gated-rw`，`visibility: employer`）对称拆分与 `${ASSETS_ROOT}` 子库校验（`7/7` 与 `286/286` SHA-256 全部通过）；`pcos index --rebuild`（536 篇）与 `pcos doctor` 输出 `broken_links=0`、`cross_ring_dependencies=[]`、`db_isolated=true`；`pcos sync --check` 输出 `checked=1, drifted=0`；10/10 挂载微工具 `--self-test` 全过。
+  - **真实宫殿临时克隆零残留实证**：对已迁移真实宫殿执行隔离临时克隆后运行 `pcos unmount --id <pack-id> --purge --delete-files`，校验 `palace.yaml`、`palace.db`（`mounts`/`mount_dirs`/`documents`/`docs_fts_u61`/`docs_fts_tri`/`edges`）、`telemetry.db`、`trash/` 与物理目录残留均为 `0`，且卸载后 `pcos doctor` 返回 `broken_links=0`。
 
 ---
 
