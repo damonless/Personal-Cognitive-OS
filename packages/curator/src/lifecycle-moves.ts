@@ -30,19 +30,52 @@ export async function executeMove(ctx: CuratorContext, input: MoveDocumentInput)
       actual_sha256: target.doc.sha256,
     });
   }
+  const destMount = input.destination_mount
+    ? ctx.index.palace.config.registry.get(input.destination_mount)
+    : target.mount;
   const destZone = resolveSafeZone(input.destination_zone);
   const newRelPath = `${destZone}/${path.posix.basename(target.doc.rel_path)}`;
-  if (newRelPath === target.doc.rel_path) {
+  if (destMount.id === target.mount.id && newRelPath === target.doc.rel_path) {
     throw new PcosError('PCOS_ERR_SCHEMA_INVALID', `Document is already at "${newRelPath}"`);
   }
 
-  const plan = buildMovePlan(ctx, target.doc, target.mount, newRelPath, input.new_status);
+  if (target.mount.mode === 'ro') {
+    throw new PcosError('PCOS_ERR_MOUNT_READONLY', `Source mount "${target.mount.id}" is strictly read-only`);
+  }
+  if (
+    target.mount.ring === 'ring-0' &&
+    target.doc.frontmatter.policy_level === 'hard-invariant' &&
+    !input.owner_override
+  ) {
+    throw new PcosError(
+      'PCOS_ERR_INVARIANT_OVERRIDE',
+      `Moving Ring 0 hard-invariant "${target.doc.frontmatter.id}" requires explicit owner_override`
+    );
+  }
+  const humanConfirmed = input.human_confirmed ?? true;
+  if (
+    (target.doc.frontmatter.editable ?? 'human-owned') === 'human-owned' &&
+    !humanConfirmed &&
+    !input.owner_override
+  ) {
+    throw new PcosError(
+      'PCOS_ERR_GATED_RW_DENIED',
+      `Cannot move human-owned document "${target.doc.doc_key}" without owner confirmation`
+    );
+  }
+
+  const plan = buildMovePlan(ctx, target.doc, destMount, newRelPath, input.new_status);
+  const sourceVisibility = target.doc.frontmatter.visibility ?? target.mount.visibility;
+  const destFm =
+    destMount.id !== target.mount.id && plan.nextFrontmatter.visibility !== sourceVisibility
+      ? { ...plan.nextFrontmatter, visibility: sourceVisibility }
+      : plan.nextFrontmatter;
   const destGate = await ctx.gatePipeline.run(
     buildGateContext(ctx, {
       action: 'move',
-      mount: target.mount,
+      mount: destMount,
       relPath: newRelPath,
-      frontmatter: plan.nextFrontmatter,
+      frontmatter: destFm,
       body: target.doc.body,
       expectedSha256: input.expected_sha256,
       existingDoc: toExistingState(target.doc),
@@ -72,15 +105,16 @@ export async function executeMove(ctx: CuratorContext, input: MoveDocumentInput)
     assertGatePassed(rwGate);
   }
 
+  const warnings = [...destGate.verdict.warnings, ...plan.warnings];
   const affectedKeys = [target.doc.doc_key, ...plan.rewrites.map((r) => r.doc.doc_key)];
   if (input.dry_run) {
     return {
-      doc_key: target.doc.doc_key,
+      doc_key: `${destMount.id}:${target.doc.frontmatter.id}`,
       rel_path: newRelPath,
       new_sha256: target.doc.sha256,
       snapshot_id: '',
       affected_keys: affectedKeys,
-      warnings: destGate.verdict.warnings,
+      warnings,
     };
   }
 
@@ -100,9 +134,9 @@ export async function executeMove(ctx: CuratorContext, input: MoveDocumentInput)
 
   try {
     const destWrite = await ctx.index.palace.writeDocument({
-      mountId: target.mount.id,
+      mountId: destMount.id,
       relPath: newRelPath,
-      frontmatter: plan.nextFrontmatter,
+      frontmatter: destFm,
       body: target.doc.body,
       createOnly: true,
     });
@@ -127,7 +161,7 @@ export async function executeMove(ctx: CuratorContext, input: MoveDocumentInput)
     await ctx.index.sync({
       dirtyHints: [
         { mountId: target.mount.id, relPath: target.doc.rel_path },
-        { mountId: target.mount.id, relPath: newRelPath },
+        { mountId: destMount.id, relPath: newRelPath },
         ...plan.rewrites.map((rw) => ({ mountId: rw.doc.mount_id, relPath: rw.doc.rel_path })),
       ],
     });
@@ -137,7 +171,7 @@ export async function executeMove(ctx: CuratorContext, input: MoveDocumentInput)
       new_sha256: destWrite.sha256,
       snapshot_id: srcSnap.snapshot_id,
       affected_keys: affectedKeys,
-      warnings: destGate.verdict.warnings,
+      warnings,
     };
   } catch (err) {
     await rollbackSnapshotsSafe(ctx, snaps);

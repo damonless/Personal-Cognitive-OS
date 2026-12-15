@@ -32,6 +32,7 @@ export { buildMovePlan, rewriteBodyLinks, rewriteFrontmatterRefs } from './link-
 export type { MovePlan, PlannedLinkRewrite } from './link-repair.js';
 export {
   listActivePreferenceDocs,
+  listEffectivePreferenceDocs,
   syncPreferencesToHosts,
   toPreferenceCards,
   undoPreferenceWithSync,
@@ -39,6 +40,7 @@ export {
 } from './preferences.js';
 export type { WritePreferenceParams } from './preferences.js';
 export { detectPreferenceConflicts, resolvePreferenceConflict } from './pref-conflict.js';
+export { findBrokenLinksWithIndex, findCrossRingDependencies } from './link-index.js';
 export { runAnchorAudit, runDecayAudit, runDedupScan, runHealthScore, verifyCodeAnchors } from './audits.js';
 export { listInboxTriageCandidates, triageInboxBatch } from './inbox-triage.js';
 export type * from './types.js';

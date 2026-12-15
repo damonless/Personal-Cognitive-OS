@@ -1,7 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { CuratorContext } from './types.js';
+import type { Ring } from '@pcos/contracts';
+import type { CrossRingDependencyFinding, CuratorContext } from './types.js';
 
 const ATTACHMENT_EXTS = new Set([
   '.pdf', '.xlsx', '.xls', '.docx', '.docm', '.pptx',
@@ -15,7 +16,7 @@ const SKIP_WALK_DIRS = new Set([
   'dist', 'build', 'obj', 'bin', 'target', '.vs', 'Debug', 'Release', 'coverage',
 ]);
 const EXTERNAL_SCHEME_RE = /^(?:https?:\/\/|mailto:|feishu:\/\/|gdrive:\/\/)/i;
-const MAX_ASSET_WALK_DEPTH = 6;
+const MAX_ASSET_WALK_DEPTH = 8;
 const MAX_ASSET_WALK_FILES = 25_000;
 
 function safeDecodeRef(raw: string): string {
@@ -71,13 +72,21 @@ function scanBrokenAssetRefs(ctx: CuratorContext, docs: readonly IndexedDocRefRo
   }
 }
 
-function addDocumentAliases(targetSet: Set<string>, doc: IndexedDocRefRow): void {
+function addDocumentAliases(targetSet: Set<string>, doc: IndexedDocRefRow, mountRelPath?: string): void {
   const relLower = doc.rel_path.replace(/\\/g, '/').toLowerCase();
   const stem = path.posix.basename(relLower, '.md');
   targetSet.add(doc.doc_key.toLowerCase());
   targetSet.add(doc.doc_id.toLowerCase());
   targetSet.add(relLower);
   if (relLower.endsWith('.md')) targetSet.add(relLower.slice(0, -3));
+  if (mountRelPath) {
+    const cleanPrefix = mountRelPath.replace(/\\/g, '/').replace(/^\/+|\/+$/g, '').toLowerCase();
+    if (cleanPrefix) {
+      const prefixed = `${cleanPrefix}/${relLower}`;
+      targetSet.add(prefixed);
+      if (prefixed.endsWith('.md')) targetSet.add(prefixed.slice(0, -3));
+    }
+  }
   if (stem) {
     targetSet.add(stem);
     const stripped = stem.replace(/^\d+-/, '');
@@ -168,6 +177,11 @@ function resolveAttachmentOnDisk(
       if (!cleanRel.startsWith('..') && fs.existsSync(path.join(mount.root_path, cleanRel))) {
         return true;
       }
+      const palaceCandidate = path.resolve(ctx.palaceRoot, cleanRel);
+      const relToPalace = path.relative(ctx.palaceRoot, palaceCandidate);
+      if (!relToPalace.startsWith('..') && !path.isAbsolute(relToPalace) && fs.existsSync(palaceCandidate)) {
+        return true;
+      }
     }
   } catch {
     // ignore unmounted lookup
@@ -191,6 +205,10 @@ export function findBrokenLinksWithIndex(
     .prepare('SELECT doc_key, mount_id, doc_id, rel_path, title, ext_json, asset_refs_json FROM documents')
     .all() as unknown as IndexedDocRefRow[];
 
+  const mountRelById = new Map<string, string>();
+  for (const m of ctx.index.palace.config.registry.list()) {
+    if (m.rel_path) mountRelById.set(m.id, m.rel_path);
+  }
   const byMount = new Map<string, Set<string>>();
   const globalSet = new Set<string>();
   for (const d of docs) {
@@ -199,8 +217,9 @@ export function findBrokenLinksWithIndex(
       set = new Set<string>();
       byMount.set(d.mount_id, set);
     }
-    addDocumentAliases(set, d);
-    addDocumentAliases(globalSet, d);
+    const mRel = mountRelById.get(d.mount_id);
+    addDocumentAliases(set, d, mRel);
+    addDocumentAliases(globalSet, d, mRel);
   }
 
   const edges = ctx.index.db.sqlite
@@ -240,4 +259,67 @@ function isEdgeTargetResolved(ctx: CuratorContext, edge: EdgeQueryRow, byMount: 
     if (mountIndex?.has(baseLower) || mountIndex?.has(baseNoMd) || mountIndex?.has(resolvedRel) || mountIndex?.has(resolvedNoMd) || globalSet.has(baseLower) || globalSet.has(baseNoMd)) return true;
   }
   return isAttachmentReference(decodedRef) && resolveAttachmentOnDisk(ctx, edge, baseRef, getAssetNames);
+}
+
+/**
+ * Detect forbidden static links from Ring 0/1 documents into Ring 2/3 mounts (`[one-way-cross-ring-links]`).
+ */
+export function findCrossRingDependencies(ctx: CuratorContext): CrossRingDependencyFinding[] {
+  const mountRing = new Map<string, Ring>();
+  const mountRelById = new Map<string, string>();
+  for (const m of ctx.index.palace.config.registry.list()) {
+    mountRing.set(m.id, m.ring);
+    if (m.rel_path) mountRelById.set(m.id, m.rel_path);
+  }
+  const docs = ctx.index.db.sqlite
+    .prepare('SELECT doc_key, mount_id, doc_id, rel_path, title, ext_json, asset_refs_json FROM documents')
+    .all() as unknown as IndexedDocRefRow[];
+  const aliasTargets = new Map<string, { readonly mount_id: string; readonly ring: Ring }[]>();
+  for (const d of docs) {
+    const ring = mountRing.get(d.mount_id);
+    if (!ring) continue;
+    const keys = new Set<string>();
+    addDocumentAliases(keys, d, mountRelById.get(d.mount_id));
+    for (const k of keys) {
+      const list = aliasTargets.get(k);
+      if (list) list.push({ mount_id: d.mount_id, ring });
+      else aliasTargets.set(k, [{ mount_id: d.mount_id, ring }]);
+    }
+  }
+  const edges = ctx.index.db.sqlite
+    .prepare(
+      'SELECT e.src_doc_key, e.target_ref, d.mount_id AS src_mount_id, d.rel_path AS src_rel_path FROM edges e JOIN documents d ON d.doc_key = e.src_doc_key'
+    )
+    .all() as unknown as EdgeQueryRow[];
+  const findings: CrossRingDependencyFinding[] = [];
+  for (const edge of edges) {
+    const srcRing = mountRing.get(edge.src_mount_id);
+    if (srcRing !== 'ring-0' && srcRing !== 'ring-1') continue;
+    const raw = edge.target_ref.trim();
+    if (!raw || EXTERNAL_SCHEME_RE.test(raw) || /^(?:local|file):\/\//i.test(raw)) continue;
+    const baseRef = (raw.split('#')[0] ?? raw).trim();
+    if (!baseRef) continue;
+    const direct = ctx.index.getDocument(baseRef);
+    let hit: { readonly mount_id: string; readonly ring: Ring } | undefined = direct
+      ? { mount_id: direct.mount_id, ring: mountRing.get(direct.mount_id) ?? 'ring-0' }
+      : undefined;
+    if (!hit) {
+      const norm = safeDecodeRef(baseRef.replace(/\\/g, '/')).toLowerCase();
+      const noMd = norm.endsWith('.md') ? norm.slice(0, -3) : norm;
+      const cands = [...(aliasTargets.get(norm) ?? []), ...(aliasTargets.get(noMd) ?? [])];
+      if (!cands.some((c) => c.ring === 'ring-0' || c.ring === 'ring-1')) {
+        hit = cands.find((c) => c.ring === 'ring-2' || c.ring === 'ring-3');
+      }
+    }
+    if (hit && (hit.ring === 'ring-2' || hit.ring === 'ring-3')) {
+      findings.push({
+        src_doc_key: edge.src_doc_key,
+        src_ring: srcRing,
+        target_ref: edge.target_ref,
+        target_mount_id: hit.mount_id,
+        target_ring: hit.ring,
+      });
+    }
+  }
+  return findings;
 }
