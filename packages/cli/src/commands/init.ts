@@ -4,7 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PcosError, assertValid, validateLocalBinding, validatePalaceManifest } from '@pcos/contracts';
 import { CuratorEngine } from '@pcos/curator';
-import { assertPortableManifest, parsePcosYaml, stringifyPcosYaml } from '@pcos/palace-fs';
+import { assertPortableManifest, loadPalaceConfig, parsePcosYaml, stringifyPcosYaml } from '@pcos/palace-fs';
 import { getStringFlag, type ParsedCliArgs } from '../args.js';
 import { CLI_EXIT_CODES, formatAsciiTable, type CliCommandOutcome } from '../output.js';
 
@@ -66,7 +66,6 @@ export async function runInitCommand(args: ParsedCliArgs, cwd: string): Promise<
   const createdFiles: string[] = [];
   copyTemplateTree(templateDir, palaceRoot, createdFiles);
   fs.mkdirSync(path.join(palaceRoot, '.pcos', 'trash'), { recursive: true });
-  fs.mkdirSync(path.join(palaceRoot, '05-Inbox', 'incoming'), { recursive: true });
   fs.mkdirSync(assetsRoot, { recursive: true });
 
   const manifestPath = path.join(palaceRoot, 'palace.yaml');
@@ -89,6 +88,9 @@ export async function runInitCommand(args: ParsedCliArgs, cwd: string): Promise<
     'Invalid .pcos/local.yaml'
   );
   fs.writeFileSync(localPath, stringifyPcosYaml(localBinding as unknown as Record<string, unknown>), 'utf8');
+
+  const ring0Root = loadPalaceConfig(palaceRoot).registry.get('ring0').root_path;
+  fs.mkdirSync(path.join(ring0Root, '05-Inbox', 'incoming'), { recursive: true });
 
   const curator = CuratorEngine.open(palaceRoot, { enableWatcher: false });
   let totalDocs = 0;

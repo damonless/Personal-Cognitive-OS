@@ -3,8 +3,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {
   PcosError,
+  validateMcpToolInput,
   type ErrorEnvelope,
   type KitManifest,
+  type RunInput,
   type RunOutput,
   type Sha256,
 } from '@pcos/contracts';
@@ -13,8 +15,37 @@ import {
   MAX_SANDBOX_TIMEOUT_MS,
   MIN_SANDBOX_TIMEOUT_MS,
   TOOL_ID_PATTERN,
+  type ProcessExecutionResult,
   type RegisteredToolSpec,
 } from './types.js';
+
+export type SelfTestVerificationResult =
+  | { readonly ok: true; readonly sha256: Sha256; readonly cached: boolean }
+  | {
+      readonly ok: false;
+      readonly error: ErrorEnvelope;
+      readonly durationMs: number;
+      readonly stderr?: string;
+    };
+
+/**
+ * Format a failed or timed-out `--self-test` execution as a `SelfTestVerificationResult`.
+ */
+export function buildSelfTestFailedResult(
+  toolId: string,
+  res: ProcessExecutionResult
+): SelfTestVerificationResult {
+  return {
+    ok: false,
+    durationMs: res.durationMs,
+    ...(res.stderr ? { stderr: res.stderr } : {}),
+    error: {
+      code: 'PCOS_ERR_SANDBOX_SELF_TEST_FAILED',
+      message: `Tool "${toolId}" failed --self-test (exit_code=${res.exitCode})`,
+      detail: { tool_id: toolId, exit_code: res.exitCode, timed_out: res.timedOut },
+    },
+  };
+}
 
 export function computeFileSha256(absPath: string): Sha256 {
   return createHash('sha256').update(fs.readFileSync(absPath)).digest('hex');
@@ -143,109 +174,99 @@ export function buildErrorRunOutput(
   };
 }
 
-export function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-function firstNonEmptyString(candidates: readonly unknown[]): string | undefined {
-  for (const candidate of candidates) {
-    if (typeof candidate === 'string' && candidate.trim().length > 0) {
-      return candidate.trim();
-    }
-  }
-  return undefined;
-}
-
 /**
- * Parse a palace-local `90-Capabilities/tools/<id>/manifest.json` object into a `RegisteredToolSpec`.
+ * Format a completed or timed-out bounded process result as a `RunOutput`.
  */
-export function parsePalaceToolManifest(toolDir: string, raw: unknown): RegisteredToolSpec | null {
-  if (!isPlainObject(raw)) return null;
-  const id = raw['id'];
-  if (typeof id !== 'string' || !TOOL_ID_PATTERN.test(id)) return null;
-
-  const runtime = raw['runtime'];
-  if (runtime !== 'node' && runtime !== 'python') return null;
-
-  const entrypoint = firstNonEmptyString([raw['entrypoint'], raw['entry_script']]);
-  if (!entrypoint) return null;
-
-  const selfTestArg = raw['self_test_arg'] === undefined ? '--self-test' : raw['self_test_arg'];
-  if (selfTestArg !== '--self-test') return null;
-
-  const rawTimeout = raw['timeout_ms'];
-  let timeoutMs: number | undefined;
-  if (rawTimeout !== undefined) {
-    if (
-      typeof rawTimeout !== 'number' ||
-      !Number.isInteger(rawTimeout) ||
-      rawTimeout < MIN_SANDBOX_TIMEOUT_MS ||
-      rawTimeout > MAX_SANDBOX_TIMEOUT_MS
-    ) {
-      return null;
-    }
-    timeoutMs = rawTimeout;
+export function formatProcessRunOutput(
+  toolId: string,
+  timeoutMs: number,
+  res: ProcessExecutionResult
+): RunOutput {
+  if (res.timedOut) {
+    return {
+      tool_id: toolId,
+      exit_code: 124,
+      self_test_verified: true,
+      duration_ms: res.durationMs,
+      stdout: res.stdout,
+      ...(res.stderr ? { stderr: res.stderr } : {}),
+      truncated: res.stdoutTruncated,
+      error: {
+        code: 'PCOS_ERR_SANDBOX_TIMEOUT',
+        message: `Tool "${toolId}" timed out after ${timeoutMs}ms`,
+        detail: { tool_id: toolId, timeout_ms: timeoutMs },
+      },
+    };
   }
-
-  const description = firstNonEmptyString([raw['description'], raw['l0_summary'], raw['title']]);
   return {
-    id,
-    entrypoint,
-    rootDir: path.resolve(toolDir),
-    runtime,
-    selfTestArg: '--self-test',
-    kind: 'tool',
-    ...(timeoutMs !== undefined ? { timeoutMs } : {}),
-    ...(description !== undefined ? { description } : {}),
+    tool_id: toolId,
+    exit_code: res.exitCode,
+    self_test_verified: true,
+    duration_ms: res.durationMs,
+    stdout: res.stdout,
+    ...(res.stderr ? { stderr: res.stderr } : {}),
+    truncated: res.stdoutTruncated,
   };
 }
 
 /**
- * Check whether `childDir` is located inside `parentDir` (case-insensitive on Windows).
+ * Validate raw MCP `pcos_run` input against `mcp-tools.schema.json` and execute in a sandbox.
  */
-export function isDirWithin(parentDir: string, childDir: string): boolean {
-  const normParent = process.platform === 'win32' ? path.resolve(parentDir).toLowerCase() : path.resolve(parentDir);
-  const normChild = process.platform === 'win32' ? path.resolve(childDir).toLowerCase() : path.resolve(childDir);
-  return normChild.startsWith(`${normParent}${path.sep}`);
+export async function executeMcpRun(
+  sandbox: { run(input: RunInput): Promise<RunOutput> },
+  rawInput: unknown
+): Promise<RunOutput> {
+  const validated = validateMcpToolInput('pcos_run', rawInput);
+  if (!validated.ok) {
+    const toolId =
+      isPlainObject(rawInput) && typeof rawInput['tool_id'] === 'string'
+        ? rawInput['tool_id']
+        : 'unknown';
+    const first = validated.issues[0];
+    return buildErrorRunOutput(toolId, 1, false, 0, {
+      code: 'PCOS_ERR_SCHEMA_INVALID',
+      message: first ? `Invalid pcos_run input: ${first.path} — ${first.message}` : 'Invalid pcos_run input',
+      detail: { issues: validated.issues },
+    });
+  }
+  return sandbox.run(validated.value);
+}
+
+export function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 /**
- * Load and validate a single `<palaceToolsDir>/<id>/manifest.json` without following symlinks.
+ * Validate a `ToolSandbox.run` request envelope before tool lookup or process launch.
  */
-export function loadSinglePalaceToolSpec(toolDir: string): RegisteredToolSpec | null {
-  try {
-    const dirStat = fs.lstatSync(toolDir);
-    if (dirStat.isSymbolicLink() || !dirStat.isDirectory()) return null;
-    const manifestPath = path.join(toolDir, 'manifest.json');
-    const fileStat = fs.lstatSync(manifestPath);
-    if (fileStat.isSymbolicLink() || !fileStat.isFile()) return null;
-    const parsed: unknown = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
-    return parsePalaceToolManifest(toolDir, parsed);
-  } catch {
-    return null;
+export function validateRunRequest(input: RunInput): ErrorEnvelope | null {
+  if (!TOOL_ID_PATTERN.test(input.tool_id)) {
+    return { code: 'PCOS_ERR_SCHEMA_INVALID', message: `Invalid tool_id "${input.tool_id}"` };
   }
+  if (!isPlainObject(input.args)) {
+    return { code: 'PCOS_ERR_SCHEMA_INVALID', message: 'RunInput.args must be a plain object' };
+  }
+  if (
+    input.timeout_ms !== undefined &&
+    (!Number.isInteger(input.timeout_ms) ||
+      input.timeout_ms < MIN_SANDBOX_TIMEOUT_MS ||
+      input.timeout_ms > MAX_SANDBOX_TIMEOUT_MS)
+  ) {
+    return {
+      code: 'PCOS_ERR_SCHEMA_INVALID',
+      message: `timeout_ms must be between ${MIN_SANDBOX_TIMEOUT_MS} and ${MAX_SANDBOX_TIMEOUT_MS}`,
+    };
+  }
+  return null;
 }
 
-/**
- * Scan `<palaceRoot>/90-Capabilities/tools/<id>/manifest.json` and return valid tool specs.
- */
-export function extractPalaceToolSpecs(palaceToolsDir: string): readonly RegisteredToolSpec[] {
-  const absRoot = path.resolve(palaceToolsDir);
-  try {
-    if (!fs.statSync(absRoot).isDirectory()) return [];
-  } catch {
-    return [];
-  }
-
-  const specs: RegisteredToolSpec[] = [];
-  const entries = fs
-    .readdirSync(absRoot, { withFileTypes: true })
-    .filter((d) => d.isDirectory())
-    .sort((a, b) => a.name.localeCompare(b.name));
-
-  for (const entry of entries) {
-    const spec = loadSinglePalaceToolSpec(path.join(absRoot, entry.name));
-    if (spec) specs.push(spec);
-  }
-  return specs;
-}
+export {
+  discoverMountToolSpecs,
+  extractPalaceToolSpecs,
+  isDirWithin,
+  loadSinglePalaceToolSpec,
+  parsePalaceToolManifest,
+  type MountToolDiscoveryResult,
+  type MountToolSpec,
+  type MountToolsSource,
+} from './tool-discovery.js';

@@ -12,6 +12,7 @@ import {
   clearLazyProbeCache,
   composeHookInjection,
   handleHookInvocation,
+  loadL0PalaceOverview,
   probePalaceLazy,
   readTranscriptTailSteps,
   resolveHookPalaceRoot,
@@ -54,7 +55,7 @@ function setupMockPalace(palaceDir: string): string[] {
     db.exec(`
       CREATE TABLE mounts (mount_id TEXT PRIMARY KEY, root_path TEXT NOT NULL);
       CREATE TABLE mount_dirs (mount_id TEXT NOT NULL, rel_dir TEXT NOT NULL, mtime_ms INTEGER NOT NULL, PRIMARY KEY (mount_id, rel_dir));
-      CREATE TABLE documents (doc_key TEXT PRIMARY KEY, title TEXT NOT NULL, status TEXT NOT NULL, policy_level TEXT NOT NULL, zone TEXT NOT NULL, summary TEXT NOT NULL, updated_at TEXT NOT NULL);
+      CREATE TABLE documents (doc_key TEXT PRIMARY KEY, mount_id TEXT NOT NULL, title TEXT NOT NULL, status TEXT NOT NULL, policy_level TEXT NOT NULL, zone TEXT NOT NULL, summary TEXT NOT NULL, updated_at TEXT NOT NULL);
     `);
     db.prepare('INSERT INTO mounts (mount_id, root_path) VALUES (?, ?)').run('ring0', palaceDir);
     const insDir = db.prepare('INSERT INTO mount_dirs (mount_id, rel_dir, mtime_ms) VALUES (?, ?, ?)');
@@ -63,8 +64,8 @@ function setupMockPalace(palaceDir: string): string[] {
       insDir.run('ring0', z, Math.trunc(st.mtimeMs));
     }
     db.prepare(
-      'INSERT INTO documents (doc_key, title, status, policy_level, zone, summary, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)'
-    ).run('ring0:inv-1', 'Zero Secrets', 'active', 'hard-invariant', '10-Self', 'Never commit secrets', '2026-12-03T00:00:00Z');
+      'INSERT INTO documents (doc_key, mount_id, title, status, policy_level, zone, summary, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
+    ).run('ring0:inv-1', 'ring0', 'Zero Secrets', 'active', 'hard-invariant', '10-Self', 'Never commit secrets', '2026-12-03T00:00:00Z');
   } finally {
     db.close();
   }
@@ -205,5 +206,131 @@ describe('Modular pcos-antigravity-hook', () => {
     });
     const preJson = JSON.parse(preOut.trim()) as { injectSteps?: { ephemeralMessage: string }[] };
     assert.ok(preJson.injectSteps && preJson.injectSteps.length === 1);
+  });
+
+  it('probes 00-Personal/05-Inbox/incoming in single-repo sibling-root mode (I-04)', async () => {
+    const palaceDir = makeTempDir('pcos-hook-sibling-');
+    const ring0Root = path.join(palaceDir, '00-Personal');
+    const incomingDir = path.join(ring0Root, '05-Inbox', 'incoming');
+    const domainDir = path.join(ring0Root, '80-Domains');
+    fs.mkdirSync(incomingDir, { recursive: true });
+    fs.mkdirSync(domainDir, { recursive: true });
+    fs.mkdirSync(path.join(palaceDir, '.pcos'), { recursive: true });
+    fs.writeFileSync(path.join(palaceDir, 'palace.yaml'), 'schema_version: 1\npalace_id: sibling-test\n', 'utf8');
+    fs.writeFileSync(path.join(incomingDir, 'inbox-item.md'), '# Sibling Capture\n', 'utf8');
+
+    const dbPath = path.join(palaceDir, '.pcos', 'palace.db');
+    const db = new DatabaseSync(dbPath);
+    try {
+      db.exec(`
+        CREATE TABLE mounts (mount_id TEXT PRIMARY KEY, root_path TEXT NOT NULL);
+        CREATE TABLE mount_dirs (mount_id TEXT NOT NULL, rel_dir TEXT NOT NULL, mtime_ms INTEGER NOT NULL, PRIMARY KEY (mount_id, rel_dir));
+      `);
+      db.prepare('INSERT INTO mounts (mount_id, root_path) VALUES (?, ?)').run('ring0', ring0Root);
+      const insDir = db.prepare('INSERT INTO mount_dirs (mount_id, rel_dir, mtime_ms) VALUES (?, ?, ?)');
+      insDir.run('ring0', '05-Inbox/incoming', Math.trunc(fs.statSync(incomingDir).mtimeMs));
+      insDir.run('ring0', '80-Domains', Math.trunc(fs.statSync(domainDir).mtimeMs));
+    } finally {
+      db.close();
+    }
+
+    const coldRes = await probePalaceLazy(palaceDir);
+    assert.equal(coldRes.incomingDir, incomingDir);
+    assert.equal(coldRes.incomingCount, 1);
+    assert.deepEqual(coldRes.incomingFiles, ['inbox-item.md']);
+    assert.equal(coldRes.indexState, 'clean');
+
+    const warmRes = await probePalaceLazy(palaceDir);
+    assert.equal(warmRes.incomingDir, incomingDir);
+    assert.equal(warmRes.incomingCount, 1);
+    assert.deepEqual(warmRes.incomingFiles, ['inbox-item.md']);
+    assert.equal(warmRes.indexState, 'clean');
+
+    const bypassRes = await probePalaceLazy(palaceDir, { bypassCache: true });
+    assert.equal(bypassRes.incomingDir, incomingDir);
+    assert.equal(bypassRes.incomingCount, 1);
+  });
+
+  it('restricts loadL0PalaceOverview and hook L0 injection to ring0 by default (I-04)', async () => {
+    const palaceDir = makeTempDir('pcos-hook-l0-isolation-');
+    setupMockPalace(palaceDir);
+    const dbPath = path.join(palaceDir, '.pcos', 'palace.db');
+    const db = new DatabaseSync(dbPath);
+    try {
+      db.prepare('INSERT INTO mounts (mount_id, root_path) VALUES (?, ?)').run(
+        'pack-emp',
+        path.join(palaceDir, '20-Packs', 'pack-emp')
+      );
+      const insDoc = db.prepare(
+        'INSERT INTO documents (doc_key, mount_id, title, status, policy_level, zone, summary, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
+      );
+      insDoc.run(
+        'ring0:pref-1',
+        'ring0',
+        'Personal Concise Style',
+        'active',
+        'default-preference',
+        '10-Self',
+        'Keep outputs concise',
+        '2026-12-04T00:00:00Z'
+      );
+      insDoc.run(
+        'pack-emp:inv-leak',
+        'pack-emp',
+        'Pack Secret Rule',
+        'active',
+        'hard-invariant',
+        '10-Self',
+        'Pack invariant must not leak to global L0',
+        '2026-12-05T00:00:00Z'
+      );
+      insDoc.run(
+        'pack-emp:self-leak',
+        'pack-emp',
+        'Pack Self Rule',
+        'active',
+        'default-preference',
+        '10-Self/style',
+        'Pack 10-Self must not leak to global L0',
+        '2026-12-05T00:00:00Z'
+      );
+    } finally {
+      db.close();
+    }
+
+    const defaultOverview = loadL0PalaceOverview(palaceDir);
+    assert.ok(defaultOverview);
+    assert.ok(defaultOverview.text.includes('ring0:inv-1'));
+    assert.ok(defaultOverview.text.includes('ring0:pref-1'));
+    assert.equal(defaultOverview.text.includes('pack-emp:inv-leak'), false);
+    assert.equal(defaultOverview.text.includes('pack-emp:self-leak'), false);
+
+    const activeWithPack = loadL0PalaceOverview(palaceDir, { activeMountIds: ['ring0', 'pack-emp'] });
+    assert.ok(activeWithPack);
+    assert.ok(activeWithPack.text.includes('ring0:inv-1'));
+    assert.equal(activeWithPack.text.includes('pack-emp:inv-leak'), false);
+
+    const packOnlyFilter = loadL0PalaceOverview(palaceDir, { activeMountIds: ['pack-emp'] });
+    assert.equal(packOnlyFilter, null);
+
+    const explicitOptInPack = loadL0PalaceOverview(palaceDir, {
+      ring0Only: false,
+      activeMountIds: ['pack-emp'],
+    });
+    assert.ok(explicitOptInPack);
+    assert.ok(explicitOptInPack.text.includes('pack-emp:inv-leak'));
+    assert.equal(explicitOptInPack.text.includes('ring0:inv-1'), false);
+
+    fs.writeFileSync(path.join(palaceDir, '05-Inbox', 'incoming', 'note.md'), '# Note\n', 'utf8');
+    const hookOut = await handleHookInvocation(
+      'PreInvocation',
+      { palaceRoot: palaceDir, conversationId: 'l0-isolation-hook', activeMountIds: ['ring0', 'pack-emp'] },
+      { statePath: path.join(palaceDir, 'state.json'), includeL0Overview: true }
+    );
+    assert.ok('injectSteps' in hookOut && hookOut.injectSteps && hookOut.injectSteps.length === 1);
+    const msg = hookOut.injectSteps[0]!.ephemeralMessage;
+    assert.ok(msg.includes('ring0:inv-1'));
+    assert.equal(msg.includes('pack-emp:inv-leak'), false);
+    assert.equal(msg.includes('pack-emp:self-leak'), false);
   });
 });

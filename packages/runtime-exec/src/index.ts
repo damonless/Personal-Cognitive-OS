@@ -45,7 +45,16 @@ export {
   type SelfTestVerificationResult,
 } from './sandbox.js';
 
-export { extractPalaceToolSpecs, parsePalaceToolManifest } from './tool-registry.js';
+export {
+  discoverMountToolSpecs,
+  extractPalaceToolSpecs,
+  isDirWithin,
+  loadSinglePalaceToolSpec,
+  parsePalaceToolManifest,
+  type MountToolDiscoveryResult,
+  type MountToolSpec,
+  type MountToolsSource,
+} from './tool-discovery.js';
 
 export {
   buildCorrectionGuidanceHint,

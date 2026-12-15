@@ -37,6 +37,7 @@ interface TrackedMountDir {
 
 interface DbDirsCacheEntry {
   readonly signature: string;
+  readonly ring0Root: string | null;
   readonly dirs: readonly TrackedMountDir[];
   cursor: number;
 }
@@ -82,10 +83,14 @@ async function resolveIncomingFromStat(
   return { count: files.length, files };
 }
 
-function queryMountDirsFromDb(dbPath: string, signature: string, incomingDir: string): DbDirsCacheEntry {
+function resolveMountRootPath(absRoot: string, rawRootPath: string): string {
+  return path.isAbsolute(rawRootPath) ? path.resolve(rawRootPath) : path.resolve(absRoot, rawRootPath);
+}
+
+function queryMountDirsFromDb(dbPath: string, signature: string, absRoot: string): DbDirsCacheEntry {
   let db: DatabaseSync | undefined;
   const dirs: TrackedMountDir[] = [];
-  const normIncoming = path.resolve(incomingDir);
+  let ring0Root: string | null = null;
   try {
     db = new DatabaseSync(dbPath, { readOnly: true });
     const rows = db
@@ -95,24 +100,39 @@ function queryMountDirsFromDb(dbPath: string, signature: string, incomingDir: st
          JOIN mounts m ON m.mount_id = md.mount_id`
       )
       .all() as Array<Record<string, unknown>>;
+    const rawDirs: TrackedMountDir[] = [];
     for (const row of rows) {
       const mountId = String(row['mount_id'] ?? '');
       const relDir = String(row['rel_dir'] ?? '');
       const rootPath = String(row['root_path'] ?? '');
       const recordedMtimeMs = Number(row['mtime_ms'] ?? 0);
       if (!mountId || !rootPath) continue;
-      const absDirPath = relDir === '.' || relDir === '' ? path.resolve(rootPath) : path.resolve(rootPath, relDir);
-      if (absDirPath === normIncoming) continue;
-      dirs.push({ mountId, relDir: relDir || '.', absDirPath, recordedMtimeMs });
+      const resolvedMountRoot = resolveMountRootPath(absRoot, rootPath);
+      if (mountId === 'ring0' && !ring0Root) ring0Root = resolvedMountRoot;
+      const absDirPath = relDir === '.' || relDir === ''
+        ? resolvedMountRoot
+        : path.resolve(resolvedMountRoot, relDir);
+      rawDirs.push({ mountId, relDir: relDir || '.', absDirPath, recordedMtimeMs });
+    }
+    if (!ring0Root) {
+      const ring0Row = db
+        .prepare("SELECT root_path FROM mounts WHERE mount_id = 'ring0' LIMIT 1")
+        .get() as Record<string, unknown> | undefined;
+      const rawRing0Root = String(ring0Row?.['root_path'] ?? '').trim();
+      if (rawRing0Root) ring0Root = resolveMountRootPath(absRoot, rawRing0Root);
+    }
+    const normIncoming = path.resolve(ring0Root ?? absRoot, '05-Inbox', 'incoming');
+    for (const d of rawDirs) {
+      if (d.absDirPath !== normIncoming) dirs.push(d);
     }
   } catch {
-    return { signature, dirs: [], cursor: 0 };
+    return { signature, ring0Root: null, dirs: [], cursor: 0 };
   } finally {
     try {
       db?.close();
     } catch {}
   }
-  const entry: DbDirsCacheEntry = { signature, dirs, cursor: 0 };
+  const entry: DbDirsCacheEntry = { signature, ring0Root, dirs, cursor: 0 };
   dbDirsCache.set(dbPath, entry);
   return entry;
 }
@@ -181,32 +201,41 @@ export async function probePalaceLazy(
   }
 
   const absRoot = path.resolve(palaceRoot);
-  const incomingDir = path.join(absRoot, '05-Inbox', 'incoming');
   const dbPath = path.join(absRoot, '.pcos', 'palace.db');
   const cachedDb = !bypassCache ? dbDirsCache.get(dbPath) : undefined;
+  const initialIncomingDir = path.join(cachedDb?.ring0Root ?? absRoot, '05-Inbox', 'incoming');
 
   const windowDirs = cachedDb ? selectProbeWindow(cachedDb) : [];
   const [incomingStat, dbStat, walStat, ...warmStats] = await Promise.all([
-    statOrNullAsync(incomingDir),
+    statOrNullAsync(initialIncomingDir),
     statOrNullAsync(dbPath),
     statOrNullAsync(`${dbPath}-wal`),
     ...windowDirs.map((d) => statOrNullAsync(d.absDirPath)),
   ]);
 
-  const incoming = await resolveIncomingFromStat(incomingDir, incomingStat, bypassCache);
   if (path.basename(dbPath).toLowerCase() !== 'palace.db' || !dbStat || !dbStat.isFile()) {
-    return buildProbeResult(absRoot, incomingDir, incoming, 'missing_db', [], startMs, budgetMs);
+    dbDirsCache.delete(dbPath);
+    const fallbackDir = path.join(absRoot, '05-Inbox', 'incoming');
+    const fallbackStat = fallbackDir === initialIncomingDir ? incomingStat : await statOrNullAsync(fallbackDir);
+    const incoming = await resolveIncomingFromStat(fallbackDir, fallbackStat, bypassCache);
+    return buildProbeResult(absRoot, fallbackDir, incoming, 'missing_db', [], startMs, budgetMs);
   }
 
   const sig = `${Math.trunc(dbStat.mtimeMs)}:${dbStat.size}:${walStat ? Math.trunc(walStat.mtimeMs) : 0}:${walStat?.size ?? 0}`;
   if (cachedDb && cachedDb.signature === sig) {
+    const incoming = await resolveIncomingFromStat(initialIncomingDir, incomingStat, bypassCache);
     const dirty = collectDirtyMountDirs(windowDirs, warmStats);
-    return buildProbeResult(absRoot, incomingDir, incoming, dirty.length > 0 ? 'dirty' : 'clean', dirty, startMs, budgetMs);
+    return buildProbeResult(absRoot, initialIncomingDir, incoming, dirty.length > 0 ? 'dirty' : 'clean', dirty, startMs, budgetMs);
   }
 
-  const entry = queryMountDirsFromDb(dbPath, sig, incomingDir);
+  const entry = queryMountDirsFromDb(dbPath, sig, absRoot);
+  const resolvedIncomingDir = path.join(entry.ring0Root ?? absRoot, '05-Inbox', 'incoming');
   const coldWindow = selectProbeWindow(entry);
-  const coldStats = await Promise.all(coldWindow.map((d) => statOrNullAsync(d.absDirPath)));
+  const [resolvedIncomingStat, ...coldStats] = await Promise.all([
+    resolvedIncomingDir === initialIncomingDir ? Promise.resolve(incomingStat) : statOrNullAsync(resolvedIncomingDir),
+    ...coldWindow.map((d) => statOrNullAsync(d.absDirPath)),
+  ]);
+  const incoming = await resolveIncomingFromStat(resolvedIncomingDir, resolvedIncomingStat, bypassCache);
   const dirty = collectDirtyMountDirs(coldWindow, coldStats);
-  return buildProbeResult(absRoot, incomingDir, incoming, dirty.length > 0 ? 'dirty' : 'clean', dirty, startMs, budgetMs);
+  return buildProbeResult(absRoot, resolvedIncomingDir, incoming, dirty.length > 0 ? 'dirty' : 'clean', dirty, startMs, budgetMs);
 }

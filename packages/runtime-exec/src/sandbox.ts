@@ -1,49 +1,47 @@
 import path from 'node:path';
 import {
   PcosError,
-  validateMcpToolInput,
   type ErrorEnvelope,
   type KitManifest,
   type RunInput,
   type RunOutput,
-  type Sha256,
 } from '@pcos/contracts';
 import { recordGateEvent } from '@pcos/telemetry';
 import { buildChildSandboxEnv, sanitizeSandboxEnv } from './env-sanitizer.js';
 import { resolvePythonBinaryAsync, spawnBoundedProcess } from './process-runner.js';
 import {
+  assertValidMountId,
+  discoverMountToolSpecs,
+  loadSinglePalaceToolSpec,
+  type MountToolsSource,
+} from './tool-discovery.js';
+import {
   assertValidToolSpec,
   buildErrorRunOutput,
+  buildSelfTestFailedResult,
   computeFileSha256,
+  executeMcpRun,
   extractKitToolSpecs,
-  extractPalaceToolSpecs,
-  isDirWithin,
-  isPlainObject,
-  loadSinglePalaceToolSpec,
+  formatProcessRunOutput,
   resolveContainedEntrypoint,
+  validateRunRequest,
+  type SelfTestVerificationResult,
 } from './tool-registry.js';
 import {
   DEFAULT_TOOL_TIMEOUT_MS,
   EXTRACTOR_TIMEOUT_MS,
   MAX_SANDBOX_TIMEOUT_MS,
-  MIN_SANDBOX_TIMEOUT_MS,
-  TOOL_ID_PATTERN,
   type RegisteredToolSpec,
   type SandboxRunOverrides,
   type SelfTestCacheEntry,
   type ToolSandboxOptions,
 } from './types.js';
 
-export { computeFileSha256 };
+export { computeFileSha256, executeMcpRun, type SelfTestVerificationResult };
 
-export type SelfTestVerificationResult =
-  | { readonly ok: true; readonly sha256: Sha256; readonly cached: boolean }
-  | {
-      readonly ok: false;
-      readonly error: ErrorEnvelope;
-      readonly durationMs: number;
-      readonly stderr?: string;
-    };
+function toSandboxErrorEnvelope(err: unknown, fallbackCode: ErrorEnvelope['code']): ErrorEnvelope {
+  return err instanceof PcosError ? err.toErrorEnvelope() : { code: fallbackCode, message: String(err) };
+}
 
 /**
  * Controlled micro-tool sandbox enforcing whitelist registration, sha256-cached --self-test,
@@ -51,8 +49,9 @@ export type SelfTestVerificationResult =
  */
 export class ToolSandbox {
   private readonly tools = new Map<string, RegisteredToolSpec>();
-  private readonly palaceToolIds = new Set<string>();
-  private readonly palaceToolsDirs = new Set<string>();
+  private readonly mountToolsDirs = new Map<string, string>();
+  private readonly palaceToolBareIds = new Map<string, string>();
+  private readonly ambiguousBareIds = new Set<string>();
   private readonly selfTestCache = new Map<string, SelfTestCacheEntry>();
   private readonly options: ToolSandboxOptions;
 
@@ -63,7 +62,7 @@ export class ToolSandbox {
   registerTool(spec: RegisteredToolSpec): void {
     assertValidToolSpec(spec);
     this.tools.set(spec.id, spec);
-    this.palaceToolIds.delete(spec.id);
+    this.palaceToolBareIds.delete(spec.id);
   }
 
   registerKitManifest(
@@ -76,7 +75,7 @@ export class ToolSandbox {
       const qualifiedId = `${manifest.id}/${item.id}`;
       this.registerTool({ ...item, id: qualifiedId });
       registered.push(qualifiedId);
-      if (opts?.registerBareIds && !this.tools.has(item.id)) {
+      if (opts?.registerBareIds && (!this.tools.has(item.id) || this.palaceToolBareIds.has(item.id))) {
         this.registerTool(item);
         registered.push(item.id);
       }
@@ -84,54 +83,88 @@ export class ToolSandbox {
     return registered;
   }
 
-  private syncSinglePalaceToolsDir(absDir: string): string[] {
-    const newlyRegistered: string[] = [];
-    const seenIds = new Set<string>();
-    for (const spec of extractPalaceToolSpecs(absDir)) {
-      if (this.tools.has(spec.id) && !this.palaceToolIds.has(spec.id)) continue;
-      seenIds.add(spec.id);
-      if (!this.tools.has(spec.id)) newlyRegistered.push(spec.id);
-      assertValidToolSpec(spec);
-      this.tools.set(spec.id, spec);
-      this.palaceToolIds.add(spec.id);
-    }
-    for (const id of [...this.palaceToolIds]) {
-      const cur = this.tools.get(id);
-      if (cur?.rootDir && isDirWithin(absDir, cur.rootDir) && !seenIds.has(id)) {
-        this.tools.delete(id);
-        this.palaceToolIds.delete(id);
+  private registerMountEntry(
+    key: string,
+    spec: RegisteredToolSpec,
+    bareId: string,
+    desiredKeys: Set<string>
+  ): void {
+    if (this.tools.has(key) && !this.palaceToolBareIds.has(key)) return;
+    assertValidToolSpec(spec);
+    this.tools.set(key, spec);
+    this.palaceToolBareIds.set(key, bareId);
+    desiredKeys.add(key);
+  }
+
+  private syncMountTools(): void {
+    const sources: MountToolsSource[] = [...this.mountToolsDirs.entries()].map(
+      ([mountId, toolsDir]) => ({ mountId, toolsDir })
+    );
+    const { specs, ambiguousBareIds } = discoverMountToolSpecs(sources);
+    this.ambiguousBareIds.clear();
+    for (const id of ambiguousBareIds) this.ambiguousBareIds.add(id);
+
+    const desiredKeys = new Set<string>();
+    for (const item of specs) {
+      this.registerMountEntry(item.qualifiedId, { ...item.spec, id: item.qualifiedId }, item.bareId, desiredKeys);
+      if (!ambiguousBareIds.has(item.bareId)) {
+        this.registerMountEntry(item.bareId, item.spec, item.bareId, desiredKeys);
       }
     }
-    return newlyRegistered;
+    for (const key of [...this.palaceToolBareIds.keys()]) {
+      if (!desiredKeys.has(key)) {
+        this.tools.delete(key);
+        this.palaceToolBareIds.delete(key);
+      }
+    }
+  }
+
+  registerMountToolsDir(mountId: string, dir: string): void {
+    assertValidMountId(mountId);
+    this.mountToolsDirs.set(mountId, path.resolve(dir));
+    this.syncMountTools();
   }
 
   registerPalaceToolsDir(palaceToolsDir: string): string[] {
-    const absDir = path.resolve(palaceToolsDir);
-    this.palaceToolsDirs.add(absDir);
-    return this.syncSinglePalaceToolsDir(absDir);
+    const prev = new Set(this.palaceToolBareIds.keys());
+    this.registerMountToolsDir('ring0', palaceToolsDir);
+    const added: string[] = [];
+    for (const [key, bareId] of this.palaceToolBareIds) {
+      if (!prev.has(key) && key === bareId) added.push(key);
+    }
+    return added;
   }
 
   private refreshPalaceToolBeforeRun(toolId: string): void {
-    if (this.palaceToolsDirs.size === 0) return;
+    if (this.mountToolsDirs.size === 0) return;
     if (!this.tools.has(toolId)) {
-      for (const dir of this.palaceToolsDirs) this.syncSinglePalaceToolsDir(dir);
+      this.syncMountTools();
+      if (this.ambiguousBareIds.has(toolId) && !this.tools.has(toolId)) {
+        throw new PcosError(
+          'PCOS_ERR_SCHEMA_INVALID',
+          `Ambiguous tool_id "${toolId}" defined in multiple mounts; use "<mount_id>/${toolId}"`,
+          { tool_id: toolId, reason: 'ambiguous_bare_tool_id' }
+        );
+      }
       return;
     }
-    if (!this.palaceToolIds.has(toolId)) return;
+    if (!this.palaceToolBareIds.has(toolId)) return;
     const spec = this.tools.get(toolId);
     if (!spec?.rootDir) return;
+    const expectedBareId = this.palaceToolBareIds.get(toolId) ?? toolId;
     const fresh = loadSinglePalaceToolSpec(spec.rootDir);
-    if (!fresh || fresh.id !== toolId) {
+    if (!fresh || fresh.id !== expectedBareId) {
       this.tools.delete(toolId);
-      this.palaceToolIds.delete(toolId);
+      this.palaceToolBareIds.delete(toolId);
+      this.syncMountTools();
       return;
     }
     assertValidToolSpec(fresh);
-    this.tools.set(toolId, fresh);
+    this.tools.set(toolId, fresh.id === toolId ? fresh : { ...fresh, id: toolId });
   }
 
   unregisterTool(toolId: string): boolean {
-    this.palaceToolIds.delete(toolId);
+    this.palaceToolBareIds.delete(toolId);
     return this.tools.delete(toolId);
   }
 
@@ -199,29 +232,42 @@ export class ToolSandbox {
     });
   }
 
-  async verifySelfTest(
-    toolId: string,
-    overrides?: SandboxRunOverrides
-  ): Promise<SelfTestVerificationResult> {
-    this.refreshPalaceToolBeforeRun(toolId);
+  private prepareContainedSpec(
+    toolId: string
+  ): { ok: true; spec: RegisteredToolSpec; absEntrypoint: string } | { ok: false; exitCode: number; error: ErrorEnvelope } {
+    try {
+      this.refreshPalaceToolBeforeRun(toolId);
+    } catch (err) {
+      return { ok: false, exitCode: 1, error: toSandboxErrorEnvelope(err, 'PCOS_ERR_SCHEMA_INVALID') };
+    }
     const spec = this.tools.get(toolId);
     if (!spec) {
       return {
         ok: false,
-        durationMs: 0,
-        error: { code: 'PCOS_ERR_NOT_FOUND', message: `Unregistered tool "${toolId}"` },
+        exitCode: 127,
+        error: { code: 'PCOS_ERR_NOT_FOUND', message: `Tool "${toolId}" is not registered in sandbox whitelist` },
       };
     }
-    let absEntrypoint: string;
     try {
-      absEntrypoint = resolveContainedEntrypoint(spec);
+      return { ok: true, spec, absEntrypoint: resolveContainedEntrypoint(spec) };
     } catch (err) {
-      const env =
-        err instanceof PcosError
-          ? err.toErrorEnvelope()
-          : { code: 'PCOS_ERR_NOT_FOUND' as const, message: String(err) };
-      return { ok: false, durationMs: 0, error: env };
+      return { ok: false, exitCode: 1, error: toSandboxErrorEnvelope(err, 'PCOS_ERR_NOT_FOUND') };
     }
+  }
+
+  async verifySelfTest(
+    toolId: string,
+    overrides?: SandboxRunOverrides
+  ): Promise<SelfTestVerificationResult> {
+    const prep = this.prepareContainedSpec(toolId);
+    if (!prep.ok) {
+      const error =
+        prep.error.code === 'PCOS_ERR_NOT_FOUND' && !this.tools.has(toolId)
+          ? { code: 'PCOS_ERR_NOT_FOUND' as const, message: `Unregistered tool "${toolId}"` }
+          : prep.error;
+      return { ok: false, durationMs: 0, error };
+    }
+    const { spec, absEntrypoint } = prep;
 
     const currentSha = computeFileSha256(absEntrypoint);
     const cacheKey = `${spec.id}::${absEntrypoint}`;
@@ -242,16 +288,7 @@ export class ToolSandbox {
         exit_code: res.exitCode,
         timed_out: res.timedOut,
       });
-      return {
-        ok: false,
-        durationMs: res.durationMs,
-        ...(res.stderr ? { stderr: res.stderr } : {}),
-        error: {
-          code: 'PCOS_ERR_SANDBOX_SELF_TEST_FAILED',
-          message: `Tool "${spec.id}" failed --self-test (exit_code=${res.exitCode})`,
-          detail: { tool_id: spec.id, exit_code: res.exitCode, timed_out: res.timedOut },
-        },
-      };
+      return buildSelfTestFailedResult(spec.id, res);
     }
 
     this.selfTestCache.set(cacheKey, {
@@ -262,55 +299,19 @@ export class ToolSandbox {
     return { ok: true, sha256: currentSha, cached: false };
   }
 
-  private validateRunRequest(input: RunInput): ErrorEnvelope | null {
-    if (!TOOL_ID_PATTERN.test(input.tool_id)) {
-      return { code: 'PCOS_ERR_SCHEMA_INVALID', message: `Invalid tool_id "${input.tool_id}"` };
-    }
-    if (!isPlainObject(input.args)) {
-      return { code: 'PCOS_ERR_SCHEMA_INVALID', message: 'RunInput.args must be a plain object' };
-    }
-    if (
-      input.timeout_ms !== undefined &&
-      (!Number.isInteger(input.timeout_ms) ||
-        input.timeout_ms < MIN_SANDBOX_TIMEOUT_MS ||
-        input.timeout_ms > MAX_SANDBOX_TIMEOUT_MS)
-    ) {
-      return {
-        code: 'PCOS_ERR_SCHEMA_INVALID',
-        message: `timeout_ms must be between ${MIN_SANDBOX_TIMEOUT_MS} and ${MAX_SANDBOX_TIMEOUT_MS}`,
-      };
-    }
-    return null;
-  }
-
   async run(input: RunInput, overrides?: SandboxRunOverrides): Promise<RunOutput> {
-    const reqErr = this.validateRunRequest(input);
+    const reqErr = validateRunRequest(input);
     if (reqErr) {
       this.recordAudit(input.tool_id || 'invalid', 'block', reqErr.code);
       return buildErrorRunOutput(input.tool_id, 1, false, 0, reqErr);
     }
 
-    this.refreshPalaceToolBeforeRun(input.tool_id);
-    const spec = this.tools.get(input.tool_id);
-    if (!spec) {
-      this.recordAudit(input.tool_id, 'block', 'PCOS_ERR_NOT_FOUND');
-      return buildErrorRunOutput(input.tool_id, 127, false, 0, {
-        code: 'PCOS_ERR_NOT_FOUND',
-        message: `Tool "${input.tool_id}" is not registered in sandbox whitelist`,
-      });
+    const prep = this.prepareContainedSpec(input.tool_id);
+    if (!prep.ok) {
+      this.recordAudit(input.tool_id, 'block', prep.error.code, prep.error.detail);
+      return buildErrorRunOutput(input.tool_id, prep.exitCode, false, 0, prep.error);
     }
-
-    let absEntrypoint: string;
-    try {
-      absEntrypoint = resolveContainedEntrypoint(spec);
-    } catch (err) {
-      const env =
-        err instanceof PcosError
-          ? err.toErrorEnvelope()
-          : { code: 'PCOS_ERR_NOT_FOUND' as const, message: String(err) };
-      this.recordAudit(spec.id, 'block', env.code, env.detail);
-      return buildErrorRunOutput(spec.id, 1, false, 0, env);
-    }
+    const { spec, absEntrypoint } = prep;
 
     const selfTest = await this.verifySelfTest(spec.id, overrides);
     if (!selfTest.ok) {
@@ -328,35 +329,10 @@ export class ToolSandbox {
 
     if (res.timedOut) {
       this.recordAudit(spec.id, 'block', 'PCOS_ERR_SANDBOX_TIMEOUT', { timeout_ms: timeoutMs });
-      return {
-        tool_id: spec.id,
-        exit_code: 124,
-        self_test_verified: true,
-        duration_ms: res.durationMs,
-        stdout: res.stdout,
-        ...(res.stderr ? { stderr: res.stderr } : {}),
-        truncated: res.stdoutTruncated,
-        error: {
-          code: 'PCOS_ERR_SANDBOX_TIMEOUT',
-          message: `Tool "${spec.id}" timed out after ${timeoutMs}ms`,
-          detail: { tool_id: spec.id, timeout_ms: timeoutMs },
-        },
-      };
-    }
-
-    if (res.stdoutTruncated) {
+    } else if (res.stdoutTruncated) {
       this.recordAudit(spec.id, 'warn', 'STDOUT_TRUNCATED');
     }
-
-    return {
-      tool_id: spec.id,
-      exit_code: res.exitCode,
-      self_test_verified: true,
-      duration_ms: res.durationMs,
-      stdout: res.stdout,
-      ...(res.stderr ? { stderr: res.stderr } : {}),
-      truncated: res.stdoutTruncated,
-    };
+    return formatProcessRunOutput(spec.id, timeoutMs, res);
   }
 
   async runOrThrow(input: RunInput, overrides?: SandboxRunOverrides): Promise<RunOutput> {
@@ -366,24 +342,4 @@ export class ToolSandbox {
     }
     return out;
   }
-}
-
-/**
- * Validate raw MCP `pcos_run` input against `mcp-tools.schema.json` and execute in `ToolSandbox`.
- */
-export async function executeMcpRun(sandbox: ToolSandbox, rawInput: unknown): Promise<RunOutput> {
-  const validated = validateMcpToolInput('pcos_run', rawInput);
-  if (!validated.ok) {
-    const toolId =
-      isPlainObject(rawInput) && typeof rawInput['tool_id'] === 'string'
-        ? rawInput['tool_id']
-        : 'unknown';
-    const first = validated.issues[0];
-    return buildErrorRunOutput(toolId, 1, false, 0, {
-      code: 'PCOS_ERR_SCHEMA_INVALID',
-      message: first ? `Invalid pcos_run input: ${first.path} — ${first.message}` : 'Invalid pcos_run input',
-      detail: { issues: validated.issues },
-    });
-  }
-  return sandbox.run(validated.value);
 }

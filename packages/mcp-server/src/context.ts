@@ -16,7 +16,7 @@ import {
   estimateTokens,
   type FederatedSearchProvider,
 } from '@pcos/index-engine';
-import { parsePcosYaml } from '@pcos/palace-fs';
+import { getMountSubdirs, parsePcosYaml } from '@pcos/palace-fs';
 import {
   ToolSandbox,
   createFederatedCommandExecutor,
@@ -37,6 +37,7 @@ export interface McpServerOptions {
   readonly federatedExecutorOptions?: FederatedExecutorOptions;
   readonly serverName?: string;
   readonly serverVersion?: string;
+  readonly autoReload?: boolean;
 }
 
 export interface McpRuntimeContext {
@@ -87,12 +88,13 @@ function registerKitsFromRoots(
 
 export function createMcpRuntimeContext(options: McpServerOptions): McpRuntimeContext {
   const curator = CuratorEngine.open(options.palaceRoot, options.curatorOptions);
-  const sandbox =
-    options.sandbox ??
-    new ToolSandbox({
-      telemetryDb: curator.context.telemetry,
-      defaultCwd: curator.context.palaceRoot,
-    });
+  try {
+    const sandbox =
+      options.sandbox ??
+      new ToolSandbox({
+        telemetryDb: curator.context.telemetry,
+        defaultCwd: curator.context.palaceRoot,
+      });
 
   if (options.registeredTools) {
     for (const spec of options.registeredTools) {
@@ -108,7 +110,10 @@ export function createMcpRuntimeContext(options: McpServerOptions): McpRuntimeCo
     registerKitsFromRoots(sandbox, [resolveBuiltInKitsRoot()], manifestKits, true);
   }
   if (options.loadPalaceTools !== false) {
-    sandbox.registerPalaceToolsDir(path.join(curator.context.palaceRoot, '90-Capabilities', 'tools'));
+    for (const mount of curator.context.index.palace.config.registry.list()) {
+      const toolsDir = path.join(mount.root_path, getMountSubdirs(mount).toolsDir);
+      sandbox.registerMountToolsDir(mount.id, toolsDir);
+    }
   }
 
   const federatedProvider =
@@ -151,6 +156,28 @@ export function createMcpRuntimeContext(options: McpServerOptions): McpRuntimeCo
       curator.close();
     },
   };
+  } catch (err) {
+    curator.close();
+    throw err;
+  }
+}
+
+function statSignature(filePath: string): string {
+  try {
+    const st = fs.statSync(filePath);
+    return `${Math.trunc(st.mtimeMs)}:${st.size}`;
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException | undefined)?.code === 'ENOENT') {
+      return 'missing';
+    }
+    throw err;
+  }
+}
+
+export function computeConfigStatSignature(palaceRoot: string): string {
+  const palaceStat = statSignature(path.join(palaceRoot, 'palace.yaml'));
+  const localStat = statSignature(path.join(palaceRoot, '.pcos', 'local.yaml'));
+  return `${palaceStat}|${localStat}`;
 }
 
 export function toErrorEnvelope(err: unknown): ErrorEnvelope {
