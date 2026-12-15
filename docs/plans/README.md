@@ -27,7 +27,7 @@ editable: human-owned
 | **`PLAN-0001`** | [`0001-ecosystem-workbench-master-plan.md`](0001-ecosystem-workbench-master-plan.md) | 四层生态补齐、宫殿精细化、编目原件库与开源脱敏（Phase 0–4） | ✅ Completed（Phase 0–4 全闭环 · `v1.2.0`） | `2026-12-08 20:26` → `2026-12-10 01:18` | `b6a3b97` → `2b80c87` (`v1.2.0`) |
 | **`PLAN-0002`** | [`PLAN-0002-palace-capability-tool-autoload.md`](PLAN-0002-palace-capability-tool-autoload.md) | 宫殿 `90-Capabilities/tools` 微工具沙盒自动注册（`runtime-exec` + `mcp-server`） | ✅ Completed（CI `48467934339` 5/5 全绿） | `2026-12-10 11:45` → `2026-12-10 11:54` | `f0d3ba5` → `b17e28d`, `7b0faf3` |
 | **`PLAN-0003`** | [`PLAN-0003-defects-hardening.md`](PLAN-0003-defects-hardening.md) | 核心引擎、PDF 零依赖提取与宿主同步缺陷加固（`DEF-001` ~ `DEF-008`） | ✅ Completed（CI `49077488915` 5/5 全绿） | `2026-12-13 14:16` → `2026-12-13 14:36` | `704b393` → `5f48cf2`, `ec78162`, `978c898` |
-| **`PLAN-0004`** | [`PLAN-0004-single-repo-multi-ring.md`](PLAN-0004-single-repo-multi-ring.md) | 单仓多环宫殿与自包含业务胶囊双模式架构演进（Target: `v1.3.0`） | 🚧 Phase 0 完成 · 待 Phase 1 动工 | `2026-12-15 11:45` → `pending` | `d6a7b6c` → `pending` |
+| **`PLAN-0004`** | [`PLAN-0004-single-repo-multi-ring.md`](PLAN-0004-single-repo-multi-ring.md) | 单仓多环宫殿与自包含业务胶囊双模式架构演进（Target: `v1.3.0`） | ✅ Phase 0–4 已验证 · 待人工拍板 `v1.3.0` | `2026-12-15 11:45` → `2026-12-15 16:40` | `d6a7b6c` → `042f1a7`（CI `49494801565`） |
 | **模板** | [`0000-change-plan-template.md`](0000-change-plan-template.md) | 后续内核变更标准模板 | ✅ Active | — | — |
 
 ## 2. 强制追溯纪律（适用于所有未来内核变更）
