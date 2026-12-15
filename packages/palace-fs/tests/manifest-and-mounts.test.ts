@@ -128,4 +128,16 @@ test('resolveEffectivePolicies blocks Ring 1-3 hard-invariant overrides and rank
   ]);
   assert.equal(merged.length, 1);
   assert.equal(merged[0]?.ring, 'ring-3');
+
+  const scoped = resolveEffectivePolicies(
+    [
+      { doc_id: 'pref-style', ring: 'ring-0', policy_level: 'default-preference', mount_id: 'ring0', val: 'r0' },
+      { doc_id: 'pref-style', ring: 'ring-2', policy_level: 'default-preference', mount_id: 'inactive-pack', val: 'r2' },
+      { doc_id: 'pack-only', ring: 'ring-2', policy_level: 'default-preference', mount_id: 'active-pack', val: 'ok' },
+    ],
+    new Set(['ring0', 'active-pack'])
+  );
+  assert.equal(scoped.length, 2);
+  assert.equal(scoped.find((c) => c.doc_id === 'pref-style')?.val, 'r0');
+  assert.equal(scoped.find((c) => c.doc_id === 'pack-only')?.val, 'ok');
 });

@@ -53,8 +53,12 @@ function stringifyNested(key: string, val: unknown, indent: number, depth: numbe
         const prefix = idx === 0 ? `${pad}  - ` : `${pad}    `;
         if (isScalar(v)) out.push(`${prefix}${k}: ${formatScalar(v)}`);
         else if (Array.isArray(v) && v.every(isScalar)) {
-          out.push(`${prefix}${k}:`);
-          for (const sub of v) out.push(`${pad}      - ${formatScalar(sub)}`);
+          if (v.length === 0) {
+            out.push(`${prefix}${k}: []`);
+          } else {
+            out.push(`${prefix}${k}:`);
+            for (const sub of v) out.push(`${pad}      - ${formatScalar(sub)}`);
+          }
         } else {
           throw new PcosError('PCOS_ERR_YAML_UNSUPPORTED', `Nested map "${k}" inside array item is unsupported`);
         }

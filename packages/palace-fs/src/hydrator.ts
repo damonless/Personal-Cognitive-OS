@@ -7,6 +7,7 @@ import {
   assertValid,
   isDocStatus,
   isDocType,
+  isVisibility,
   validateCoreFrontmatter,
   type CoreFrontmatter,
   type DocStatus,
@@ -167,8 +168,8 @@ export function hydrateCoreFrontmatter(
       ? (src['editable'] as EditableMode)
       : 'human-owned';
 
-  const visibility: Visibility =
-    typeof src['visibility'] === 'string' ? (src['visibility'] as Visibility) : ctx.mountVisibility;
+  const rawVisibility = isVisibility(src['visibility']) ? src['visibility'] : ctx.mountVisibility;
+  const visibility: Visibility = ctx.mountVisibility === 'employer' ? 'employer' : rawVisibility;
 
   const tags = toStringArray(src['tags']);
   const candidate: Record<string, unknown> = {

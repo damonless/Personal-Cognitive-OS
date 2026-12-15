@@ -24,8 +24,16 @@ export interface MountEntry {
   readonly ring: Exclude<Ring, 'ring-0'>;
   readonly mode: MountMode;
   readonly enabled: boolean;
-  readonly local_binding_key: string;
+  readonly rel_path?: string;
+  readonly local_binding_key?: string;
   readonly visibility: Visibility;
+  readonly asset_root_id?: string;
+  readonly repo_ids?: readonly string[];
+  readonly tools_dir?: string;
+  readonly projects_dir?: string;
+  readonly archive_dir?: string;
+  readonly inbox_dir?: string;
+  readonly exclude_paths?: readonly string[];
   readonly schema_adapter_ref?: string;
   readonly write_whitelist?: readonly string[];
   readonly write_schema_validator?: string;
@@ -66,6 +74,7 @@ export interface PalaceManifest {
   readonly schema_version: 1;
   readonly palace_id: string;
   readonly owner_ring: 'ring-0';
+  readonly owner_root_rel_path?: string;
   readonly asset_policy: AssetPolicy;
   readonly asset_roots?: readonly AssetRoot[];
   readonly kits?: readonly KitEntry[];

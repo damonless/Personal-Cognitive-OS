@@ -6,6 +6,9 @@
 schema_version: 1
 palace_id: my-personal-palace
 owner_ring: ring-0
+# Optional sibling-root mode: isolate Ring 0 personal notes in a dedicated subdir
+# while placing in-repo business packs as disjoint sibling directories:
+# owner_root_rel_path: "00-Personal"
 
 # Multi-backend AssetProvider URI policy (Q7 / H3-A)
 # Local palace.db is ALWAYS the sole primary index; never transmit large binaries over MCP.
@@ -57,11 +60,24 @@ mounts:
     # mode: gated-rw
     # write_whitelist:
     #   - "30-Field-Cases/**"
-    # write_schema_validator: embedded-power-v1
+    # write_schema_validator: core-frontmatter
     enabled: false
     local_binding_key: employer_kb_path
     visibility: employer
     schema_adapter_ref: legacy-kb-v1
+  # Example single-repo sibling-root business pack (uses rel_path instead of local_binding_key):
+  # - id: business-pack-example
+  #   ring: ring-2
+  #   mode: gated-rw
+  #   enabled: false
+  #   rel_path: "20-Packs/business-pack-example"
+  #   visibility: employer
+  #   asset_root_id: ASSETS_ROOT
+  #   repo_ids:
+  #     - sample-firmware-repo
+  #   write_whitelist:
+  #     - "**"
+  #   write_schema_validator: core-frontmatter
 
 # Read-Time Schema Adapters (Level-1 Map -> Level-2 Adapter Map; flat scalar/array values only)
 schema_adapters:

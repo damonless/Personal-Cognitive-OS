@@ -15,6 +15,10 @@ import {
   type SchemaAdapterConfig,
   type Visibility,
 } from '@pcos/contracts';
+import {
+  buildResolvedMounts,
+  resolveOwnerRing0Root,
+} from './mount-topology.js';
 import { parsePcosYaml } from './yaml.js';
 
 export interface ResolvedMount {
@@ -23,6 +27,15 @@ export interface ResolvedMount {
   readonly mode: MountMode;
   readonly visibility: Visibility;
   readonly root_path: string;
+  readonly rel_path?: string;
+  readonly asset_root_id?: string;
+  readonly repo_ids?: readonly string[];
+  readonly tools_dir?: string;
+  readonly projects_dir?: string;
+  readonly archive_dir?: string;
+  readonly inbox_dir?: string;
+  readonly exclude_paths?: readonly string[];
+  readonly child_exclusions?: readonly string[];
   readonly schema_adapter?: SchemaAdapterConfig;
   readonly write_whitelist?: readonly string[];
   readonly write_schema_validator?: string;
@@ -120,11 +133,13 @@ function globToRegExp(glob: string): RegExp {
 
 export class MountRegistry {
   private readonly mounts = new Map<string, ResolvedMount>();
+  private readonly ownerRootPath: string;
 
-  constructor(mounts: readonly ResolvedMount[]) {
+  constructor(mounts: readonly ResolvedMount[], ownerRootPath?: string) {
     for (const m of mounts) {
       this.mounts.set(m.id, m);
     }
+    this.ownerRootPath = ownerRootPath ?? mounts.find((m) => m.id === 'ring0')?.root_path ?? '';
   }
 
   get(mountId: string): ResolvedMount {
@@ -137,6 +152,14 @@ export class MountRegistry {
 
   list(): readonly ResolvedMount[] {
     return [...this.mounts.values()];
+  }
+
+  getActiveMountIds(): readonly string[] {
+    return [...this.mounts.keys()];
+  }
+
+  getOwnerRootPath(): string {
+    return this.ownerRootPath;
   }
 
   /**
@@ -201,16 +224,32 @@ const RING_RANK: Record<Ring, number> = {
   'ring-3': 3,
 };
 
+export interface PolicyCard {
+  readonly doc_id: string;
+  readonly ring: Ring;
+  readonly policy_level: PolicyLevel;
+  readonly mount_id?: string;
+}
+
 /**
  * Resolve effective policy cards by `doc_id` across rings:
+ * - Filters to `activeMountIds` when provided (keeping unscoped cards without `mount_id`).
  * - Ring 0 `hard-invariant` cannot be overridden by Ring 1-3 (`PCOS_ERR_INVARIANT_OVERRIDE`).
  * - `default-preference` merges with `ring-3 > ring-2 > ring-1 > ring-0`.
  */
-export function resolveEffectivePolicies<
-  T extends { readonly doc_id: string; readonly ring: Ring; readonly policy_level: PolicyLevel },
->(cards: readonly T[]): T[] {
+export function resolveEffectivePolicies<T extends PolicyCard>(
+  cards: readonly T[],
+  activeMountIds?: ReadonlySet<string> | readonly string[]
+): T[] {
+  const activeSet =
+    activeMountIds === undefined
+      ? undefined
+      : activeMountIds instanceof Set
+        ? activeMountIds
+        : new Set(activeMountIds);
+  const scopedCards = activeSet ? cards.filter((c) => c.mount_id === undefined || activeSet.has(c.mount_id)) : cards;
   const byId = new Map<string, T[]>();
-  for (const card of cards) {
+  for (const card of scopedCards) {
     const group = byId.get(card.doc_id);
     if (group) group.push(card);
     else byId.set(card.doc_id, [card]);
@@ -298,50 +337,13 @@ export function loadPalaceConfig(
     }
   }
 
-  const resolvedMounts: ResolvedMount[] = [
-    {
-      id: 'ring0',
-      ring: 'ring-0',
-      mode: 'gated-rw',
-      visibility: 'personal',
-      root_path: absRoot,
-    },
-  ];
-
-  for (const mount of manifest.mounts) {
-    if (!mount.enabled) continue;
-    const boundPath = bindings[mount.local_binding_key];
-    if (!boundPath) {
-      throw new PcosError(
-        'PCOS_ERR_NOT_FOUND',
-        `Enabled mount "${mount.id}" missing local binding "${mount.local_binding_key}"`
-      );
-    }
-    const adapter = mount.schema_adapter_ref
-      ? manifest.schema_adapters?.[mount.schema_adapter_ref]
-      : undefined;
-    if (mount.schema_adapter_ref && !adapter) {
-      throw new PcosError(
-        'PCOS_ERR_SCHEMA_INVALID',
-        `Mount "${mount.id}" references missing schema_adapter "${mount.schema_adapter_ref}"`
-      );
-    }
-    resolvedMounts.push({
-      id: mount.id,
-      ring: mount.ring,
-      mode: mount.mode,
-      visibility: mount.visibility,
-      root_path: path.resolve(boundPath),
-      ...(adapter ? { schema_adapter: adapter } : {}),
-      ...(mount.write_whitelist ? { write_whitelist: mount.write_whitelist } : {}),
-      ...(mount.write_schema_validator ? { write_schema_validator: mount.write_schema_validator } : {}),
-    });
-  }
+  const ownerRoot = resolveOwnerRing0Root(absRoot, manifest.owner_root_rel_path);
+  const finalMounts = buildResolvedMounts(absRoot, manifest, bindings, ownerRoot);
 
   return {
     palaceRoot: absRoot,
     manifest,
     localBinding,
-    registry: new MountRegistry(resolvedMounts),
+    registry: new MountRegistry(finalMounts, ownerRoot.rootPath),
   };
 }

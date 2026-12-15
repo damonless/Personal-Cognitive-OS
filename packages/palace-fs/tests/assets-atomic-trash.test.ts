@@ -9,6 +9,8 @@ import {
   atomicWriteFile,
   computeSha256,
   listTrashEntries,
+  locateAsset,
+  purgeMountTrash,
 } from '@pcos/palace-fs';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
@@ -148,4 +150,94 @@ test('PalaceFs soft-deletes to .pcos/trash/, restores cleanly, and purges >30d e
   const purged = palace.purgeExpiredTrash(after31Days);
   assert.deepEqual(purged, [meta2.trash_id]);
   assert.equal(listTrashEntries(palaceDir).length, 0);
+});
+
+test('locateAsset enforces assetPolicy across all schemes and purgeMountTrash isolates by mountId', async (t) => {
+  const { palaceDir, assetsDir, palace } = createPalaceWithAssets(t);
+  const strictPolicy = {
+    employer_allowed_schemes: ['local'] as const,
+    personal_allowed_schemes: ['local', 'feishu'] as const,
+    max_git_file_bytes: 2097152,
+  };
+  const empCtx = { visibility: 'employer' as const, assetPolicy: strictPolicy, bindings: { ASSETS_ROOT: assetsDir } };
+  assert.equal(locateAsset('feishu://docx/123', empCtx, { strict: false }).status, 'blocked');
+  assert.throws(
+    () => locateAsset('feishu://docx/123', empCtx, { strict: true }),
+    (err) => isPcosError(err) && err.code === 'PCOS_ERR_CONFIDENTIALITY_BLOCK'
+  );
+  const persCtx = { visibility: 'personal' as const, assetPolicy: strictPolicy, bindings: { ASSETS_ROOT: assetsDir } };
+  assert.equal(locateAsset('gdrive://docs/x.pdf', persCtx, { strict: false }).status, 'blocked');
+  assert.throws(
+    () => locateAsset('gdrive://docs/x.pdf', persCtx, { strict: true }),
+    (err) => isPcosError(err) && err.code === 'PCOS_ERR_CONFIDENTIALITY_BLOCK'
+  );
+
+  const packDir = path.join(path.dirname(palaceDir), 'pack-rw');
+  fs.mkdirSync(path.join(packDir, 'projects'), { recursive: true });
+  const manifest = fs
+    .readFileSync(path.join(REPO_ROOT, 'palace-template', 'palace.yaml'), 'utf8')
+    .replace(
+      'enabled: false\n    local_binding_key: employer_kb_path\n    visibility: employer\n    schema_adapter_ref: legacy-kb-v1',
+      [
+        'enabled: true',
+        '    local_binding_key: employer_kb_path',
+        '    visibility: employer',
+        '    write_whitelist:',
+        '      - "**"',
+        '    write_schema_validator: core-frontmatter',
+      ].join('\n')
+    )
+    .replace('mode: ro', 'mode: gated-rw');
+  fs.writeFileSync(path.join(palaceDir, 'palace.yaml'), manifest, 'utf8');
+  const multiPalace = PalaceFs.open(palaceDir, {
+    localOverrideJson: JSON.stringify({
+      schema_version: 1,
+      machine_id: 'test-win',
+      bindings: { ASSETS_ROOT: assetsDir, employer_kb_path: packDir },
+    }),
+  });
+  const docR0 = await multiPalace.writeDocument({
+    mountId: 'ring0',
+    relPath: '70-Projects/keep-r0.md',
+    frontmatter: {
+      id: 'keep-r0',
+      type: 'memory',
+      title: 'Keep R0',
+      status: 'active',
+      updated: '2026-12-15',
+      summary: 'Stay in trash',
+    },
+    body: 'keep',
+    createOnly: true,
+  });
+  const docPack = await multiPalace.writeDocument({
+    mountId: 'employer-kb-example',
+    relPath: 'projects/purge-me.md',
+    frontmatter: {
+      id: 'purge-me',
+      type: 'memory',
+      title: 'Purge Pack',
+      status: 'active',
+      updated: '2026-12-15',
+      summary: 'Purged with mount',
+    },
+    body: 'purge',
+    createOnly: true,
+  });
+  await multiPalace.moveToTrash('ring0', '70-Projects/keep-r0.md', {
+    expectedSha256: docR0.sha256,
+    now: new Date('2026-12-10T00:00:00Z'),
+  });
+  const trashedPack = await multiPalace.moveToTrash('employer-kb-example', 'projects/purge-me.md', {
+    expectedSha256: docPack.sha256,
+    now: new Date('2026-12-11T00:00:00Z'),
+  });
+
+  const purgedMount = purgeMountTrash(palaceDir, 'employer-kb-example');
+  assert.equal(purgedMount.removed, 1);
+  assert.deepEqual(purgedMount.removed_files, [trashedPack.trash_file_rel]);
+  assert.equal(fs.existsSync(path.join(palaceDir, '.pcos', 'trash', '20261211')), false);
+  assert.equal(listTrashEntries(palaceDir).length, 1);
+  assert.equal(listTrashEntries(palaceDir)[0]?.mount_id, 'ring0');
+  void palace;
 });

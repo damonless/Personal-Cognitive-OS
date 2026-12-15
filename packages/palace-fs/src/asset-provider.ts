@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {
   PcosError,
+  isPcosError,
   type AssetPolicy,
   type AssetScheme,
   type ResolvedAsset,
@@ -157,6 +158,14 @@ export function locateAsset(
   options?: { strict?: boolean }
 ): ResolvedAsset {
   const scheme = parseAssetScheme(uri);
+  try {
+    assertAssetAllowed(uri, ctx.visibility, ctx.assetPolicy);
+  } catch (err) {
+    if (isPcosError(err) && err.code === 'PCOS_ERR_CONFIDENTIALITY_BLOCK' && !options?.strict) {
+      return { uri, scheme, status: 'blocked' };
+    }
+    throw err;
+  }
   if (scheme === 'local') return locateLocalAsset(uri, ctx.bindings);
   if (scheme === 'feishu') return { uri, scheme: 'feishu', status: 'offline_uri' };
   return locateGdriveAsset(uri, ctx, Boolean(options?.strict));

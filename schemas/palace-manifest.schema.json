@@ -15,6 +15,10 @@
       "pattern": "^[a-z0-9][a-z0-9-]{1,63}$"
     },
     "owner_ring": { "type": "string", "const": "ring-0" },
+    "owner_root_rel_path": {
+      "type": "string",
+      "pattern": "^(?:|(?!/)(?!.*\\.\\.)(?![A-Za-z]:).+)$"
+    },
     "asset_policy": { "$ref": "#/$defs/AssetPolicy" },
     "asset_roots": {
       "type": "array",
@@ -92,14 +96,54 @@
     "MountEntry": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "ring", "mode", "enabled", "local_binding_key", "visibility"],
+      "required": ["id", "ring", "mode", "enabled", "visibility"],
       "properties": {
         "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{1,63}$" },
         "ring": { "type": "string", "enum": ["ring-1", "ring-2", "ring-3"] },
         "mode": { "type": "string", "enum": ["ro", "gated-rw"] },
         "enabled": { "type": "boolean" },
+        "rel_path": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^(?!/)(?!.*\\.\\.)(?![A-Za-z]:).+$"
+        },
         "local_binding_key": { "type": "string", "pattern": "^[a-z][a-z0-9_]{1,63}$" },
         "visibility": { "type": "string", "enum": ["personal", "employer", "public"] },
+        "asset_root_id": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]{1,31}$" },
+        "repo_ids": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$" }
+        },
+        "tools_dir": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^(?!/)(?!.*\\.\\.)(?![A-Za-z]:).+$"
+        },
+        "projects_dir": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^(?!/)(?!.*\\.\\.)(?![A-Za-z]:).+$"
+        },
+        "archive_dir": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^(?!/)(?!.*\\.\\.)(?![A-Za-z]:).+$"
+        },
+        "inbox_dir": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^(?!/)(?!.*\\.\\.)(?![A-Za-z]:).+$"
+        },
+        "exclude_paths": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^(?!/)(?!.*\\.\\.)(?![A-Za-z]:).+$"
+          }
+        },
         "schema_adapter_ref": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{1,63}$" },
         "write_whitelist": {
           "type": "array",
@@ -114,6 +158,10 @@
           "pattern": "^[a-z0-9][a-z0-9-]{1,63}$"
         }
       },
+      "oneOf": [
+        { "required": ["rel_path"] },
+        { "required": ["local_binding_key"] }
+      ],
       "allOf": [
         {
           "if": { "properties": { "mode": { "const": "gated-rw" } } },

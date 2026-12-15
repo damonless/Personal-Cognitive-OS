@@ -193,8 +193,26 @@ export {
   loadPalaceConfig,
   resolveEffectivePolicies,
   type LoadedPalaceConfig,
+  type PolicyCard,
   type ResolvedMount,
 } from './manifest-loader.js';
+export {
+  assertDisjointMountTopology,
+  assertUniqueMountIds,
+  assertUniqueRepoIdClaims,
+  computeChildMountExclusions,
+  normalizePortableRelPath,
+  resolveMountRootPath,
+  resolveOwnerRing0Root,
+} from './mount-topology.js';
+export {
+  extractFirstCodeAnchorRepoId,
+  getMountSubdirs,
+  isPathInMountInbox,
+  resolveMountForPropose,
+  resolveMountForRepoId,
+  type MountSubdirs,
+} from './mount-routing.js';
 export {
   applySchemaAdapter,
   deriveZone,
@@ -205,6 +223,7 @@ export {
   listTrashEntries,
   moveToTrash,
   purgeExpiredTrash,
+  purgeMountTrash,
   restoreFromTrash,
   type TrashMetadata,
 } from './trash.js';
