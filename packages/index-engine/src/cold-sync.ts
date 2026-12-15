@@ -11,26 +11,46 @@ import {
   type MountDiffPlan,
 } from './sync-store.js';
 
+export function getMountExcludedPrefixes(mount: ResolvedMount, globalExcluded: readonly string[] = []): string[] {
+  return [...globalExcluded, ...(mount.exclude_paths ?? []), ...(mount.child_exclusions ?? [])];
+}
+
+function normalizeExcludedPrefix(raw: string): string {
+  return raw.replace(/\\/g, '/').replace(/^\/+|\/+$/g, '');
+}
+
+function matchesPrefix(target: string, prefix: string, caseInsensitive: boolean): boolean {
+  if (!prefix) return false;
+  const t = caseInsensitive ? target.toLowerCase() : target;
+  const p = caseInsensitive ? prefix.toLowerCase() : prefix;
+  return t === p || t.startsWith(`${p}/`);
+}
+
 export function isExcludedPath(relPosix: string, hasAdapter: boolean, extra: readonly string[]): boolean {
-  const norm = relPosix.replace(/\\/g, '/').replace(/^\/+/, '');
+  const norm = relPosix.replace(/\\/g, '/').replace(/^\/+|\/+$/g, '');
   if (!norm) return false;
   const parts = norm.split('/');
   if (parts.some((p) => p.startsWith('.') || p === 'node_modules' || p === '_tools' || p === '_config')) return true;
   if (parts[parts.length - 1]?.includes('.pcos-tmp-')) return true;
-  if (norm === '05-Inbox/incoming' || norm.startsWith('05-Inbox/incoming/')) return true;
-  if (norm === '95-Templates' || norm.startsWith('95-Templates/')) return true;
-  if (hasAdapter && (norm === '90-Templates' || norm.startsWith('90-Templates/'))) return true;
-  return extra.some((prefix) => norm === prefix || norm.startsWith(`${prefix.replace(/\/+$/, '')}/`));
+  const isWin = process.platform === 'win32';
+  if (matchesPrefix(norm, '05-Inbox/incoming', isWin)) return true;
+  if (matchesPrefix(norm, '95-Templates', isWin)) return true;
+  if (hasAdapter && matchesPrefix(norm, '90-Templates', isWin)) return true;
+  return extra.some((rawPrefix) => matchesPrefix(norm, normalizeExcludedPrefix(rawPrefix), isWin));
 }
 
 export function walkMount(
   rootPath: string,
   hasAdapter: boolean,
   extraExcluded: readonly string[],
-  skipFileStat = false
+  skipFileStat = false,
+  baseRelDir = ''
 ): { files: Map<string, { mtimeMs: number; size: number }>; dirs: Map<string, number> } {
   const files = new Map<string, { mtimeMs: number; size: number }>();
   const dirs = new Map<string, number>();
+  const cleanBase = normalizeExcludedPrefix(baseRelDir);
+  if (cleanBase && isExcludedPath(cleanBase, hasAdapter, extraExcluded)) return { files, dirs };
+  const startAbs = cleanBase ? path.join(rootPath, cleanBase) : rootPath;
   const visit = (absDir: string, relDir: string): void => {
     try {
       dirs.set(relDir, Math.trunc(fs.statSync(absDir).mtimeMs));
@@ -53,7 +73,7 @@ export function walkMount(
       }
     }
   };
-  if (fs.existsSync(rootPath)) visit(rootPath, '');
+  if (fs.existsSync(startAbs)) visit(startAbs, cleanBase);
   return { files, dirs };
 }
 
@@ -84,13 +104,15 @@ function classifySingleFile(
 export function buildFullDiffPlan(
   mount: ResolvedMount,
   existingDocs: Map<string, ExistingDocMeta>,
-  extraExcluded: readonly string[]
+  extraExcluded: readonly string[],
+  forceRehydrate = false
 ): MountDiffPlan {
   const isFresh = existingDocs.size === 0;
   const { files, dirs } = walkMount(mount.root_path, Boolean(mount.schema_adapter), extraExcluded, isFresh);
   const plan: MountDiffPlan = { toUpsert: [], toDelete: [], mtimeOnly: [], dirs, replaceAllDirs: true, isFreshMount: isFresh };
   for (const [relPath, st] of files.entries()) {
-    classifySingleFile(path.join(mount.root_path, relPath), relPath, st, existingDocs.get(relPath), plan);
+    if (forceRehydrate) plan.toUpsert.push(relPath);
+    else classifySingleFile(path.join(mount.root_path, relPath), relPath, st, existingDocs.get(relPath), plan);
   }
   for (const [relPath, meta] of existingDocs.entries()) {
     if (!files.has(relPath)) plan.toDelete.push(meta);
@@ -137,11 +159,14 @@ export function buildDirtyDiffPlan(
   dirtyFiles: Set<string>,
   dirtyDirs: Set<string>,
   extraExcluded: readonly string[],
-  hintedFiles?: ReadonlySet<string>
+  hintedFiles?: ReadonlySet<string>,
+  existingDirs?: ReadonlySet<string>
 ): MountDiffPlan {
   const deletedDirs: string[] = [];
+  const deletedDirSet = new Set<string>();
   const plan: MountDiffPlan = { toUpsert: [], toDelete: [], mtimeOnly: [], dirs: new Map(), deletedDirs, replaceAllDirs: false };
   const candidates = new Set<string>(dirtyFiles);
+  const walkedFileStats = new Map<string, { mtimeMs: number; size: number }>();
   const deletedKeys = new Set<string>();
   const pushDelete = (meta: ExistingDocMeta): void => {
     if (!deletedKeys.has(meta.doc_key)) {
@@ -152,9 +177,10 @@ export function buildDirtyDiffPlan(
   const hasAdapter = Boolean(mount.schema_adapter);
 
   for (const dirRel of dirtyDirs) {
+    if (dirRel && isExcludedPath(dirRel, hasAdapter, extraExcluded)) continue;
     const absDir = dirRel ? path.join(mount.root_path, dirRel) : mount.root_path;
     if (!fs.existsSync(absDir)) {
-      if (dirRel) deletedDirs.push(dirRel);
+      if (dirRel) deletedDirSet.add(dirRel);
       const prefix = dirRel ? `${dirRel}/` : '';
       for (const [rel, meta] of existingDocs.entries()) {
         if (!prefix || rel.startsWith(prefix)) pushDelete(meta);
@@ -163,6 +189,7 @@ export function buildDirtyDiffPlan(
     }
     plan.dirs.set(dirRel, Math.trunc(fs.statSync(absDir).mtimeMs));
     const seenFilesInDir = new Set<string>();
+    const seenDirsInDir = new Set<string>([dirRel]);
     for (const ent of fs.readdirSync(absDir, { withFileTypes: true })) {
       const rel = dirRel ? `${dirRel}/${ent.name}` : ent.name;
       if (isExcludedPath(rel, hasAdapter, extraExcluded)) continue;
@@ -170,20 +197,44 @@ export function buildDirtyDiffPlan(
         candidates.add(rel);
         seenFilesInDir.add(rel);
       } else if (ent.isDirectory()) {
-        const sub = walkMount(path.join(absDir, ent.name), hasAdapter, extraExcluded);
-        for (const f of sub.files.keys()) {
-          candidates.add(`${rel}/${f}`);
-          seenFilesInDir.add(`${rel}/${f}`);
+        const sub = walkMount(mount.root_path, hasAdapter, extraExcluded, false, rel);
+        for (const [f, st] of sub.files.entries()) {
+          candidates.add(f);
+          seenFilesInDir.add(f);
+          walkedFileStats.set(f, st);
         }
-        for (const [sd, mt] of sub.dirs.entries()) plan.dirs.set(sd ? `${rel}/${sd}` : rel, mt);
+        for (const [sd, mt] of sub.dirs.entries()) {
+          plan.dirs.set(sd, mt);
+          seenDirsInDir.add(sd);
+        }
+      }
+    }
+    if (existingDirs) {
+      const dirPrefix = dirRel ? `${dirRel}/` : '';
+      for (const prevDir of existingDirs) {
+        if (!prevDir) continue;
+        if (dirRel !== '' && !prevDir.startsWith(dirPrefix)) continue;
+        if (!seenDirsInDir.has(prevDir) && !isExcludedPath(prevDir, hasAdapter, extraExcluded)) {
+          deletedDirSet.add(prevDir);
+          const subPrefix = `${prevDir}/`;
+          for (const [rel, meta] of existingDocs.entries()) {
+            if (rel.startsWith(subPrefix)) pushDelete(meta);
+          }
+        }
       }
     }
     collectDeletedCandidatesForDir(dirRel, seenFilesInDir, existingDocs, candidates);
   }
+  deletedDirs.push(...deletedDirSet);
 
   for (const relPath of candidates) {
     if (isExcludedPath(relPath, hasAdapter, extraExcluded)) continue;
     const absPath = path.join(mount.root_path, relPath);
+    const walkedStat = walkedFileStats.get(relPath);
+    if (walkedStat) {
+      classifySingleFile(absPath, relPath, walkedStat, existingDocs.get(relPath), plan, Boolean(hintedFiles?.has(relPath)));
+      continue;
+    }
     if (!fs.existsSync(absPath)) {
       const prev = existingDocs.get(relPath);
       if (prev) pushDelete(prev);
@@ -233,6 +284,22 @@ export async function checkColdMountsBatch(
     set.add(item.rel_dir);
   }
 
+  let existingDirsByMount: Map<string, Set<string>> | null = null;
+  const getExistingDirs = (mountId: string): Set<string> | undefined => {
+    if (!existingDirsByMount) {
+      existingDirsByMount = new Map<string, Set<string>>();
+      for (const row of dirRows) {
+        let dirSet = existingDirsByMount.get(row.mount_id);
+        if (!dirSet) {
+          dirSet = new Set();
+          existingDirsByMount.set(row.mount_id, dirSet);
+        }
+        dirSet.add(row.rel_dir);
+      }
+    }
+    return existingDirsByMount.get(mountId);
+  };
+
   return Promise.all(
     coldMounts.map(async (mount) => {
       const hint = hintsByMount.get(mount.id);
@@ -263,7 +330,17 @@ export async function checkColdMountsBatch(
       }
       if (dirtyFiles.size === 0 && dirtyDirs.size === 0) return { mount, plan: null };
       const existing = existingDocs ?? loadExistingDocsForDirs(db, mount.id, dirtyFiles, dirtyDirs);
-      return { mount, plan: buildDirtyDiffPlan(mount, existing, dirtyFiles, dirtyDirs, extraExcluded, hint?.files) };
+      const mountExcluded = getMountExcludedPrefixes(mount, extraExcluded);
+      const plan = buildDirtyDiffPlan(
+        mount,
+        existing,
+        dirtyFiles,
+        dirtyDirs,
+        mountExcluded,
+        hint?.files,
+        getExistingDirs(mount.id)
+      );
+      return { mount, plan };
     })
   );
 }

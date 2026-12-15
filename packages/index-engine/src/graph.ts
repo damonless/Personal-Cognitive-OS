@@ -54,9 +54,15 @@ export function getDocument(db: PalaceDb, docKeyOrId: string): IndexedDocumentRo
     .get(docKeyOrId) as IndexedDocumentRow | undefined;
   if (exact) return exact;
   if (!docKeyOrId.includes(':')) {
+    const ring0Key = `ring0:${docKeyOrId}`;
     const qualified = db.sqlite
-      .prepare('SELECT * FROM documents WHERE doc_key = ? OR doc_id = ? LIMIT 1')
-      .get(`ring0:${docKeyOrId}`, docKeyOrId) as IndexedDocumentRow | undefined;
+      .prepare(
+        `SELECT * FROM documents
+         WHERE doc_key = ? OR doc_id = ?
+         ORDER BY CASE WHEN doc_key = ? THEN 0 ELSE 1 END, CASE WHEN mount_id = 'ring0' THEN 0 ELSE 1 END, doc_key ASC
+         LIMIT 1`
+      )
+      .get(ring0Key, docKeyOrId, ring0Key) as IndexedDocumentRow | undefined;
     return qualified ?? null;
   }
   return null;
@@ -64,13 +70,13 @@ export function getDocument(db: PalaceDb, docKeyOrId: string): IndexedDocumentRo
 
 export function getSections(db: PalaceDb, docKey: string): IndexedSectionRow[] {
   return db.sqlite
-    .prepare('SELECT id, doc_key, heading, level, line_start, line_end FROM sections WHERE doc_key = ? ORDER BY line_start')
+    .prepare('SELECT id, doc_key, heading, level, line_start, line_end FROM sections WHERE doc_key = ? ORDER BY line_start ASC, id ASC')
     .all(docKey) as unknown as IndexedSectionRow[];
 }
 
 export function getOutboundEdges(db: PalaceDb, docKey: string): IndexedEdgeRow[] {
   return db.sqlite
-    .prepare('SELECT src_doc_key, edge_type, target_ref FROM edges WHERE src_doc_key = ? ORDER BY edge_type, target_ref')
+    .prepare('SELECT src_doc_key, edge_type, target_ref FROM edges WHERE src_doc_key = ? ORDER BY edge_type ASC, target_ref ASC')
     .all(docKey) as unknown as IndexedEdgeRow[];
 }
 
@@ -78,7 +84,7 @@ export function getInboundEdges(db: PalaceDb, docKeyOrId: string): IndexedEdgeRo
   const bare = docKeyOrId.includes(':') ? docKeyOrId.slice(docKeyOrId.indexOf(':') + 1) : docKeyOrId;
   return db.sqlite
     .prepare(
-      'SELECT src_doc_key, edge_type, target_ref FROM edges WHERE target_ref = ? OR target_ref = ? ORDER BY src_doc_key'
+      'SELECT src_doc_key, edge_type, target_ref FROM edges WHERE target_ref = ? OR target_ref = ? ORDER BY src_doc_key ASC, edge_type ASC, target_ref ASC'
     )
     .all(docKeyOrId, bare) as unknown as IndexedEdgeRow[];
 }

@@ -6,6 +6,7 @@ import {
   buildFullDiffPlan,
   buildVerifiedColdDiffPlan,
   checkColdMountsBatch,
+  getMountExcludedPrefixes,
   isExcludedPath,
 } from './cold-sync.js';
 import type { PalaceDb } from './db.js';
@@ -13,6 +14,7 @@ import {
   commitMountPlan,
   groupDirtyHints,
   hasMountPlanChanges,
+  loadExistingDirs,
   loadExistingDocs,
   loadExistingDocsForDirs,
   purgeRemovedMounts,
@@ -83,6 +85,19 @@ export function attachMountWatcher(mount: ResolvedMount, extraExcluded: readonly
   return state;
 }
 
+function canonicalJson(val: unknown): string {
+  if (val === null || typeof val !== 'object') return JSON.stringify(val);
+  if (Array.isArray(val)) return `[${val.map(canonicalJson).join(',')}]`;
+  const entries = Object.entries(val as Record<string, unknown>).sort(([a], [b]) => a.localeCompare(b));
+  return `{${entries.map(([k, v]) => `${JSON.stringify(k)}:${canonicalJson(v)}`).join(',')}}`;
+}
+
+export function computeMountMetaFingerprint(mount: ResolvedMount, mountExcluded: readonly string[]): string {
+  const adapterJson = canonicalJson(mount.schema_adapter ?? null);
+  const exclusionsJson = JSON.stringify(mountExcluded);
+  return `${mount.ring}|${mount.mode}|${mount.visibility}|${mount.root_path}|${adapterJson}|${exclusionsJson}`;
+}
+
 function ensureWatcherAttached(
   mount: ResolvedMount,
   watchers: Map<string, MountWatchState>,
@@ -111,9 +126,33 @@ export async function runLazySync(
   const extraExcluded = options.excludedPrefixes ?? [];
   const strictConfidentiality = options.strictConfidentiality !== false;
   const skipped: SyncSkippedError[] = [];
+  const activeMountIds = new Set(mounts.map((m) => m.id));
 
+  for (const [id, st] of watchers.entries()) {
+    if (!activeMountIds.has(id)) {
+      st.watcher?.close();
+      watchers.delete(id);
+    }
+  }
+  if (options.coldVerifiedMounts) {
+    for (const id of options.coldVerifiedMounts) {
+      if (!activeMountIds.has(id)) options.coldVerifiedMounts.delete(id);
+    }
+  }
+
+  const mountRows = db.sqlite
+    .prepare('SELECT mount_id, ring, mode, visibility, root_path, last_scan_ms FROM mounts')
+    .all() as { mount_id: string; ring: string; mode: string; visibility: string; root_path: string; last_scan_ms: number }[];
+  const mountRowMap = new Map(mountRows.map((r) => [r.mount_id, r]));
+  let hasRemovedMount = false;
+  for (const id of mountRowMap.keys()) {
+    if (!activeMountIds.has(id)) {
+      hasRemovedMount = true;
+      break;
+    }
+  }
   let totalUpserted = 0;
-  let totalDeleted = purgeRemovedMounts(db, new Set(mounts.map((m) => m.id)));
+  let totalDeleted = hasRemovedMount ? purgeRemovedMounts(db, activeMountIds) : 0;
   let totalHashNoop = 0;
   let hasWatchers = false;
   for (const m of mounts) {
@@ -126,39 +165,74 @@ export async function runLazySync(
   for (const mount of mounts) {
     let state = watchers.get(mount.id);
     const hint = hintsByMount.get(mount.id);
-    const mountRow = db.sqlite.prepare('SELECT last_scan_ms FROM mounts WHERE mount_id = ?').get(mount.id) as
-      | { last_scan_ms: number }
-      | undefined;
-    const isInitial = !mountRow || mountRow.last_scan_ms === 0 || Boolean(options.fullScan) || Boolean(state?.overflow);
+    const mountRow = mountRowMap.get(mount.id);
+    const rowDrifted =
+      Boolean(mountRow) &&
+      (mountRow!.ring !== mount.ring ||
+        mountRow!.mode !== mount.mode ||
+        mountRow!.visibility !== mount.visibility ||
+        mountRow!.root_path !== mount.root_path);
     const needsColdVerify = Boolean(options.coldVerifiedMounts && !options.coldVerifiedMounts.has(mount.id));
+    const checkMetaDrift = Boolean(mountRow) && (needsColdVerify || !options.coldVerifiedMounts || rowDrifted);
+    const mountExcluded =
+      checkMetaDrift || !mountRow || mountRow.last_scan_ms === 0 || Boolean(options.fullScan) || Boolean(state?.overflow) || Boolean(hint) || Boolean(state?.dirtyFiles.size || state?.dirtyDirs.size)
+        ? getMountExcludedPrefixes(mount, extraExcluded)
+        : extraExcluded;
+    let metaDrifted = false;
+    let fingerprint: string | undefined;
+    if (checkMetaDrift) {
+      fingerprint = computeMountMetaFingerprint(mount, mountExcluded);
+      const prevMeta = (
+        db.sqlite.prepare('SELECT value FROM meta WHERE key = ?').get(`mount_meta:${mount.id}`) as
+          | { value: string }
+          | undefined
+      )?.value;
+      metaDrifted = prevMeta !== fingerprint;
+    }
+    const hasDrift = rowDrifted || metaDrifted;
+    const isInitial = !mountRow || mountRow.last_scan_ms === 0 || Boolean(options.fullScan) || Boolean(state?.overflow);
+
+    if (hasDrift && state) {
+      state.watcher?.close();
+      watchers.delete(mount.id);
+      state = undefined;
+    }
 
     let plan: MountDiffPlan | null = null;
-    if (isInitial) {
-      state = ensureWatcherAttached(mount, watchers, enableWatcher, extraExcluded);
+    if (isInitial || hasDrift) {
+      state = ensureWatcherAttached(mount, watchers, enableWatcher, mountExcluded);
       if (state) {
         state.dirtyFiles.clear();
         state.dirtyDirs.clear();
         state.overflow = false;
       }
-      plan = buildFullDiffPlan(mount, loadExistingDocs(db, mount.id), extraExcluded);
+      plan = buildFullDiffPlan(mount, loadExistingDocs(db, mount.id), mountExcluded, hasDrift);
       options.coldVerifiedMounts?.add(mount.id);
     } else if (needsColdVerify) {
       if (hint) {
-        plan = buildDirtyDiffPlan(
-          mount,
-          loadExistingDocsForDirs(db, mount.id, hint.files, hint.dirs),
-          hint.files,
-          hint.dirs,
-          extraExcluded,
-          hint.files
-        );
-      } else {
-        state = ensureWatcherAttached(mount, watchers, enableWatcher, extraExcluded);
+        const files = new Set<string>([...(state?.dirtyFiles ?? []), ...hint.files]);
+        const dirs = new Set<string>([...(state?.dirtyDirs ?? []), ...hint.dirs]);
         if (state) {
           state.dirtyFiles.clear();
           state.dirtyDirs.clear();
         }
-        plan = buildVerifiedColdDiffPlan(db, mount, extraExcluded);
+        const existingDirs = dirs.size > 0 ? loadExistingDirs(db, mount.id) : undefined;
+        plan = buildDirtyDiffPlan(
+          mount,
+          loadExistingDocsForDirs(db, mount.id, files, dirs),
+          files,
+          dirs,
+          mountExcluded,
+          hint.files,
+          existingDirs
+        );
+      } else {
+        state = ensureWatcherAttached(mount, watchers, enableWatcher, mountExcluded);
+        if (state) {
+          state.dirtyFiles.clear();
+          state.dirtyDirs.clear();
+        }
+        plan = buildVerifiedColdDiffPlan(db, mount, mountExcluded);
         options.coldVerifiedMounts?.add(mount.id);
       }
     } else if (state?.watcher) {
@@ -167,30 +241,43 @@ export async function runLazySync(
       const dirs = new Set<string>([...state.dirtyDirs, ...(hint?.dirs ?? [])]);
       state.dirtyFiles.clear();
       state.dirtyDirs.clear();
-      plan = buildDirtyDiffPlan(mount, loadExistingDocsForDirs(db, mount.id, files, dirs), files, dirs, extraExcluded, hint?.files);
+      const existingDirs = dirs.size > 0 ? loadExistingDirs(db, mount.id) : undefined;
+      plan = buildDirtyDiffPlan(
+        mount,
+        loadExistingDocsForDirs(db, mount.id, files, dirs),
+        files,
+        dirs,
+        mountExcluded,
+        hint?.files,
+        existingDirs
+      );
     } else {
       coldMounts.push(mount);
       continue;
     }
 
-    if (hasMountPlanChanges(plan, isInitial)) {
-      const stats = await commitMountPlan(db, palace, mount, plan!, strictConfidentiality, skipped);
+    if (hasMountPlanChanges(plan, isInitial || hasDrift)) {
+      const fp = fingerprint ?? computeMountMetaFingerprint(mount, mountExcluded);
+      const stats = await commitMountPlan(db, palace, mount, plan!, strictConfidentiality, skipped, fp);
       totalUpserted += stats.upserted;
       totalDeleted += stats.deleted;
       totalHashNoop += stats.hashNoop;
     }
-    ensureWatcherAttached(mount, watchers, enableWatcher, extraExcluded);
+    ensureWatcherAttached(mount, watchers, enableWatcher, mountExcluded);
   }
 
   if (coldMounts.length > 0) {
     for (const { mount, plan } of await checkColdMountsBatch(db, coldMounts, extraExcluded, hintsByMount)) {
-      if (hasMountPlanChanges(plan, false)) {
-        const stats = await commitMountPlan(db, palace, mount, plan!, strictConfidentiality, skipped);
+      const changed = hasMountPlanChanges(plan, false);
+      const mountExcluded = changed || enableWatcher ? getMountExcludedPrefixes(mount, extraExcluded) : extraExcluded;
+      if (changed) {
+        const fingerprint = computeMountMetaFingerprint(mount, mountExcluded);
+        const stats = await commitMountPlan(db, palace, mount, plan!, strictConfidentiality, skipped, fingerprint);
         totalUpserted += stats.upserted;
         totalDeleted += stats.deleted;
         totalHashNoop += stats.hashNoop;
       }
-      ensureWatcherAttached(mount, watchers, enableWatcher, extraExcluded);
+      if (enableWatcher) ensureWatcherAttached(mount, watchers, enableWatcher, mountExcluded);
     }
   }
 
