@@ -1,3 +1,4 @@
+import path from 'node:path';
 import {
   PcosError,
   assertValid,
@@ -7,7 +8,7 @@ import {
   type SearchInput,
   type SearchOutput,
 } from '@pcos/contracts';
-import { estimateTokens, fitFederatedResultsToBudget } from '@pcos/index-engine';
+import { estimateTokens, fitFederatedResultsToBudget, type ToolRecommendationSource } from '@pcos/index-engine';
 import { recordGateEvent, recordRecallEvent } from '@pcos/telemetry';
 import { toErrorEnvelope, type McpRuntimeContext } from './context.js';
 
@@ -80,6 +81,26 @@ function invalidSearchOutput(rawArgs: unknown, issues: readonly { path: string; 
   );
 }
 
+function inferActiveRepoId(ctx: McpRuntimeContext): string | undefined {
+  const defaultRoot = ctx.curator.context.defaultRepoRoot;
+  const repoRoots = ctx.curator.context.repoRoots;
+  if (!defaultRoot || !repoRoots) return undefined;
+  const normDef = path.resolve(defaultRoot).toLowerCase();
+  for (const [id, root] of Object.entries(repoRoots)) {
+    const normRoot = path.resolve(root).toLowerCase();
+    if (normDef === normRoot || normDef.startsWith(`${normRoot}${path.sep}`)) return id;
+  }
+  return undefined;
+}
+
+function buildToolSources(ctx: McpRuntimeContext): ToolRecommendationSource[] {
+  return ctx.sandbox.listTools().map((spec) => ({
+    tool_id: spec.id,
+    ...(spec.description !== undefined ? { description: spec.description } : {}),
+    ...(spec.rootDir !== undefined ? { rootDir: spec.rootDir } : {}),
+  }));
+}
+
 /**
  * Execute `pcos_search` with incremental FTS5, asset resolution, token budget, and recall telemetry.
  */
@@ -91,8 +112,12 @@ export async function handlePcosSearch(ctx: McpRuntimeContext, rawArgs: unknown)
   const input: SearchInput = validated.value;
   const started = performance.now();
   try {
+    const inferredRepoId = input.repo_id ?? inferActiveRepoId(ctx);
     const rawOut = await ctx.curator.context.index.search({
       ...input,
+      statuses: input.statuses && input.statuses.length > 0 ? input.statuses : ['active'],
+      ...(inferredRepoId !== undefined ? { repo_id: inferredRepoId } : {}),
+      toolSources: buildToolSources(ctx),
       activeMountIds: ctx.curator.context.index.palace.config.registry.getActiveMountIds(),
       federatedProvider: ctx.federatedProvider,
     });

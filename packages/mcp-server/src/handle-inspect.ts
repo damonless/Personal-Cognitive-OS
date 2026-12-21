@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import {
   formatFreshnessWarningBanner,
   hasVerifiableCodeAnchors,
@@ -10,12 +12,14 @@ import {
   validateMcpToolOutput,
   type AnchorFreshness,
   type CoreFrontmatter,
+  type HydratedDocument,
   type InspectInput,
   type InspectOutput,
   type ResolvedAsset,
   type Sha256,
 } from '@pcos/contracts';
-import { extractMarkdownSections, sliceMarkdownSection } from '@pcos/index-engine';
+import { computePeerGraph, extractMarkdownSections, recommendToolsForQuery, sliceMarkdownSection } from '@pcos/index-engine';
+import { computeSha256, hydrateCoreFrontmatter, splitFrontmatter } from '@pcos/palace-fs';
 import { recordGateEvent, recordRecallEvent } from '@pcos/telemetry';
 import {
   safeQualifiedFallbackId,
@@ -84,6 +88,38 @@ async function verifyAnchorsIfNeeded(
   };
 }
 
+function readVirtualKitDocument(ctx: McpRuntimeContext, mountId: string, relPath: string): HydratedDocument | null {
+  const mRow = ctx.curator.context.index.db.sqlite
+    .prepare('SELECT root_path FROM mounts WHERE mount_id = ?')
+    .get(mountId) as { root_path: string } | undefined;
+  if (!mRow?.root_path) return null;
+  const abs = path.join(mRow.root_path, relPath);
+  if (!fs.existsSync(abs)) return null;
+  const rawBuf = fs.readFileSync(abs);
+  const st = fs.statSync(abs);
+  const { frontmatter: parsedFm, body } = splitFrontmatter(rawBuf.toString('utf8'));
+  const { frontmatter, hydrated } = hydrateCoreFrontmatter(parsedFm, {
+    mountId,
+    relPath,
+    body,
+    mtimeMs: st.mtimeMs,
+    mountVisibility: 'public',
+  });
+  return {
+    doc_key: `${mountId}:${frontmatter.id}`,
+    mount_id: mountId,
+    ring: 'ring-1',
+    rel_path: relPath,
+    zone: relPath.split('/')[0] ?? 'rules',
+    frontmatter,
+    body,
+    sha256: computeSha256(rawBuf),
+    mtime_ms: st.mtimeMs,
+    size_bytes: st.size,
+    hydrated,
+  };
+}
+
 /**
  * Execute `pcos_inspect` with section/line slicing, sha256 verification, asset resolution, and on-demand AST freshness.
  */
@@ -113,7 +149,12 @@ export async function handlePcosInspect(ctx: McpRuntimeContext, rawArgs: unknown
       );
     }
 
-    const doc = ctx.curator.context.index.palace.readDocument(row.mount_id, row.rel_path);
+    const doc = row.mount_id.startsWith('kit-')
+      ? readVirtualKitDocument(ctx, row.mount_id, row.rel_path)
+      : ctx.curator.context.index.palace.readDocument(row.mount_id, row.rel_path);
+    if (!doc) {
+      return buildErrorInspectOutput(safeQualifiedFallbackId(input.id), 'PCOS_ERR_NOT_FOUND', `Document not found: ${input.id}`);
+    }
     const headings = extractMarkdownSections(doc.body).map((s) => s.heading);
 
     if (input.section !== undefined) {
@@ -148,6 +189,20 @@ export async function handlePcosInspect(ctx: McpRuntimeContext, rawArgs: unknown
       hits: [{ doc_key: doc.doc_key, rank: 1 }],
     });
 
+    const toolHits = recommendToolsForQuery(
+      `${doc.frontmatter.title} ${(doc.frontmatter.tags ?? []).join(' ')}`,
+      ctx.sandbox.listTools().map((s) => ({
+        tool_id: s.id,
+        ...(s.description !== undefined ? { description: s.description } : {}),
+        ...(s.rootDir !== undefined ? { rootDir: s.rootDir } : {}),
+      })),
+      [],
+      3
+    ).map((t) => t.tool_id);
+    const peers = computePeerGraph(ctx.curator.context.index.db, doc.doc_key, toolHits);
+    const hasPeers =
+      peers.outbound.length > 0 || peers.inbound.length > 0 || peers.cases.length > 0 || peers.tools.length > 0;
+
     const output: InspectOutput = {
       doc_key: doc.doc_key,
       rel_path: doc.rel_path,
@@ -157,6 +212,7 @@ export async function handlePcosInspect(ctx: McpRuntimeContext, rawArgs: unknown
       sections: headings,
       ...(resolvedAssets !== undefined ? { resolved_assets: resolvedAssets } : {}),
       ...(ast.anchorFreshness !== undefined ? { anchor_freshness: ast.anchorFreshness } : {}),
+      ...(hasPeers ? { peers } : {}),
     };
     return assertValid(validateMcpToolOutput('pcos_inspect', output), 'Invalid InspectOutput');
   } catch (err) {

@@ -14,6 +14,8 @@ import { type HostSyncUndoResult, type SyncResult } from '@pcos/host-sync';
 import {
   GdriveFederatedProvider,
   estimateTokens,
+  projectEnabledKitsIntoDb,
+  resolveAllEdges,
   type FederatedSearchProvider,
 } from '@pcos/index-engine';
 import { getMountSubdirs, parsePcosYaml } from '@pcos/palace-fs';
@@ -105,9 +107,16 @@ export function createMcpRuntimeContext(options: McpServerOptions): McpRuntimeCo
   if (options.kitRoots !== undefined) {
     if (options.kitRoots.length > 0) {
       registerKitsFromRoots(sandbox, options.kitRoots, manifestKits, false);
+      for (const root of options.kitRoots) {
+        projectEnabledKitsIntoDb(curator.context.index.db, { kitsRootDir: root, enabledKits: manifestKits });
+      }
+      resolveAllEdges(curator.context.index.db);
     }
   } else if (manifestKits.some((k) => k.enabled)) {
-    registerKitsFromRoots(sandbox, [resolveBuiltInKitsRoot()], manifestKits, true);
+    const builtInRoot = resolveBuiltInKitsRoot();
+    registerKitsFromRoots(sandbox, [builtInRoot], manifestKits, true);
+    projectEnabledKitsIntoDb(curator.context.index.db, { kitsRootDir: builtInRoot, enabledKits: manifestKits });
+    resolveAllEdges(curator.context.index.db);
   }
   if (options.loadPalaceTools !== false) {
     for (const mount of curator.context.index.palace.config.registry.list()) {

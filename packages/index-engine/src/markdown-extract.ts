@@ -1,4 +1,5 @@
 import type { HydratedDocument } from '@pcos/contracts';
+import { buildCjkIndexAugmentation } from './cjk-tokenizer.js';
 import { splitCompoundIdentifier } from './lexicon.js';
 
 export interface SectionRecord {
@@ -160,5 +161,7 @@ export function buildSearchableTagsText(doc: HydratedDocument): string {
     for (const sub of splitCompoundIdentifier(trimmed)) expanded.add(sub);
   }
   for (const sub of splitCompoundIdentifier(doc.frontmatter.title)) expanded.add(sub);
-  return [...expanded].join(' ');
+  const base = [...expanded].join(' ');
+  const cjkAug = buildCjkIndexAugmentation(`${doc.frontmatter.title} ${doc.frontmatter.summary} ${(doc.frontmatter.tags ?? []).join(' ')}`);
+  return cjkAug ? `${base} ${cjkAug}` : base;
 }

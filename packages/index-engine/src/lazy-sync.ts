@@ -146,7 +146,7 @@ export async function runLazySync(
   const mountRowMap = new Map(mountRows.map((r) => [r.mount_id, r]));
   let hasRemovedMount = false;
   for (const id of mountRowMap.keys()) {
-    if (!activeMountIds.has(id)) {
+    if (!activeMountIds.has(id) && !id.startsWith('kit-')) {
       hasRemovedMount = true;
       break;
     }
