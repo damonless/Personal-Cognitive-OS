@@ -361,4 +361,33 @@ describe('Modular pcos-antigravity-hook', () => {
     const roMsg = 'injectSteps' in roOut && roOut.injectSteps ? roOut.injectSteps.map((s) => s.systemMessage).join('\n') : '';
     assert.equal(roMsg.includes('pcos_propose'), false);
   });
+
+  it('emits conditional reminder only for unstaged raw attachments without pcos_propose', () => {
+    const rawStep = [
+      {
+        step_index: 1,
+        type: 'USER_INPUT',
+        content: 'Check this spec spreadsheet.',
+      },
+      {
+        step_index: 2,
+        type: 'MODEL',
+        tool_calls: [{ name: 'run_command', args: { CommandLine: 'python check.py C:\\data\\documents\\spec.xlsx' } }],
+      },
+    ];
+    const sig = captureTranscriptSignals(rawStep);
+    assert.equal(sig.kind, 'verified_distillation_candidate');
+    assert.equal(sig.reason, 'unstaged_raw_attachment');
+    const injected = composeHookInjection({
+      probe: { palaceRoot: null, incomingDir: null, incomingCount: 0, incomingFiles: [], needsIncrementalSync: false, indexState: 'clean', dirtyMountDirs: [], elapsedMs: 1, withinBudget: true },
+      signals: sig,
+    });
+    assert.match(injected.injectSteps[0]?.systemMessage ?? '', /pcos-catalog stage/);
+
+    const afterPropose = captureTranscriptSignals([
+      ...rawStep,
+      { step_index: 3, type: 'MODEL', tool_calls: [{ name: 'pcos_propose', args: {} }] },
+    ]);
+    assert.equal(afterPropose.kind, 'none');
+  });
 });

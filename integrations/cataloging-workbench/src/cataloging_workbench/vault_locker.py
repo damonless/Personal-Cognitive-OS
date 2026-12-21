@@ -39,17 +39,65 @@ def _yaml_escape(value: str) -> str:
     return value.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n").replace("\r", "\\r").replace("\t", "\\t")
 
 
-def _scan_manifest_identifiers(manifest_text: str) -> tuple[set[str], set[str]]:
+def _scan_manifest_entries(manifest_text: str) -> tuple[set[str], dict[str, tuple[str, str, int]]]:
     ids: set[str] = set()
-    rel_paths: set[str] = set()
+    by_rel: dict[str, tuple[str, str, int]] = {}
+    cur_id = ""
+    cur_rel = ""
+    cur_sha = ""
+    cur_bytes = 0
     for line in manifest_text.splitlines():
         m_id = ASSET_ID_LINE_RE.match(line)
         if m_id:
-            ids.add(m_id.group(1))
+            if cur_rel and cur_id:
+                by_rel[cur_rel] = (cur_id, cur_sha, cur_bytes)
+            cur_id = m_id.group(1)
+            cur_rel = ""
+            cur_sha = ""
+            cur_bytes = 0
+            ids.add(cur_id)
+            continue
         m_rel = REL_PATH_LINE_RE.match(line)
         if m_rel:
-            rel_paths.add(m_rel.group(1))
-    return ids, rel_paths
+            cur_rel = m_rel.group(1)
+        m_sha = re.match(r'^\s+sha256:\s*"?([a-f0-9]{64})"?\s*$', line)
+        if m_sha:
+            cur_sha = m_sha.group(1)
+        m_bytes = re.match(r"^\s+bytes:\s*(\d+)\s*$", line)
+        if m_bytes:
+            cur_bytes = int(m_bytes.group(1))
+    if cur_rel and cur_id:
+        by_rel[cur_rel] = (cur_id, cur_sha, cur_bytes)
+    return ids, by_rel
+
+
+def _resolve_subvault_prefix(assets_root: Path, mount_id: str, palace_root: Path | None) -> str:
+    clean_mount = (mount_id or "ring0").strip()
+    if clean_mount == "ring0":
+        return "00-Personal/" if (assets_root / "00-Personal").is_dir() else ""
+    if palace_root is not None:
+        palace_yaml = palace_root / "palace.yaml"
+        if palace_yaml.is_file():
+            txt = palace_yaml.read_text(encoding="utf-8", errors="replace")
+            pat = re.compile(
+                rf"-\s+id:\s*{re.escape(clean_mount)}\b[\s\S]{{0,500}}?\brel_path:\s*\"?([^\s\"#]+)\"?",
+            )
+            match = pat.search(txt)
+            if match:
+                rel = match.group(1).replace("\\", "/").strip("/")
+                if rel and ((assets_root / rel).is_dir() or (assets_root / "20-Packs").is_dir()):
+                    return f"{rel}/"
+    if (assets_root / "20-Packs" / clean_mount).is_dir() or (assets_root / "20-Packs").is_dir():
+        return f"20-Packs/{clean_mount}/"
+    return ""
+
+
+def _is_inside_intake(src: Path, assets_root: Path) -> bool:
+    try:
+        rel_parts = src.resolve().relative_to(assets_root.resolve()).parts
+    except ValueError:
+        return False
+    return "00-Intake" in rel_parts
 
 
 def derive_asset_id(sha256: str, rel_path: str, existing_ids: set[str] | None = None) -> str:
@@ -108,27 +156,49 @@ def lock_asset(
     dry_run: bool = False,
     source_origin: str = "cataloging-workbench",
     now: datetime | None = None,
+    mount_id: str = "ring0",
+    palace_root: Path | None = None,
 ) -> LockedAssetRecord:
-    """Immutably lock an asset from intake into `${ASSETS_ROOT}/10~60` and manifest.yaml."""
+    """Immutably lock an asset into `${ASSETS_ROOT}` (copying external files, moving intake)."""
     src = Path(source_path)
     root = Path(assets_root)
     if not src.is_file():
         raise FileNotFoundError(f"Source asset not found: {src}")
     target_zone = resolve_target_zone(zone, suggested_zone)
-    rel_path = f"{target_zone}/{src.name}"
-    dest = root / target_zone / src.name
-    manifest_path = root / "manifest.yaml"
-
-    existing_ids: set[str] = set()
-    existing_rels: set[str] = set()
-    if manifest_path.is_file():
-        existing_ids, existing_rels = _scan_manifest_identifiers(manifest_path.read_text(encoding="utf-8"))
-    if dest.exists() or rel_path in existing_rels:
-        raise AssetCollisionError(f"Immutable asset target already exists: {rel_path}")
+    prefix = _resolve_subvault_prefix(root, mount_id, palace_root)
+    manifest_rel = f"{target_zone}/{src.name}"
+    rel_path = f"{prefix}{manifest_rel}"
+    dest = root / Path(rel_path)
+    subvault_manifest = (root / Path(prefix) / "manifest.yaml") if prefix else None
+    use_subvault_manifest = subvault_manifest is not None and subvault_manifest.is_file()
+    manifest_path = subvault_manifest if use_subvault_manifest else (root / "manifest.yaml")
+    entry_rel = manifest_rel if use_subvault_manifest else rel_path
 
     sha256, byte_len = compute_file_sha256_and_size(src)
-    asset_id = derive_asset_id(sha256, rel_path, existing_ids)
+    existing_ids: set[str] = set()
+    existing_by_rel: dict[str, tuple[str, str, int]] = {}
+    if manifest_path.is_file():
+        existing_ids, existing_by_rel = _scan_manifest_entries(manifest_path.read_text(encoding="utf-8"))
+
     ts = (now or datetime.now(timezone.utc)).isoformat(timespec="seconds").replace("+00:00", "Z")
+    prev_entry = existing_by_rel.get(entry_rel) or existing_by_rel.get(rel_path)
+    if dest.exists():
+        dest_sha, dest_bytes = compute_file_sha256_and_size(dest)
+        if dest_sha == sha256 and dest_bytes == byte_len:
+            reuse_id = prev_entry[0] if prev_entry else derive_asset_id(sha256, rel_path, existing_ids)
+            return LockedAssetRecord(
+                asset_id=reuse_id, zone=target_zone, rel_path=rel_path, sha256=sha256,
+                bytes=byte_len, ingested_at=ts, source_origin=source_origin, dry_run=dry_run,
+            )
+        raise AssetCollisionError(f"Immutable asset target already exists: {rel_path}")
+    if prev_entry is not None and prev_entry[1] != sha256:
+        raise AssetCollisionError(f"Immutable asset target already exists: {rel_path}")
+
+    asset_id = prev_entry[0] if prev_entry else derive_asset_id(sha256, rel_path, existing_ids)
+    manifest_record = LockedAssetRecord(
+        asset_id=asset_id, zone=target_zone, rel_path=entry_rel, sha256=sha256,
+        bytes=byte_len, ingested_at=ts, source_origin=source_origin, dry_run=dry_run,
+    )
     record = LockedAssetRecord(
         asset_id=asset_id, zone=target_zone, rel_path=rel_path, sha256=sha256,
         bytes=byte_len, ingested_at=ts, source_origin=source_origin, dry_run=dry_run,
@@ -138,11 +208,15 @@ def lock_asset(
     if not manifest_path.is_file():
         raise FileNotFoundError(f"Assets vault manifest.yaml not found: {manifest_path}")
     dest.parent.mkdir(parents=True, exist_ok=True)
-    shutil.move(str(src), str(dest))
+    if _is_inside_intake(src, root):
+        shutil.move(str(src), str(dest))
+    else:
+        shutil.copy2(str(src), str(dest))
     post_sha, post_bytes = compute_file_sha256_and_size(dest)
     if post_sha != sha256 or post_bytes != byte_len:
-        raise RuntimeError(f"Post-move integrity verification failed for {rel_path}")
-    _append_manifest_entry(manifest_path, record)
+        raise RuntimeError(f"Post-lock integrity verification failed for {rel_path}")
+    if prev_entry is None:
+        _append_manifest_entry(manifest_path, manifest_record)
     return record
 
 

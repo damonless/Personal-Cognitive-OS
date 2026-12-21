@@ -1,6 +1,7 @@
 import {
   PcosError,
   type CoreFrontmatter,
+  type FactLedgerCheck,
   type QualifiedId,
   type Sha256,
   type SourceChannel,
@@ -10,6 +11,7 @@ import { formatMarkdownDocument } from '@pcos/palace-fs';
 import { rollbackFromSnapshot } from '@pcos/telemetry';
 import {
   buildGateContext,
+  countActiveDomainCards,
   normalizePosixRelPath,
   resolveTargetDocument,
   toExistingState,
@@ -27,6 +29,7 @@ export interface CreateDocParams {
   readonly humanConfirmed?: boolean;
   readonly ownerOverride?: boolean;
   readonly contrastiveEvidence?: string;
+  readonly factLedger?: FactLedgerCheck;
 }
 
 export interface UpdateDocParams {
@@ -39,6 +42,7 @@ export interface UpdateDocParams {
   readonly humanConfirmed?: boolean;
   readonly ownerOverride?: boolean;
   readonly contrastiveEvidence?: string;
+  readonly factLedger?: FactLedgerCheck;
 }
 
 export interface SupersedeDocParams {
@@ -53,6 +57,7 @@ export interface SupersedeDocParams {
   readonly humanConfirmed?: boolean;
   readonly ownerOverride?: boolean;
   readonly contrastiveEvidence?: string;
+  readonly factLedger?: FactLedgerCheck;
 }
 
 export async function rollbackSnapshotsSafe(ctx: CuratorContext, snapshotIds: readonly string[]): Promise<void> {
@@ -81,6 +86,9 @@ export async function executeCreate(ctx: CuratorContext, params: CreateDocParams
       ...(params.humanConfirmed !== undefined ? { humanConfirmed: params.humanConfirmed } : {}),
       ...(params.ownerOverride !== undefined ? { ownerOverride: params.ownerOverride } : {}),
       ...(params.contrastiveEvidence !== undefined ? { contrastiveEvidence: params.contrastiveEvidence } : {}),
+      ...(params.factLedger !== undefined
+        ? { factLedger: params.factLedger, existingDomainCardCount: countActiveDomainCards(ctx, mount.id) }
+        : {}),
     })
   );
   assertGatePassed(gateRes);
@@ -126,6 +134,9 @@ export async function executeUpdate(ctx: CuratorContext, params: UpdateDocParams
       humanConfirmed: params.humanConfirmed ?? true,
       ...(params.ownerOverride !== undefined ? { ownerOverride: params.ownerOverride } : {}),
       ...(params.contrastiveEvidence !== undefined ? { contrastiveEvidence: params.contrastiveEvidence } : {}),
+      ...(params.factLedger !== undefined
+        ? { factLedger: params.factLedger, existingDomainCardCount: countActiveDomainCards(ctx, target.mount.id) }
+        : {}),
     })
   );
   assertGatePassed(gateRes);
@@ -206,6 +217,9 @@ export async function executeSupersede(ctx: CuratorContext, params: SupersedeDoc
       humanConfirmed: params.humanConfirmed ?? true,
       ...(params.ownerOverride !== undefined ? { ownerOverride: params.ownerOverride } : {}),
       ...(params.contrastiveEvidence !== undefined ? { contrastiveEvidence: params.contrastiveEvidence } : {}),
+      ...(params.factLedger !== undefined
+        ? { factLedger: params.factLedger, existingDomainCardCount: countActiveDomainCards(ctx, newMount.id) }
+        : {}),
     })
   );
   if (!newGate.verdict.passed) {

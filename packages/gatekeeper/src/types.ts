@@ -1,6 +1,7 @@
 import type {
   AssetPolicy,
   EditableMode,
+  FactLedgerCheck,
   GateContext,
   GateMiddlewareResult,
   GateVerdict,
@@ -46,6 +47,9 @@ export interface GateExecutionContext extends GateContext {
   readonly regex_patterns?: readonly string[];
   readonly allow_network_tools?: boolean;
   readonly skip_snapshot?: boolean;
+  readonly fact_ledger?: FactLedgerCheck;
+  readonly batch_combined_body?: string;
+  readonly existing_domain_card_count?: number;
 }
 
 export interface GateMiddlewareOutput extends GateMiddlewareResult {
@@ -86,6 +90,7 @@ export const DEFAULT_GATE_NAMES = [
   'redos-gate',
   'abstraction-gate',
   'evidence-lock-gate',
+  'fidelity-gate',
   'snapshot-guard',
 ] as const;
 

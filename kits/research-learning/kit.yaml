@@ -28,6 +28,9 @@ workflows:
   - id: systematic-learning
     path: workflows/systematic-learning.md
     summary: Scenario C2 Feynman learning protocol in 60-Learning with promotion to 80-Domains.
+  - id: distill-and-weave
+    path: workflows/distill-and-weave.md
+    summary: Lossless raw-asset staging, Fact Ledger fidelity verification, and atomic peer-card weaving.
 templates:
   - id: exploration-hypothesis-tree
     path: templates/exploration-hypothesis-tree.md

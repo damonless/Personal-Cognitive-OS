@@ -9,16 +9,8 @@ import {
   validateCoreFrontmatter,
   type CoreFrontmatter,
   type DocStatus,
-  type DocType,
-  type EditableMode,
-  type HostId,
-  type HostTarget,
-  type HydratedDocument,
-  type PolicyLevel,
-  type QualifiedId,
-  type Ring,
-  type SourceChannel,
-  type Visibility,
+  type DocType, type EditableMode, type FactLedgerCheck, type HostId, type HostTarget,
+  type HydratedDocument, type PolicyLevel, type QualifiedId, type Ring, type SourceChannel, type Visibility,
 } from '@pcos/contracts';
 import {
   GatePipeline,
@@ -285,6 +277,16 @@ export interface GateContextBuildParams {
   readonly ownerOverride?: boolean;
   readonly contrastiveEvidence?: string;
   readonly skipSnapshot?: boolean;
+  readonly factLedger?: FactLedgerCheck;
+  readonly batchCombinedBody?: string;
+  readonly existingDomainCardCount?: number;
+}
+
+export function countActiveDomainCards(ctx: CuratorContext, mountId: string): number {
+  const row = ctx.index.db.sqlite
+    .prepare("SELECT COUNT(*) AS c FROM documents WHERE mount_id = ? AND effective_ring = 'ring-2' AND status = 'active'")
+    .get(mountId) as { c: number } | undefined;
+  return Number(row?.c ?? 0);
 }
 
 export function buildGateContext(ctx: CuratorContext, params: GateContextBuildParams): GateExecutionContext {
@@ -319,6 +321,9 @@ export function buildGateContext(ctx: CuratorContext, params: GateContextBuildPa
     ...(params.contrastiveEvidence !== undefined ? { contrastive_evidence: params.contrastiveEvidence } : {}),
     ...(ctx.defaultRepoRoot !== undefined ? { workspace_root: ctx.defaultRepoRoot } : {}),
     ...(params.skipSnapshot !== undefined ? { skip_snapshot: params.skipSnapshot } : {}),
+    ...(params.factLedger !== undefined ? { fact_ledger: params.factLedger } : {}),
+    ...(params.batchCombinedBody !== undefined ? { batch_combined_body: params.batchCombinedBody } : {}),
+    ...(params.existingDomainCardCount !== undefined ? { existing_domain_card_count: params.existingDomainCardCount } : {}),
   };
 }
 
@@ -336,28 +341,13 @@ export function normalizePosixRelPath(relPath: string): string {
 
 export function defaultZoneForType(docType: DocType): string {
   const mapping: Readonly<Partial<Record<DocType, string>>> = {
-    atlas: '00-Atlas',
-    inbox: '05-Inbox',
-    preference: '10-Self',
-    principle: '10-Self',
-    exploration: '20-Exploration',
-    prd: '30-Product',
-    'delta-spec': '30-Product',
-    architecture: '40-Architecture',
-    adr: '40-Architecture',
-    research: '50-Research',
-    learning: '60-Learning',
-    'project-state': '70-Projects',
-    memory: '70-Projects',
-    domain: '80-Domains',
-    reference: '80-Domains',
-    moc: '80-Domains',
-    rule: '90-Capabilities',
-    skill: '90-Capabilities',
-    tool: '90-Capabilities',
-    template: '95-Templates',
-    plan: '30-Product',
-    note: '80-Domains',
+    atlas: '00-Atlas', inbox: '05-Inbox', preference: '10-Self', principle: '10-Self',
+    exploration: '20-Exploration', prd: '30-Product', 'delta-spec': '30-Product',
+    architecture: '40-Architecture', adr: '40-Architecture', research: '50-Research',
+    learning: '60-Learning', 'project-state': '70-Projects', memory: '70-Projects',
+    domain: '80-Domains', reference: '80-Domains', moc: '80-Domains',
+    rule: '90-Capabilities', skill: '90-Capabilities', tool: '90-Capabilities',
+    template: '95-Templates', plan: '30-Product', note: '80-Domains',
   };
   return mapping[docType] ?? '80-Domains';
 }
