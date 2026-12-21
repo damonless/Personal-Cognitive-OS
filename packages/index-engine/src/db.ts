@@ -55,6 +55,7 @@ CREATE TABLE IF NOT EXISTS documents (
   sha256 TEXT NOT NULL,
   updated_at TEXT NOT NULL,
   hydrated INTEGER NOT NULL DEFAULT 0,
+  effective_ring TEXT NOT NULL DEFAULT 'ring-2' CHECK(effective_ring IN ('ring-0','ring-1','ring-2','ring-3')),
   UNIQUE(mount_id, rel_path)
 );
 
@@ -71,6 +72,7 @@ CREATE TABLE IF NOT EXISTS edges (
   src_doc_key TEXT NOT NULL REFERENCES documents(doc_key) ON DELETE CASCADE,
   edge_type TEXT NOT NULL CHECK(edge_type IN ('links','caused_by','supersedes')),
   target_ref TEXT NOT NULL,
+  resolved_doc_key TEXT,
   PRIMARY KEY (src_doc_key, edge_type, target_ref)
 );
 
@@ -129,9 +131,19 @@ export class PalaceDb {
       timeout: 5000,
     });
     sqlite.exec(PALACE_DDL);
+    const docCols = sqlite.prepare('PRAGMA table_info(documents)').all() as { name: string }[];
+    if (!docCols.some((c) => c.name === 'effective_ring')) {
+      sqlite.exec("ALTER TABLE documents ADD COLUMN effective_ring TEXT NOT NULL DEFAULT 'ring-2'");
+    }
+    const edgeCols = sqlite.prepare('PRAGMA table_info(edges)').all() as { name: string }[];
+    if (!edgeCols.some((c) => c.name === 'resolved_doc_key')) {
+      sqlite.exec('ALTER TABLE edges ADD COLUMN resolved_doc_key TEXT');
+    }
+    sqlite.exec('CREATE INDEX IF NOT EXISTS idx_docs_eff_ring ON documents(effective_ring, status)');
+    sqlite.exec('CREATE INDEX IF NOT EXISTS idx_edges_resolved ON edges(resolved_doc_key)');
     sqlite
       .prepare('INSERT INTO meta(key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value')
-      .run('schema_version', '1');
+      .run('schema_version', '2');
     return new PalaceDb(dbPath, sqlite);
   }
 

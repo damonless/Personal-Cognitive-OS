@@ -15,12 +15,13 @@ export function classifyStageAMode(ctx: GateExecutionContext): StageAMode {
   const posixRel = ctx.rel_path.replace(/\\/g, '/').replace(/^\/+/, '');
   const zone = (ctx.target_zone || posixRel.split('/')[0] || '').replace(/\/+$/, '');
   const docType = ctx.frontmatter.type;
-  const isKit = Boolean(ctx.is_kit_target) || posixRel.startsWith('kits/') || ctx.ring === 'ring-1';
+  const effRing = ctx.effective_ring ?? ctx.ring;
+  const isKit = Boolean(ctx.is_kit_target) || posixRel.startsWith('kits/') || effRing === 'ring-1';
 
-  if ((ctx.ring === 'ring-0' || ctx.ring === 'ring-1') && ANTI_SPOOF_CAPABILITY_RE.test(posixRel)) {
+  if ((effRing === 'ring-0' || effRing === 'ring-1') && ANTI_SPOOF_CAPABILITY_RE.test(posixRel)) {
     return 'full';
   }
-  if ((ctx.ring === 'ring-2' || ctx.ring === 'ring-3') && !(ctx.is_kit_target || posixRel.startsWith('kits/'))) {
+  if ((effRing === 'ring-2' || effRing === 'ring-3') && !(ctx.is_kit_target || posixRel.startsWith('kits/'))) {
     return 'exempt';
   }
   if (!isKit && (ctx.frontmatter.status === 'inbox' || zone === '05-Inbox' || zone === '70-Projects' || zone === '10-Self')) {

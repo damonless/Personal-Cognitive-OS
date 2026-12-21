@@ -35,6 +35,7 @@ export interface ResolvedMount {
   readonly archive_dir?: string;
   readonly inbox_dir?: string;
   readonly exclude_paths?: readonly string[];
+  readonly ring_routes?: readonly string[];
   readonly child_exclusions?: readonly string[];
   readonly schema_adapter?: SchemaAdapterConfig;
   readonly write_whitelist?: readonly string[];

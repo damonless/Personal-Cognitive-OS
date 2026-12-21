@@ -31,6 +31,7 @@ export type WriteSchemaValidator = (
 
 export interface GateExecutionContext extends GateContext {
   readonly action?: GateAction;
+  readonly effective_ring?: Ring;
   readonly raw_frontmatter?: unknown;
   readonly source_channel?: SourceChannel;
   readonly human_confirmed?: boolean;

@@ -23,6 +23,7 @@ export interface IndexedDocumentRow {
   readonly sha256: string;
   readonly updated_at: string;
   readonly hydrated: number;
+  readonly effective_ring?: string;
 }
 
 export interface IndexedSectionRow {
@@ -38,6 +39,7 @@ export interface IndexedEdgeRow {
   readonly src_doc_key: string;
   readonly edge_type: 'links' | 'caused_by' | 'supersedes';
   readonly target_ref: string;
+  readonly resolved_doc_key?: string | null;
 }
 
 export interface IndexStats {
@@ -76,7 +78,7 @@ export function getSections(db: PalaceDb, docKey: string): IndexedSectionRow[] {
 
 export function getOutboundEdges(db: PalaceDb, docKey: string): IndexedEdgeRow[] {
   return db.sqlite
-    .prepare('SELECT src_doc_key, edge_type, target_ref FROM edges WHERE src_doc_key = ? ORDER BY edge_type ASC, target_ref ASC')
+    .prepare('SELECT src_doc_key, edge_type, target_ref, resolved_doc_key FROM edges WHERE src_doc_key = ? ORDER BY edge_type ASC, target_ref ASC')
     .all(docKey) as unknown as IndexedEdgeRow[];
 }
 
@@ -84,9 +86,9 @@ export function getInboundEdges(db: PalaceDb, docKeyOrId: string): IndexedEdgeRo
   const bare = docKeyOrId.includes(':') ? docKeyOrId.slice(docKeyOrId.indexOf(':') + 1) : docKeyOrId;
   return db.sqlite
     .prepare(
-      'SELECT src_doc_key, edge_type, target_ref FROM edges WHERE target_ref = ? OR target_ref = ? ORDER BY src_doc_key ASC, edge_type ASC, target_ref ASC'
+      'SELECT src_doc_key, edge_type, target_ref, resolved_doc_key FROM edges WHERE resolved_doc_key = ? OR target_ref = ? OR target_ref = ? ORDER BY src_doc_key ASC, edge_type ASC, target_ref ASC'
     )
-    .all(docKeyOrId, bare) as unknown as IndexedEdgeRow[];
+    .all(docKeyOrId, docKeyOrId, bare) as unknown as IndexedEdgeRow[];
 }
 
 export function getIndexStats(db: PalaceDb): IndexStats {

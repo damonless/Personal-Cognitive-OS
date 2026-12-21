@@ -239,6 +239,7 @@ export function buildResolvedMounts(
       visibility: 'personal',
       root_path: ownerRoot.rootPath,
       ...(ownerRoot.relPath ? { rel_path: ownerRoot.relPath } : {}),
+      ...(manifest.ring_routes && manifest.ring_routes.length > 0 ? { ring_routes: manifest.ring_routes } : {}),
     },
   ];
   for (const mount of manifest.mounts) {
@@ -272,6 +273,7 @@ export function buildResolvedMounts(
       ...(mount.archive_dir ? { archive_dir: normalizePortableRelPath(mount.archive_dir) } : {}),
       ...(mount.inbox_dir ? { inbox_dir: normalizePortableRelPath(mount.inbox_dir) } : {}),
       ...(excludePaths && excludePaths.length > 0 ? { exclude_paths: excludePaths } : {}),
+      ...(mount.ring_routes && mount.ring_routes.length > 0 ? { ring_routes: mount.ring_routes } : {}),
       ...(adapter ? { schema_adapter: adapter } : {}),
       ...(mount.write_whitelist ? { write_whitelist: mount.write_whitelist } : {}),
       ...(mount.write_schema_validator ? { write_schema_validator: mount.write_schema_validator } : {}),

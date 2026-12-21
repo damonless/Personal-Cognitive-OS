@@ -1,5 +1,6 @@
+import { fileURLToPath } from 'node:url';
 import { PcosError, type Ring } from '@pcos/contracts';
-import { IndexEngine, sliceMarkdownSection } from '@pcos/index-engine';
+import { IndexEngine, projectEnabledKitsIntoDb, resolveAllEdges, sliceMarkdownSection } from '@pcos/index-engine';
 import { getBoolFlag, getListFlag, getStringFlag, resolvePalaceRoot, type ParsedCliArgs } from '../args.js';
 import { CLI_EXIT_CODES, formatAsciiTable, type CliCommandOutcome } from '../output.js';
 
@@ -13,6 +14,14 @@ export async function runIndexCommand(args: ParsedCliArgs, cwd: string): Promise
   const engine = IndexEngine.open(palaceRoot, { enableWatcher: false });
   try {
     const res = rebuild ? await engine.rebuild() : await engine.sync({ fullScan });
+    if (rebuild) {
+      const builtInKits = fileURLToPath(new URL('../../../../kits', import.meta.url));
+      projectEnabledKitsIntoDb(engine.db, {
+        kitsRootDir: builtInKits,
+        enabledKits: engine.palace.config.manifest.kits ?? [],
+      });
+      resolveAllEdges(engine.db);
+    }
     const stats = engine.stats();
     return {
       ok: true,
@@ -47,6 +56,7 @@ export async function runSearchCommand(args: ParsedCliArgs, cwd: string): Promis
   const rings = getListFlag(args.flags, 'ring', 'rings') as Ring[];
   const types = getListFlag(args.flags, 'type', 'types');
   const mounts = getListFlag(args.flags, 'mount', 'mounts');
+  const repoId = getStringFlag(args.flags, 'repo-id', 'repo');
   const includeFederated = getBoolFlag(args.flags, 'federated', 'include-federated');
   const limitRaw = Number.parseInt(getStringFlag(args.flags, 'limit') ?? '10', 10);
   const limit = Number.isFinite(limitRaw) && limitRaw >= 1 && limitRaw <= 50 ? limitRaw : 10;
@@ -61,6 +71,7 @@ export async function runSearchCommand(args: ParsedCliArgs, cwd: string): Promis
       ...(rings.length > 0 ? { rings } : {}),
       ...(types.length > 0 ? { types } : {}),
       ...(mounts.length > 0 ? { mounts } : {}),
+      ...(repoId ? { repo_id: repoId } : {}),
       ...(includeFederated ? { include_federated: true } : {}),
       limit,
     });

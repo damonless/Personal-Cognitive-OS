@@ -197,6 +197,10 @@ export {
   type ResolvedMount,
 } from './manifest-loader.js';
 export {
+  deriveEffectiveRing,
+  type RingDeriveInput,
+} from './ring-deriver.js';
+export {
   assertDisjointMountTopology,
   assertUniqueMountIds,
   assertUniqueRepoIdClaims,

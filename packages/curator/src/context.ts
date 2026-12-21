@@ -28,13 +28,7 @@ import {
 } from '@pcos/gatekeeper';
 import { HostAdapterRegistry, registerDefaultHostAdapters } from '@pcos/host-sync';
 import { IndexEngine } from '@pcos/index-engine';
-import {
-  computeSha256,
-  deriveZone,
-  resolveContainedPath,
-  splitFrontmatter,
-  type ResolvedMount,
-} from '@pcos/palace-fs';
+import { computeSha256, deriveEffectiveRing, deriveZone, resolveContainedPath, splitFrontmatter, type ResolvedMount } from '@pcos/palace-fs';
 import { TelemetryDb } from '@pcos/telemetry';
 import type { CuratorContext, CuratorEngineOptions, ResolvedDocumentTarget } from './types.js';
 
@@ -301,6 +295,12 @@ export function buildGateContext(ctx: CuratorContext, params: GateContextBuildPa
     doc_key: `${params.mount.id}:${params.frontmatter.id}`,
     mount_id: params.mount.id,
     ring: params.mount.ring,
+    effective_ring: deriveEffectiveRing({
+      mountId: params.mount.id, mountRing: params.mount.ring, mountVisibility: params.mount.visibility,
+      relPath: posixRelPath, docType: params.frontmatter.type,
+      ...(params.mount.ring_routes ? { ringRoutes: params.mount.ring_routes } : {}),
+      ...(params.mount.projects_dir ? { projectsDir: params.mount.projects_dir } : {}),
+    }),
     rel_path: posixRelPath,
     target_zone: deriveZone(posixRelPath),
     visibility: params.frontmatter.visibility ?? params.mount.visibility,

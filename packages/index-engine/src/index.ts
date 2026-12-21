@@ -214,5 +214,22 @@ export {
   type IndexedEdgeRow,
   type IndexedSectionRow,
 } from './graph.js';
+export {
+  computePeerGraph,
+  resolveAllEdges,
+} from './edge-resolver.js';
+export {
+  projectEnabledKitsIntoDb,
+  type KitProjectionSpec,
+} from './kit-projector.js';
+export {
+  buildCjkIndexAugmentation,
+  expandCjkBigramTokens,
+  extractQueryCoverageUnits,
+} from './cjk-tokenizer.js';
+export {
+  recommendToolsForQuery,
+  type ToolRecommendationSource,
+} from './tool-recommender.js';
 export type { DirtyPathHint, LazySyncOptions, LazySyncResult, SyncSkippedError } from './lazy-sync.js';
 export { listDocKeysForMount, purgeMount } from './sync-store.js';
