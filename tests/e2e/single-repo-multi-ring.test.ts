@@ -456,7 +456,7 @@ test('Scenario 2: Pack preference isolation (pref-employer-tracker never leaks i
     { palaceRoot: fx.palaceDir, includeL0Overview: true, statePath: hookStatePath }
   );
   assert.ok('injectSteps' in hookOut && hookOut.injectSteps && hookOut.injectSteps.length > 0);
-  const injected = hookOut.injectSteps.map((s) => s.ephemeralMessage).join('\n');
+  const injected = hookOut.injectSteps.map((s) => s.systemMessage).join('\n');
   assert.ok(injected.includes('ring0:pref-ring0-style'));
   assert.equal(injected.includes('pref-employer-tracker'), false);
   assert.equal(injected.includes('work-pack'), false);

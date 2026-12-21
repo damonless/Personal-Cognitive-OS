@@ -35,6 +35,7 @@ export function isExcludedPath(relPosix: string, hasAdapter: boolean, extra: rea
   const isWin = process.platform === 'win32';
   if (matchesPrefix(norm, '05-Inbox/incoming', isWin)) return true;
   if (matchesPrefix(norm, '95-Templates', isWin)) return true;
+  if (matchesPrefix(norm, 'templates', isWin)) return true;
   if (hasAdapter && matchesPrefix(norm, '90-Templates', isWin)) return true;
   return extra.some((rawPrefix) => matchesPrefix(norm, normalizeExcludedPrefix(rawPrefix), isWin));
 }

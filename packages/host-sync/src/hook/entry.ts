@@ -25,7 +25,7 @@ export interface HookRuntimeOptions {
 
 export type HookOutputPayload =
   | { readonly decision: 'allow' }
-  | { readonly injectSteps?: readonly { readonly ephemeralMessage: string }[] };
+  | { readonly injectSteps?: readonly { readonly systemMessage: string }[] };
 
 function isBoundaryDir(dirPath: string): boolean {
   const norm = path.resolve(dirPath).toLowerCase();
@@ -151,10 +151,19 @@ export async function handleHookInvocation(
     const probe = await probePalaceLazy(palaceRoot);
     const transcriptPath = String(payload['transcriptPath'] ?? payload['transcript_path'] ?? '').trim();
     const steps = readTranscriptTailSteps(transcriptPath);
-    const signals = captureTranscriptSignals(steps, convState);
-    if (signals.latestUserStepIndex > convState.lastObservedUserStep) {
-      convState.lastObservedUserStep = signals.latestUserStepIndex;
+    const rawSignals = captureTranscriptSignals(steps, convState);
+    if (rawSignals.latestUserStepIndex > convState.lastObservedUserStep) {
+      convState.lastObservedUserStep = rawSignals.latestUserStepIndex;
       convState.turnReminderCount = 0;
+    }
+    const isReadOnlySubagent =
+      payload['readOnly'] === true ||
+      /research|audit|readonly|read-only/i.test(String(payload['subagentRole'] ?? payload['role'] ?? ''));
+    const signals = isReadOnlySubagent ? { ...rawSignals, shouldInject: false } : rawSignals;
+    const invocationNum = typeof payload['invocationNum'] === 'number' ? payload['invocationNum'] : undefined;
+    if (invocationNum !== undefined && invocationNum > 0 && !signals.shouldInject) {
+      saveHookConvState(statePath, conversationId, convState);
+      return {};
     }
 
     const activeMountIds = resolvePayloadActiveMountIds(payload, options);
@@ -169,8 +178,17 @@ export async function handleHookInvocation(
         : null,
       notifyDirtyIndex: options?.notifyDirtyIndex ?? false,
     });
-    if (composed.injectSteps.length > 0 && signals.shouldInject) {
-      convState.lastRemindedStep = signals.latestStepIndex;
+    const inboxAlreadyReminded =
+      !signals.shouldInject &&
+      convState.turnReminderCount > 0 &&
+      signals.latestUserStepIndex >= 0 &&
+      convState.lastRemindedStep >= signals.latestUserStepIndex;
+    if (inboxAlreadyReminded) {
+      saveHookConvState(statePath, conversationId, convState);
+      return {};
+    }
+    if (composed.injectSteps.length > 0) {
+      convState.lastRemindedStep = Math.max(signals.latestStepIndex, signals.latestUserStepIndex);
       convState.turnReminderCount += 1;
     }
     saveHookConvState(statePath, conversationId, convState);

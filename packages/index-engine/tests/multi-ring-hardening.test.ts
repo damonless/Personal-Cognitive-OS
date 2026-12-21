@@ -16,7 +16,7 @@ import {
 import { PalaceFs, stringifyPcosYaml } from '@pcos/palace-fs';
 import { buildDirtyDiffPlan, isExcludedPath } from '../dist/cold-sync.js';
 import { attachMountWatcher, runLazySync, type MountWatchState } from '../dist/lazy-sync.js';
-import { commitMountPlan, loadExistingDirs, loadExistingDocs } from '../dist/sync-store.js';
+import { commitMountPlan, loadExistingDirs, loadExistingDocs, loadExistingDocsForDirs } from '../dist/sync-store.js';
 
 const tempDirs: string[] = [];
 
@@ -466,6 +466,25 @@ describe('PLAN-0004 Batch 1B: Index Engine Hardening', () => {
       assert.equal(getDocument(engine.db, 'pack-only')?.doc_key, 'pack-b:pack-only');
       // ring0 intact
       assert.ok(getDocument(engine.db, 'ring0:shared-ref'));
+    } finally {
+      engine.close();
+    }
+  });
+
+  it('excludes templates/ by default and avoids empty SQL AND () on >200 dirty files (DEF-010)', async () => {
+    assert.equal(isExcludedPath('templates/tpl-note.md', false, []), true);
+    assert.equal(isExcludedPath('templates/sub/tpl.md', true, []), true);
+
+    const tmp = mkTmp('pcos-def010-');
+    const palaceDir = path.join(tmp, 'palace');
+    writePalaceConfig(palaceDir, [], {});
+    writeMd(path.join(palaceDir, '80-Domains', 'sample.md'), 'sample-doc', 'Sample Doc');
+    const engine = IndexEngine.open(palaceDir, { enableWatcher: false });
+    try {
+      await engine.sync();
+      const manyFiles = new Set(Array.from({ length: 205 }, (_, i) => `80-Domains/doc-${i}.md`));
+      const loaded = loadExistingDocsForDirs(engine.db, 'ring0', manyFiles, new Set());
+      assert.equal(loaded.has('80-Domains/sample.md'), true);
     } finally {
       engine.close();
     }

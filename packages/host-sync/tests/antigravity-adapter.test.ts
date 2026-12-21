@@ -159,4 +159,23 @@ describe('AntigravityAdapter & HostAdapterRegistry', () => {
     assert.ok(res.block.startsWith(PCOS_MARKER_BEGIN));
     assert.ok(res.block.trimEnd().endsWith(PCOS_MARKER_END));
   });
+
+  it('enforces default 1500-token budget cap on AntigravityAdapter (DEF-009)', async () => {
+    const homeDir = makeTempDir('pcos-agy-cap-');
+    const targetPath = path.join(homeDir, '.gemini', 'GEMINI.md');
+    fs.mkdirSync(path.dirname(targetPath), { recursive: true });
+    const adapter = new AntigravityAdapter({ homeDir });
+    const bigCards: PreferenceCard[] = Array.from({ length: 12 }, (_, idx) => ({
+      doc_key: `ring0:pref-${idx}`,
+      title: `Preference ${idx}`,
+      summary: `Summary rule item ${idx} for token budget testing.`,
+      body: 'Detailed verbose policy text repeated to exceed 1500 tokens. '.repeat(25),
+      policy_level: idx === 0 ? 'hard-invariant' : 'default-preference',
+      sha256: String(idx).padStart(64, '0'),
+    }));
+    const syncRes = await adapter.syncPreferencesWithUndo(bigCards, adapter.resolveDefaultTarget(homeDir));
+    assert.equal(syncRes.changed, true);
+    assert.equal(syncRes.truncated, true);
+    assert.ok((syncRes.token_estimate ?? 9999) <= 1500, `Expected <=1500t, got ${syncRes.token_estimate}`);
+  });
 });

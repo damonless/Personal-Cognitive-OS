@@ -330,7 +330,11 @@ export class ToolSandbox {
     if (res.timedOut) {
       this.recordAudit(spec.id, 'block', 'PCOS_ERR_SANDBOX_TIMEOUT', { timeout_ms: timeoutMs });
     } else if (res.stdoutTruncated) {
-      this.recordAudit(spec.id, 'warn', 'STDOUT_TRUNCATED');
+      this.recordAudit(spec.id, 'warn', 'STDOUT_TRUNCATED', { exit_code: res.exitCode, duration_ms: res.durationMs });
+    } else if (res.exitCode !== 0) {
+      this.recordAudit(spec.id, 'warn', 'SANDBOX_NONZERO_EXIT', { exit_code: res.exitCode, duration_ms: res.durationMs });
+    } else {
+      this.recordAudit(spec.id, 'pass', 'SANDBOX_OK', { exit_code: res.exitCode, duration_ms: res.durationMs });
     }
     return formatProcessRunOutput(spec.id, timeoutMs, res);
   }

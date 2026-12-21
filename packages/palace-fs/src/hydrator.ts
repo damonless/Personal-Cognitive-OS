@@ -19,6 +19,7 @@ import {
   type Visibility,
 } from '@pcos/contracts';
 import { computeSha256 } from './atomic-io.js';
+import { extractNativeUpdated, mergeNativeAdapterFields } from './adapter-passthrough.js';
 
 export interface HydrateContext {
   readonly mountId: string;
@@ -311,10 +312,12 @@ export function applySchemaAdapter(
     ? (mappedStatus as DocStatus)
     : (adapter.status_default ?? 'active');
 
-  let updated: string | undefined;
-  for (const uf of adapter.updated_fields ?? ['updated']) {
-    updated = normalizeIsoDate(raw[uf]);
-    if (updated) break;
+  let updated: string | undefined = extractNativeUpdated(raw);
+  if (!updated) {
+    for (const uf of adapter.updated_fields ?? ['updated']) {
+      updated = normalizeIsoDate(raw[uf]);
+      if (updated) break;
+    }
   }
   updated ??= adapter.updated_fallback === 'now_iso' ? new Date().toISOString() : new Date(ctx.mtimeMs).toISOString();
 
@@ -372,8 +375,7 @@ export function applySchemaAdapter(
     ...(policyLevel ? { policy_level: policyLevel } : {}),
     ...(tags ? { tags } : {}),
     ...(supersedes ? { supersedes } : {}),
-    ...(assetRefs.length > 0 ? { asset_refs: assetRefs } : {}),
-    ...(Object.keys(extBucket).length > 0 ? { ext: { [extKey]: extBucket } } : {}),
   };
+  mergeNativeAdapterFields(raw, projected, assetRefs, extKey, extBucket);
   return assertValid(validateCoreFrontmatter(projected), `SchemaAdapter projection invalid for ${ctx.relPath}`);
 }

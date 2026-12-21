@@ -29,7 +29,7 @@ export interface HookComposeInput {
 }
 
 export interface HookInjectionResult {
-  readonly injectSteps: readonly { readonly ephemeralMessage: string }[];
+  readonly injectSteps: readonly { readonly systemMessage: string }[];
   readonly totalTokens: number;
   readonly l0Tokens: number;
   readonly l1Tokens: number;
@@ -196,7 +196,7 @@ export function composeHookInjection(input: HookComposeInput): HookInjectionResu
     message = message.slice(0, message.lastIndexOf('\n'));
   }
   return {
-    injectSteps: [{ ephemeralMessage: message }],
+    injectSteps: [{ systemMessage: message }],
     totalTokens: estimateHookTokens(message),
     l0Tokens,
     l1Tokens: l1Bounded.tokens,

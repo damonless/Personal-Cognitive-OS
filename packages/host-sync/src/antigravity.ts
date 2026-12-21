@@ -6,6 +6,8 @@ import {
   type BaseHostAdapterOptions,
 } from './marker-host-adapter.js';
 
+export const ANTIGRAVITY_DEFAULT_MAX_TOKENS = 1500;
+
 export type AntigravityAdapterOptions = BaseHostAdapterOptions;
 
 /**
@@ -15,7 +17,13 @@ export class AntigravityAdapter extends MarkerFileHostAdapter {
   readonly hostId = 'antigravity' as const;
 
   constructor(options?: AntigravityAdapterOptions) {
-    super(options, 'antigravity-profile');
+    super(
+      {
+        ...options,
+        maxTokens: options?.maxTokens ?? ANTIGRAVITY_DEFAULT_MAX_TOKENS,
+      },
+      'antigravity-profile'
+    );
   }
 
   resolveDefaultTarget(homeDir?: string): HostTarget {

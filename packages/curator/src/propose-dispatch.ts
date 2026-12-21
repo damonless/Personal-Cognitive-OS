@@ -69,13 +69,14 @@ async function proposeUpdate(
   contrastiveEvidence?: string
 ): Promise<ProposeOutput> {
   const existing = await resolveTargetDocument(ctx, input.target_id!);
+  const nextRawFm = input.source_channel === 'ai_distilled' ? { ...rawFm, status: 'inbox' } : rawFm;
   const { frontmatter, rawMap } = buildCoreFrontmatter(
-    { ...(existing.doc.frontmatter as unknown as Record<string, unknown>), ...rawFm, id: existing.doc.frontmatter.id },
+    { ...(existing.doc.frontmatter as unknown as Record<string, unknown>), ...nextRawFm, id: existing.doc.frontmatter.id },
     {
       id: docId,
       type: existing.doc.frontmatter.type,
       title: existing.doc.frontmatter.title,
-      status: existing.doc.frontmatter.status,
+      status: input.source_channel === 'ai_distilled' ? 'inbox' : existing.doc.frontmatter.status,
       updated: nowDate,
       summary: existing.doc.frontmatter.summary,
     }
@@ -108,7 +109,7 @@ async function proposeUpdate(
     rawFrontmatter: rawMap,
     body: input.body ?? existing.doc.body,
     sourceChannel: input.source_channel,
-    humanConfirmed: true,
+    humanConfirmed: input.source_channel !== 'ai_distilled' || input.auto_confirm === true,
     ...(input.owner_override !== undefined ? { ownerOverride: input.owner_override } : {}),
     ...(contrastiveEvidence !== undefined ? { contrastiveEvidence } : {}),
   });
@@ -148,8 +149,9 @@ async function proposeSupersede(
     ...(projectSlug !== undefined ? { project_slug: projectSlug } : {}),
     auto_confirm: true,
   });
+  const nextRawFm = input.source_channel === 'ai_distilled' ? { ...rawFm, status: 'inbox' } : rawFm;
   const fallbackTitle = makeFallbackTitle(body, docId);
-  const { frontmatter, rawMap } = buildCoreFrontmatter(rawFm, {
+  const { frontmatter, rawMap } = buildCoreFrontmatter(nextRawFm, {
     id: docId,
     type: oldTarget.doc.frontmatter.type,
     title: fallbackTitle,
@@ -169,7 +171,7 @@ async function proposeSupersede(
     supersedesId: oldTarget.doc.doc_key,
     expectedSha256: input.expected_sha256!,
     sourceChannel: input.source_channel,
-    humanConfirmed: true,
+    humanConfirmed: input.source_channel !== 'ai_distilled' || input.auto_confirm === true,
     ...(input.owner_override !== undefined ? { ownerOverride: input.owner_override } : {}),
     ...(contrastiveEvidence !== undefined ? { contrastiveEvidence } : {}),
   });
@@ -222,7 +224,8 @@ async function proposeCreate(ctx: CuratorContext, input: ProposeInput): Promise<
           ? 'inbox'
           : 'research';
   const fallbackTitle = makeFallbackTitle(body, docId);
-  const { frontmatter, rawMap } = buildCoreFrontmatter(rawFm, {
+  const createRawFm = input.source_channel === 'ai_distilled' ? { ...rawFm, status: 'inbox' } : rawFm;
+  const { frontmatter, rawMap } = buildCoreFrontmatter(createRawFm, {
     id: docId,
     type: defaultType,
     title: fallbackTitle,

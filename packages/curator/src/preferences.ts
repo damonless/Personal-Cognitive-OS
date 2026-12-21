@@ -90,7 +90,7 @@ export function toPreferenceCards(docs: readonly HydratedDocument[]): Preference
 
 export async function syncPreferencesToHosts(ctx: CuratorContext): Promise<number> {
   if (ctx.hostTargets.length === 0) return 0;
-  const cards = toPreferenceCards(listActivePreferenceDocs(ctx));
+  const cards = toPreferenceCards(listEffectivePreferenceDocs(ctx, ['ring0']));
   const buckets = new Map<string, typeof ctx.hostTargets[number][]>();
   for (const target of ctx.hostTargets) {
     if (!ctx.hostRegistry.has(target.host_id)) continue;
