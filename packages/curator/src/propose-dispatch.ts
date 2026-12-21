@@ -11,19 +11,14 @@ import {
 import { assertGatePassed } from '@pcos/gatekeeper';
 import { extractFirstCodeAnchorRepoId, resolveMountForPropose } from '@pcos/palace-fs';
 import {
-  buildCoreFrontmatter,
-  buildGateContext,
-  extractBareId,
-  makeFallbackSummary,
-  makeFallbackTitle,
-  resolveTargetDocument,
-  sanitizeSlugId,
-  todayIsoDate,
+  buildCoreFrontmatter, buildGateContext, countActiveDomainCards, extractBareId,
+  makeFallbackSummary, makeFallbackTitle, resolveTargetDocument, sanitizeSlugId, todayIsoDate,
 } from './context.js';
 import { executeCreate, executeSupersede, executeUpdate } from './evolution.js';
 import { probeIngest, routeAuthority } from './librarian.js';
 import { detectPreferenceConflicts } from './pref-conflict.js';
 import { syncPreferencesToHosts, writePreferenceCard } from './preferences.js';
+import { proposeBatch } from './propose-batch.js';
 import type { CuratorContext } from './types.js';
 
 function readExtString(fm: Record<string, unknown> | undefined, ns: string, key: string): string | undefined {
@@ -44,7 +39,9 @@ function rejectedPropose(err: PcosError, warnings: readonly string[] = []): Prop
         ? 'redos-gate'
         : err.code === 'PCOS_ERR_CONFIDENTIALITY_BLOCK'
           ? 'confidentiality-gate'
-          : 'mount-authority-gate';
+          : err.message.startsWith('fidelity-gate')
+            ? 'fidelity-gate'
+            : 'mount-authority-gate';
   return {
     status: 'rejected',
     gate_verdict: { passed: false, blocked_by: [gateName], warnings },
@@ -112,6 +109,7 @@ async function proposeUpdate(
     humanConfirmed: input.source_channel !== 'ai_distilled' || input.auto_confirm === true,
     ...(input.owner_override !== undefined ? { ownerOverride: input.owner_override } : {}),
     ...(contrastiveEvidence !== undefined ? { contrastiveEvidence } : {}),
+    ...(input.fact_ledger !== undefined ? { factLedger: input.fact_ledger } : {}),
   });
   return {
     status: 'applied',
@@ -174,6 +172,7 @@ async function proposeSupersede(
     humanConfirmed: input.source_channel !== 'ai_distilled' || input.auto_confirm === true,
     ...(input.owner_override !== undefined ? { ownerOverride: input.owner_override } : {}),
     ...(contrastiveEvidence !== undefined ? { contrastiveEvidence } : {}),
+    ...(input.fact_ledger !== undefined ? { factLedger: input.fact_ledger } : {}),
   });
   if (input.source_channel === 'explicit_preference' && route.target_mount === 'ring0') {
     await syncPreferencesToHosts(ctx);
@@ -298,6 +297,7 @@ async function proposeCreate(ctx: CuratorContext, input: ProposeInput): Promise<
         sourceChannel: 'human_fed',
         humanConfirmed: false,
         ...(input.owner_override !== undefined ? { ownerOverride: input.owner_override } : {}),
+        ...(input.fact_ledger ? { factLedger: input.fact_ledger, existingDomainCardCount: countActiveDomainCards(ctx, mount.id) } : {}),
         skipSnapshot: true,
       })
     );
@@ -320,6 +320,7 @@ async function proposeCreate(ctx: CuratorContext, input: ProposeInput): Promise<
     humanConfirmed: input.auto_confirm === true || input.source_channel !== 'human_fed',
     ...(input.owner_override !== undefined ? { ownerOverride: input.owner_override } : {}),
     ...(contrastiveEvidence !== undefined ? { contrastiveEvidence } : {}),
+    ...(input.fact_ledger !== undefined ? { factLedger: input.fact_ledger } : {}),
   });
 
   return {
@@ -340,6 +341,9 @@ export async function dispatchPropose(ctx: CuratorContext, input: ProposeInput):
   }
   try {
     const valid = check.value;
+    if (valid.operations && valid.operations.length > 0) {
+      return await proposeBatch(ctx, valid);
+    }
     const body = valid.body ?? '';
     const rawFm = { ...(valid.frontmatter ?? {}) };
     const docId = resolveDocIdForPropose(valid, body);

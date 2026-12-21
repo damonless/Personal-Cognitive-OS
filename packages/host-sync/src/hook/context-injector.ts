@@ -152,6 +152,9 @@ function buildSignalInstruction(signals: CapturedSignalReport): string | null {
     return 'Ambiguous preference signal detected: ask user for confirmation before modifying 10-Self.';
   }
   if (signals.kind === 'verified_distillation_candidate') {
+    if (signals.reason === 'unstaged_raw_attachment') {
+      return 'Raw attachment inspected without distillation: run pcos-catalog stage + pcos_propose(operations, fact_ledger) if durable domain essence applies.';
+    }
     return `Distillation candidate (${signals.reason}): review and capture via pcos_propose after verification.`;
   }
   return null;

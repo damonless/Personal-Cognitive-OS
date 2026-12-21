@@ -62,6 +62,8 @@ const FACTUAL_CORRECTION_RE =
 
 const CMD_ERROR_RE =
   /(?:Command exited with code [1-9]|Traceback \(most recent call last\)|SyntaxError:|TypeError:|Error:)/i;
+const RAW_ATTACHMENT_RE =
+  /(?:[\\/](?:\.user_uploaded|documents|00-intake)[\\/][^\s"'`]*\.(?:xlsx|xlsm|xls|pdf|docx|pptx|schdoc))\b/i;
 
 const EDIT_TOOLS = new Set(['edit_file', 'write_file', 'write_to_file', 'replace_file_content', 'multi_replace_file_content']);
 const PCOS_WRITE_TOOLS = new Set(['pcos_propose', 'pcos_curate', 'evo_propose', 'evo_compact']);
@@ -214,6 +216,7 @@ interface StepScanSummary {
   readonly lastProposeStep: number;
   readonly editCount: number;
   readonly hasErrorRecovery: boolean;
+  readonly hasUnstagedAttachment: boolean;
 }
 
 function scanTranscriptSteps(steps: readonly TranscriptStep[]): StepScanSummary {
@@ -226,6 +229,7 @@ function scanTranscriptSteps(steps: readonly TranscriptStep[]): StepScanSummary 
   let editCount = 0;
   let hasUnrecoveredErr = false;
   let hasErrorRecovery = false;
+  let hasUnstagedAttachment = false;
 
   for (let i = 0; i < steps.length; i += 1) {
     const step = steps[i];
@@ -249,9 +253,15 @@ function scanTranscriptSteps(steps: readonly TranscriptStep[]): StepScanSummary 
         editCount = 0;
         hasUnrecoveredErr = false;
         hasErrorRecovery = false;
+        hasUnstagedAttachment = false;
       } else if (EDIT_TOOLS.has(name) || EDIT_TOOLS.has(innerName)) {
         editCount += 1;
+      } else if (name === 'read_file' || innerName === 'read_file') {
+        const rawPath = normalizeTranscriptString(args['Path'] ?? args['path'] ?? tc['arguments']);
+        if (RAW_ATTACHMENT_RE.test(rawPath)) hasUnstagedAttachment = true;
       } else if (name === 'run_command' || innerName === 'run_command') {
+        const cmd = normalizeTranscriptString(args['CommandLine'] ?? args['command']);
+        if (RAW_ATTACHMENT_RE.test(cmd)) hasUnstagedAttachment = true;
         const out = normalizeTranscriptString(tc['output'] ?? tc['result'] ?? step.output);
         const failed = tc['status'] === 'ERROR' || (typeof tc['exit_code'] === 'number' && tc['exit_code'] !== 0) || CMD_ERROR_RE.test(out);
         if (failed) hasUnrecoveredErr = true;
@@ -270,6 +280,7 @@ function scanTranscriptSteps(steps: readonly TranscriptStep[]): StepScanSummary 
     lastProposeStep,
     editCount,
     hasErrorRecovery,
+    hasUnstagedAttachment,
   };
 }
 
@@ -293,6 +304,9 @@ export function captureTranscriptSignals(
   } else if ((userSignal.kind === 'verified_distillation_candidate' && scan.userHadPriorModel) || scan.hasErrorRecovery || scan.editCount >= 4) {
     kind = 'verified_distillation_candidate';
     reason = userSignal.kind === 'verified_distillation_candidate' ? 'factual_correction' : scan.hasErrorRecovery ? 'error_recovery' : 'unproposed_edits';
+  } else if (scan.hasUnstagedAttachment && scan.lastProposeStep === -1) {
+    kind = 'verified_distillation_candidate';
+    reason = 'unstaged_raw_attachment';
   }
 
   const underCap = convState.turnReminderCount < MAX_HOOK_REMINDERS_PER_TURN;

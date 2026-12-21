@@ -19,6 +19,7 @@ export { createSecuritySecretsGate } from './gates/security-secrets-gate.js';
 export { createRedosGate } from './gates/redos-gate.js';
 export { createAbstractionGate } from './gates/abstraction-gate.js';
 export { createEvidenceLockGate } from './gates/evidence-lock-gate.js';
+export { createFidelityGate } from './gates/fidelity-gate.js';
 export { createSnapshotGuard } from './gates/snapshot-guard.js';
 
 export {

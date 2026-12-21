@@ -14,6 +14,7 @@ from .extractors import extract_document
 from .ingest_bridge import run_pcos_ingest
 from .intake_scanner import scan_intake
 from .models import LOCKABLE_ZONES, CatalogOutcome
+from .stage_probe import stage_raw_file
 from .vault_locker import link_palace_doc_id, lock_asset
 
 
@@ -35,13 +36,17 @@ def _write_or_temp_draft(markdown: str, draft_out: Path | None) -> tuple[Path, b
 
 def catalog_single_file(
     source_path: Path, assets_root: Path, palace_root: Path, *,
+    mount_id: str = "ring0",
     zone: str | None = None, doc_type: str | None = None, visibility: str = "personal",
     tags: tuple[str, ...] = (), draft_out: Path | None = None, pcos_cmd: str | None = None,
     dry_run: bool = False, auto: bool = False,
 ) -> CatalogOutcome:
     """Run end-to-end extract -> lock -> draft card -> pcos ingest pipeline."""
     extraction = extract_document(source_path)
-    asset = lock_asset(source_path, assets_root, zone=zone, suggested_zone=extraction.suggested_zone, dry_run=dry_run)
+    asset = lock_asset(
+        source_path, assets_root, zone=zone, suggested_zone=extraction.suggested_zone,
+        dry_run=dry_run, mount_id=mount_id, palace_root=palace_root,
+    )
     card = build_draft_card(extraction, asset, doc_type=doc_type, visibility=visibility, tags=tags)
     if dry_run:
         return CatalogOutcome(asset=asset, extraction=extraction, card=card, ingest=None, draft_path=draft_out)
@@ -96,7 +101,7 @@ def _handle_catalog(args: argparse.Namespace) -> int:
     targets = [i.path for i in scan_intake(assets_root).accepted] if args.all_intake else [Path(args.file)]
     outcomes = [
         catalog_single_file(
-            t, assets_root, palace_root, zone=args.zone, doc_type=args.doc_type,
+            t, assets_root, palace_root, mount_id=args.mount, zone=args.zone, doc_type=args.doc_type,
             visibility=args.visibility, tags=tags, draft_out=Path(args.draft_out) if args.draft_out else None,
             pcos_cmd=args.pcos_cmd, dry_run=args.dry_run, auto=args.auto,
         )
@@ -114,6 +119,20 @@ def _handle_catalog(args: argparse.Namespace) -> int:
                 for ln in o.ingest.lines:
                     print(f"  {ln}")
     return 0 if all_ok else 1
+
+
+def _handle_stage(args: argparse.Namespace) -> int:
+    result = stage_raw_file(
+        Path(args.file), Path(args.assets), Path(args.palace),
+        mount_id=args.mount, zone=args.zone, visibility=args.visibility, dry_run=args.dry_run,
+    )
+    if args.json:
+        print(json.dumps(result, ensure_ascii=False, default=_json_default))
+    else:
+        print(f"[stage] asset_id={result['asset_id']} facts={result['fact_count']} peers={len(result['peer_cards'])}")
+        print(f"  ir={result['ir_path']}")
+        print(f"  ledger={result['ledger_path']}")
+    return 0
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -134,6 +153,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_cat.add_argument("--all-intake", action="store_true", help="Catalog all accepted files in 00-Intake/")
     p_cat.add_argument("--assets", required=True, help="Assets vault root")
     p_cat.add_argument("--palace", required=True, help="Palace vault root")
+    p_cat.add_argument("--mount", default="ring0", help="Target mount id for symmetric sub-vault locking")
     p_cat.add_argument("--zone", choices=LOCKABLE_ZONES)
     p_cat.add_argument("--type", dest="doc_type")
     p_cat.add_argument("--visibility", default="personal", choices=("personal", "employer", "public"))
@@ -143,6 +163,16 @@ def build_parser() -> argparse.ArgumentParser:
     p_cat.add_argument("--dry-run", action="store_true")
     p_cat.add_argument("--auto", action="store_true")
     p_cat.add_argument("--json", action="store_true")
+
+    p_stg = sub.add_parser("stage", help="Lock/copy raw source, emit lossless IR + Fact Ledger, and probe peers")
+    p_stg.add_argument("file", help="Input raw file path")
+    p_stg.add_argument("--assets", required=True, help="Assets vault root")
+    p_stg.add_argument("--palace", required=True, help="Palace vault root")
+    p_stg.add_argument("--mount", default="ring0", help="Target mount id (e.g. ring0 or pack id)")
+    p_stg.add_argument("--zone", choices=LOCKABLE_ZONES)
+    p_stg.add_argument("--visibility", default="personal", choices=("personal", "employer", "public"))
+    p_stg.add_argument("--dry-run", action="store_true")
+    p_stg.add_argument("--json", action="store_true")
     return parser
 
 
@@ -153,6 +183,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _handle_scan(args)
     if args.command == "extract":
         return _handle_extract(args)
+    if args.command == "stage":
+        return _handle_stage(args)
     if args.command == "catalog":
         if not args.all_intake and not args.file:
             parser.error("catalog requires <file> or --all-intake")

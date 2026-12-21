@@ -3,6 +3,7 @@ import { recordGateEvent } from '@pcos/telemetry';
 import { createAbstractionGate } from './gates/abstraction-gate.js';
 import { createConfidentialityGate } from './gates/confidentiality-gate.js';
 import { createEvidenceLockGate } from './gates/evidence-lock-gate.js';
+import { createFidelityGate } from './gates/fidelity-gate.js';
 import { createMountAuthorityGate } from './gates/mount-authority-gate.js';
 import { createRedosGate } from './gates/redos-gate.js';
 import { createSchemaGate } from './gates/schema-gate.js';
@@ -67,6 +68,7 @@ export class GatePipeline {
         createRedosGate(),
         createAbstractionGate(options),
         createEvidenceLockGate(options),
+        createFidelityGate(),
         createSnapshotGuard(options),
       ],
       options
