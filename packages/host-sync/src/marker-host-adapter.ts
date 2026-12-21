@@ -126,6 +126,7 @@ export abstract class MarkerFileHostAdapter implements HostAdapter {
             truncated: false,
             tokenEstimate: 0,
             charCount: 0,
+            warning: undefined as string | undefined,
           };
 
     const upserted = upsertManagedBlock(existingContent, block.block);
@@ -141,6 +142,7 @@ export abstract class MarkerFileHostAdapter implements HostAdapter {
         ...(block.truncated ? { truncated: true } : {}),
         ...(block.tokenEstimate > 0 ? { tokenEstimate: block.tokenEstimate } : {}),
         charCount: existingContent.length,
+        ...(block.warning !== undefined ? { warning: block.warning } : {}),
       };
     }
     return {
@@ -149,6 +151,7 @@ export abstract class MarkerFileHostAdapter implements HostAdapter {
       ...(block.truncated ? { truncated: true } : {}),
       ...(block.tokenEstimate > 0 ? { tokenEstimate: block.tokenEstimate } : {}),
       charCount: upserted.content.length,
+      ...(block.warning !== undefined ? { warning: block.warning } : {}),
     };
   }
 

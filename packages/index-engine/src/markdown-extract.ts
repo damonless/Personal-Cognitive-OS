@@ -102,6 +102,18 @@ function collectWikiLinks(body: string): string[] {
   return out;
 }
 
+function normalizeFrontmatterEdgeRef(raw: string): string {
+  let s = raw.trim();
+  if (s.startsWith('[[') && s.endsWith(']]')) {
+    s = s.slice(2, -2).trim();
+  }
+  const pipeIdx = s.indexOf('|');
+  if (pipeIdx !== -1) s = s.slice(0, pipeIdx);
+  const hashIdx = s.indexOf('#');
+  if (hashIdx !== -1) s = s.slice(0, hashIdx);
+  return s.trim();
+}
+
 /**
  * Extract deduplicated graph edges from frontmatter links/caused_by/supersedes and wiki-links.
  */
@@ -117,10 +129,10 @@ export function extractDocumentEdges(doc: HydratedDocument): EdgeRecord[] {
     edges.push({ edge_type: edgeType, target_ref: ref });
   };
 
-  for (const r of doc.frontmatter.links ?? []) pushEdge('links', r);
+  for (const r of doc.frontmatter.links ?? []) pushEdge('links', normalizeFrontmatterEdgeRef(r));
   for (const r of collectWikiLinks(doc.body)) pushEdge('links', r);
-  for (const r of doc.frontmatter.caused_by ?? []) pushEdge('caused_by', r);
-  for (const r of doc.frontmatter.supersedes ?? []) pushEdge('supersedes', r);
+  for (const r of doc.frontmatter.caused_by ?? []) pushEdge('caused_by', normalizeFrontmatterEdgeRef(r));
+  for (const r of doc.frontmatter.supersedes ?? []) pushEdge('supersedes', normalizeFrontmatterEdgeRef(r));
   return edges;
 }
 

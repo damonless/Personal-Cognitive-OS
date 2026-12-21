@@ -2,7 +2,14 @@ import type { SearchInput, SearchOutput, Visibility } from '@pcos/contracts';
 import type { PalaceDb } from './db.js';
 import type { FederatedSearchProvider } from './federated.js';
 import { DEFAULT_LEXICON, normalizeQuery, type CompiledLexicon, type NormalizedQuery } from './lexicon.js';
-import { expandCjkBigramTokens } from './cjk-tokenizer.js';
+import {
+  computeCjkRunCharCoverage,
+  expandCjkBigramTokens,
+  expandQueryCjkTokens,
+  extractCjkAndTokens,
+  extractQuerySegments,
+  type QuerySegment,
+} from './cjk-tokenizer.js';
 import {
   STATUS_WEIGHT,
   appendScopeSql,
@@ -11,6 +18,7 @@ import {
   getEffectiveExtFilter,
   getScopedEffectiveWeight,
   loadL0GuaranteedEntries,
+  matchesAsciiSegment,
   passesCoverageAndFloor,
   passesFilters,
   type CandidateDoc,
@@ -65,7 +73,11 @@ function queryFtsTable(
     const where = [`${table} MATCH ?`];
     const params: (string | number)[] = [expr];
     if (!appendScopeSql(opts, where, params)) return scores;
-    const sql = `SELECT ${table}.doc_key, bm25(${table}, ${bm25Args}) AS r FROM ${table} CROSS JOIN documents d ON d.rowid = ${table}.rowid CROSS JOIN mounts m ON m.mount_id = d.mount_id WHERE ${where.join(' AND ')} ORDER BY r LIMIT 120`;
+    const hasSecondaryFilter = Boolean(
+      (opts.types && opts.types.length > 0) || opts.repo_id || getEffectiveExtFilter(opts)
+    );
+    const ftsLimit = hasSecondaryFilter ? 400 : 120;
+    const sql = `SELECT ${table}.doc_key, bm25(${table}, ${bm25Args}) AS r FROM ${table} CROSS JOIN documents d ON d.rowid = ${table}.rowid CROSS JOIN mounts m ON m.mount_id = d.mount_id WHERE ${where.join(' AND ')} ORDER BY r LIMIT ${ftsLimit}`;
     for (const row of db.sqlite.prepare(sql).all(...params) as { doc_key: string; r: number }[]) {
       const mag = Math.max(0.0001, -Number(row.r));
       scores.set(row.doc_key, Math.max(scores.get(row.doc_key) ?? 0, mag));
@@ -76,29 +88,41 @@ function queryFtsTable(
   return scores;
 }
 
-function computeUnitScore(doc: CandidateDoc, terms: readonly string[]): number {
-  if (terms.length === 0) return 0;
-  const titleL = doc.title.toLowerCase();
-  const idL = doc.doc_id.toLowerCase();
+function computeUnitScore(doc: CandidateDoc, segments: readonly QuerySegment[]): number {
+  if (segments.length === 0) return 0;
+  const titleIdL = `${doc.title}\n${doc.doc_id}`.toLowerCase();
   const summaryL = doc.summary.toLowerCase();
   const tagsL = `${doc.tags_text} ${doc.rel_path}`.toLowerCase();
   const bodyL = doc.body.toLowerCase();
+  const allL = `${titleIdL}\n${tagsL}\n${summaryL}\n${bodyL}`;
 
   let total = 0;
-  let matchedTerms = 0;
-  for (const t of terms) {
-    const tl = t.toLowerCase();
-    let best = 0;
-    if (titleL.includes(tl) || idL.includes(tl)) best = 1.0;
-    else if (tagsL.includes(tl)) best = 0.85;
-    else if (summaryL.includes(tl)) best = 0.7;
-    else if (bodyL.includes(tl)) best = 0.4;
-    if (best > 0) matchedTerms += 1;
-    total += best;
+  let matchedUnits = 0;
+  for (const seg of segments) {
+    if (seg.kind === 'ascii') {
+      let best = 0;
+      if (matchesAsciiSegment(titleIdL, seg.value)) best = 1.0;
+      else if (matchesAsciiSegment(tagsL, seg.value)) best = 0.85;
+      else if (matchesAsciiSegment(summaryL, seg.value)) best = 0.7;
+      else if (matchesAsciiSegment(bodyL, seg.value)) best = 0.4;
+      if (best > 0) matchedUnits += 1;
+      total += best;
+    } else {
+      const covAll = computeCjkRunCharCoverage(allL, seg.value);
+      const best = Math.max(
+        1.0 * computeCjkRunCharCoverage(titleIdL, seg.value),
+        0.85 * computeCjkRunCharCoverage(tagsL, seg.value),
+        0.7 * computeCjkRunCharCoverage(summaryL, seg.value),
+        0.4 * computeCjkRunCharCoverage(bodyL, seg.value),
+        0.4 * covAll
+      );
+      matchedUnits += covAll;
+      total += best;
+    }
   }
-  if (matchedTerms === 0) return 0;
-  const coverage = matchedTerms / terms.length;
-  return (total / terms.length) * (0.5 + 0.5 * coverage);
+  if (matchedUnits === 0) return 0;
+  const coverage = matchedUnits / segments.length;
+  return (total / segments.length) * (0.5 + 0.5 * coverage);
 }
 
 function makeSnippet(body: string, summary: string, terms: readonly string[], maxLen = 180): string {
@@ -144,9 +168,11 @@ function loadRecentDocs(db: PalaceDb, opts: SearchOptions, limit: number): Candi
   const where: string[] = [];
   const params: (string | number)[] = [];
   if (!appendScopeSql(opts, where, params)) return [];
-  const hasSecondaryFilter = Boolean((opts.types && opts.types.length > 0) || getEffectiveExtFilter(opts));
-  const limitSql = hasSecondaryFilter ? '' : ' LIMIT ?';
-  if (!hasSecondaryFilter) params.push(limit);
+  const bypassSqlLimit = Boolean(
+    (opts.types && opts.types.length > 0) || getEffectiveExtFilter(opts) || opts.repo_id || opts.level === 'L1'
+  );
+  const limitSql = bypassSqlLimit ? '' : ' LIMIT ?';
+  if (!bypassSqlLimit) params.push(limit);
   const whereSql = where.length > 0 ? `WHERE ${where.join(' AND ')}` : '';
   const sql = `
     SELECT d.rowid, d.doc_key, d.mount_id, d.doc_id, d.rel_path, d.zone, d.type, d.title,
@@ -186,6 +212,44 @@ function loadSubstringCandidates(db: PalaceDb, terms: readonly string[], opts: S
   return new Map(rows.map((r) => [r.doc_key, r]));
 }
 
+const CJK_CHAR_RE = /[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]/;
+
+function filterCandidateMaps(
+  docs: Map<string, CandidateDoc>,
+  opts: SearchOptions,
+  activeMountSet: ReadonlySet<string> | null,
+  maps: readonly Map<string, number>[]
+): void {
+  for (const [key, doc] of docs.entries()) {
+    if (!passesFilters(doc, opts, activeMountSet)) {
+      docs.delete(key);
+    }
+  }
+  for (const m of maps) {
+    for (const key of m.keys()) {
+      if (!docs.has(key)) m.delete(key);
+    }
+  }
+}
+
+function queryAllFtsMaps(db: PalaceDb, nq: NormalizedQuery, query: string, limit: number, opts: SearchOptions) {
+  const andTokens = [
+    ...new Set([...nq.u61Tokens.filter((t) => !CJK_CHAR_RE.test(t)), ...extractCjkAndTokens(query)]),
+  ];
+  const orTokens = [...new Set([...nq.u61Tokens, ...expandQueryCjkTokens(query)])];
+  const u61Raw = queryFtsTable(db, 'docs_fts_u61', buildFtsMatchExpr(andTokens, 'AND'), '0.0, 10.0, 5.0, 6.0, 1.0', opts);
+  if (u61Raw.size < limit && orTokens.length > 1) {
+    const orRaw = queryFtsTable(db, 'docs_fts_u61', buildFtsMatchExpr(orTokens, 'OR'), '0.0, 10.0, 5.0, 6.0, 1.0', opts);
+    for (const [k, v] of orRaw.entries()) u61Raw.set(k, Math.max(u61Raw.get(k) ?? 0, v * 0.75));
+  }
+  const triRaw = queryFtsTable(db, 'docs_fts_tri', buildFtsMatchExpr(nq.trigramTokens, 'AND'), '0.0, 10.0, 5.0, 1.0', opts);
+  const lexU61 = queryFtsTable(db, 'docs_fts_u61', buildFtsMatchExpr(nq.lexiconExpansions, 'OR'), '0.0, 10.0, 5.0, 6.0, 1.0', opts);
+  const lexTri = queryFtsTable(db, 'docs_fts_tri', buildFtsMatchExpr(nq.lexiconExpansions.filter((t) => t.length >= 3), 'OR'), '0.0, 10.0, 5.0, 1.0', opts);
+  const lexMerged = new Map<string, number>(lexU61);
+  for (const [k, v] of lexTri.entries()) lexMerged.set(k, Math.max(lexMerged.get(k) ?? 0, v));
+  return { u61Raw, triRaw, lexMerged };
+}
+
 function scoreCandidates(
   db: PalaceDb,
   nq: NormalizedQuery,
@@ -194,25 +258,10 @@ function scoreCandidates(
   opts: SearchOptions,
   activeMountSet: ReadonlySet<string> | null
 ): { doc: CandidateDoc; score: number }[] {
-  const bigramTokens = expandCjkBigramTokens(query);
-  const ftsTokens = [...new Set([...nq.u61Tokens, ...bigramTokens])];
-  let u61Raw = queryFtsTable(db, 'docs_fts_u61', buildFtsMatchExpr(ftsTokens, 'AND'), '0.0, 10.0, 5.0, 6.0, 1.0', opts);
-  if (u61Raw.size < limit && ftsTokens.length > 1) {
-    const orRaw = queryFtsTable(db, 'docs_fts_u61', buildFtsMatchExpr(ftsTokens, 'OR'), '0.0, 10.0, 5.0, 6.0, 1.0', opts);
-    for (const [k, v] of orRaw.entries()) u61Raw.set(k, Math.max(u61Raw.get(k) ?? 0, v * 0.75));
-  }
-  const triRaw = queryFtsTable(db, 'docs_fts_tri', buildFtsMatchExpr(nq.trigramTokens, 'AND'), '0.0, 10.0, 5.0, 1.0', opts);
-  const lexU61 = queryFtsTable(db, 'docs_fts_u61', buildFtsMatchExpr(nq.lexiconExpansions, 'OR'), '0.0, 10.0, 5.0, 6.0, 1.0', opts);
-  const lexTri = queryFtsTable(db, 'docs_fts_tri', buildFtsMatchExpr(nq.lexiconExpansions.filter((t) => t.length >= 3), 'OR'), '0.0, 10.0, 5.0, 1.0', opts);
-  const lexMerged = new Map<string, number>(lexU61);
-  for (const [k, v] of lexTri.entries()) lexMerged.set(k, Math.max(lexMerged.get(k) ?? 0, v));
-
-  const u61Norm = normalizeBm25Map(u61Raw);
-  const triNorm = normalizeBm25Map(triRaw);
-  const lexNorm = normalizeBm25Map(lexMerged);
+  const { u61Raw, triRaw, lexMerged } = queryAllFtsMaps(db, nq, query, limit, opts);
   const coverageUnits = buildCoverageUnits(query);
-
-  const candidateKeys = new Set<string>([...u61Norm.keys(), ...triNorm.keys(), ...lexNorm.keys()]);
+  const segments = extractQuerySegments(query);
+  const candidateKeys = new Set<string>([...u61Raw.keys(), ...triRaw.keys(), ...lexMerged.keys()]);
   const docs = loadCandidateDocs(db, [...candidateKeys]);
   const needScan = nq.needsShortCjkFallback || candidateKeys.size === 0;
   const scanTerms = coverageUnits.length > 0 ? coverageUnits : nq.rawTerms;
@@ -221,16 +270,22 @@ function scoreCandidates(
       if (!docs.has(k)) docs.set(k, v);
     }
   }
+  filterCandidateMaps(docs, opts, activeMountSet, [u61Raw, triRaw, lexMerged]);
+
+  const u61Norm = normalizeBm25Map(u61Raw);
+  const triNorm = normalizeBm25Map(triRaw);
+  const lexNorm = normalizeBm25Map(lexMerged);
+  const lexicon = opts.lexicon ?? DEFAULT_LEXICON;
 
   const scored: { doc: CandidateDoc; score: number }[] = [];
   for (const doc of docs.values()) {
     const sU61 = u61Norm.get(doc.doc_key) ?? 0;
     const sTri = triNorm.get(doc.doc_key) ?? 0;
     const sLex = lexNorm.get(doc.doc_key) ?? 0;
-    const sUnit = computeUnitScore(doc, scanTerms);
+    const sUnit = computeUnitScore(doc, segments);
     if (sU61 === 0 && sTri === 0 && sLex === 0 && sUnit === 0) continue;
     const base = Math.max(0.45 * sU61 + 0.25 * sTri + 0.25 * sUnit + 0.1 * sLex, 0.35 * sLex);
-    if (!passesCoverageAndFloor(doc, base, coverageUnits, sLex > 0)) continue;
+    if (!passesCoverageAndFloor(doc, base, segments, lexicon, coverageUnits.length)) continue;
     const finalScore = Number((base * STATUS_WEIGHT[doc.status] * getScopedEffectiveWeight(doc, opts, activeMountSet)).toFixed(6));
     scored.push({ doc, score: finalScore });
   }

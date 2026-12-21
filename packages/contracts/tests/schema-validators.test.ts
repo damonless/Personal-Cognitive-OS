@@ -409,3 +409,61 @@ test('ADR-0002 contract extensions validate ring_routes, repo_id, peers, batch o
     true
   );
 });
+
+test('DEF-030 pcos_propose allows operations without top-level op and validates per-item allOf', () => {
+  assert.equal(
+    validateMcpToolInput('pcos_propose', {
+      source_channel: 'human_fed',
+      target_mount: 'pack-alpha',
+      operations: [
+        { op: 'create', target_rel_path: 'domains/a.md', body: 'Card A' },
+      ],
+    }).ok,
+    true
+  );
+
+  assert.equal(
+    validateMcpToolInput('pcos_propose', {
+      source_channel: 'human_fed',
+      target_mount: 'pack-alpha',
+    }).ok,
+    false
+  );
+
+  assert.equal(
+    validateMcpToolInput('pcos_propose', {
+      source_channel: 'human_fed',
+      operations: [{ op: 'update', target_id: 'pack-alpha:a' }],
+    }).ok,
+    false
+  );
+  assert.equal(
+    validateMcpToolInput('pcos_propose', {
+      source_channel: 'human_fed',
+      operations: [{ op: 'update', expected_sha256: VALID_SHA }],
+    }).ok,
+    false
+  );
+
+  assert.equal(
+    validateMcpToolInput('pcos_propose', {
+      source_channel: 'human_fed',
+      operations: [{ op: 'supersede', supersedes_id: 'pack-alpha:old', expected_sha256: VALID_SHA, body: 'New' }],
+    }).ok,
+    true
+  );
+  assert.equal(
+    validateMcpToolInput('pcos_propose', {
+      source_channel: 'human_fed',
+      operations: [{ op: 'supersede', expected_sha256: VALID_SHA }],
+    }).ok,
+    false
+  );
+  assert.equal(
+    validateMcpToolInput('pcos_propose', {
+      source_channel: 'human_fed',
+      operations: [{ op: 'supersede', supersedes_id: 'pack-alpha:old' }],
+    }).ok,
+    false
+  );
+});

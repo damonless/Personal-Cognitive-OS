@@ -201,12 +201,12 @@ export async function runLazySync(
     let plan: MountDiffPlan | null = null;
     let processedFiles: Set<string> | null = null;
     let processedDirs: Set<string> | null = null;
+    const shouldClearOverflow = Boolean(state?.overflow) && (isInitial || hasDrift);
     if (isInitial || hasDrift) {
       state = ensureWatcherAttached(mount, watchers, enableWatcher, mountExcluded);
       if (state) {
         processedFiles = new Set(state.dirtyFiles);
         processedDirs = new Set(state.dirtyDirs);
-        state.overflow = false;
       }
       plan = buildFullDiffPlan(mount, loadExistingDocs(db, mount.id), mountExcluded, hasDrift);
       options.coldVerifiedMounts?.add(mount.id);
@@ -263,6 +263,7 @@ export async function runLazySync(
       totalDeleted += stats.deleted;
       totalHashNoop += stats.hashNoop;
     }
+    if (state && shouldClearOverflow) state.overflow = false;
     if (state && processedFiles) for (const f of processedFiles) state.dirtyFiles.delete(f);
     if (state && processedDirs) for (const d of processedDirs) state.dirtyDirs.delete(d);
     ensureWatcherAttached(mount, watchers, enableWatcher, mountExcluded);

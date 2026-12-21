@@ -20,7 +20,9 @@ export interface JsonSchema {
   readonly minimum?: number;
   readonly maximum?: number;
   readonly allOf?: readonly JsonSchema[];
+  readonly anyOf?: readonly JsonSchema[];
   readonly oneOf?: readonly JsonSchema[];
+  readonly not?: JsonSchema;
   readonly if?: JsonSchema;
   readonly then?: JsonSchema;
 }
@@ -175,6 +177,27 @@ function validateObject(schema: JsonSchema, obj: Record<string, unknown>, path: 
 function validateCombinators(schema: JsonSchema, value: unknown, path: string, ctx: EvalContext, issues: ValidationIssue[]): void {
   if (schema.allOf) {
     for (const sub of schema.allOf) validateNode(sub, value, path, ctx, issues);
+  }
+  if (schema.not) {
+    const notIssues: ValidationIssue[] = [];
+    validateNode(schema.not, value, path, ctx, notIssues);
+    if (notIssues.length === 0) {
+      issues.push({ path, message: 'Value must not match excluded schema' });
+    }
+  }
+  if (schema.anyOf) {
+    let matched = false;
+    for (const branch of schema.anyOf) {
+      const branchIssues: ValidationIssue[] = [];
+      validateNode(branch, value, path, ctx, branchIssues);
+      if (branchIssues.length === 0) {
+        matched = true;
+        break;
+      }
+    }
+    if (!matched) {
+      issues.push({ path, message: 'Value must match at least 1 anyOf branch' });
+    }
   }
   if (schema.if && schema.then) {
     const probe: ValidationIssue[] = [];

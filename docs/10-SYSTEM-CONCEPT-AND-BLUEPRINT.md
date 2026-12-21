@@ -3,7 +3,7 @@ id: pcos-doc-10-system-concept-and-blueprint
 type: architecture
 title: Personal Cognitive OS（PCOS）四层生态全景概念与开源蓝图
 status: active
-updated: 2026-12-15
+updated: 2026-12-21
 summary: 敲定 PCOS 四层生态角色边界、可替换性矩阵、外部依赖分层、双模单仓多环与 1:1 对称档案原件库契约及开源母仓蓝图。
 tags:
   - concept
@@ -43,7 +43,7 @@ flowchart TD
 
     subgraph Layer3["Layer 3 · 记忆宫殿与编目加工平面（Dual-Mode Palace & Workbench）"]
         PALACE["记忆宫殿纯文本真源（${PALACE_ROOT} · Git）· Mode A 多仓外挂 / Mode B 单仓多环（00-Personal/ + 20-Packs/）"]
-        WORKBENCH["图书编目加工台（integrations/cataloging-workbench/）· L1 轻量 CPU 提取 + L2 多模态兜底 + 4 行编目单"]
+        WORKBENCH["图书编目加工台（integrations/cataloging-workbench/）· pcos-catalog stage 无损 IR + Fact Ledger / 1:1 pcos ingest"]
     end
 
     subgraph Layer4["Layer 4 · 不可变档案原件库（Immutable Archive · Git 外 1:1 对称子库）"]
@@ -55,7 +55,7 @@ flowchart TD
     KERNEL <-->|"受控读写 / 增量同步 / AST 验鲜"| PALACE
     KERNEL -.->|"AssetProvider 盘面校验"| ASSETS
     WORKBENCH -->|"锁定原件 + 写 SHA-256 清单"| ASSETS
-    WORKBENCH -->|"pcos ingest 编目上架"| KERNEL
+    WORKBENCH -->|"pcos_propose(operations[], fact_ledger) / pcos ingest"| KERNEL
     AI -.->|"L2 复杂排版/扫描件原生 read_file"| ASSETS
     PALACE -.->|"local://${ASSETS_ROOT}/... 单向引用"| ASSETS
 ```
@@ -66,13 +66,12 @@ flowchart TD
 
 ```mermaid
 flowchart LR
-    RAW["外部原始资料（PDF / Office / 图纸 / 波形）"] --> INTAKE["投递入口（${ASSETS_ROOT}/00-Intake/ 或 05-Inbox/incoming/）"]
-    INTAKE --> EXTRACT["编目加工台提取（L1 轻量默认 / L2 多模态兜底）"]
-    EXTRACT --> LOCK["原件入库即锁定（归入 10~60 语义分区 · SHA-256 写 manifest.yaml）"]
-    EXTRACT --> DRAFT["生成精炼 Markdown 卡片（Core 6 + asset_refs + 摘要）"]
-    LOCK --> DRAFT
-    DRAFT --> INGEST["pcos ingest 四行编目单（Gatekeeper 校验 + 人工/自动确认）"]
-    INGEST --> PALACE["写入目标宫区（palace.db 5ms 内增量入索）"]
+    RAW["外部原始资料（PDF / Office / 图纸 / 波形）"] --> INTAKE["投递入口（${ASSETS_ROOT}/00-Intake/ 或外部路径）"]
+    INTAKE --> LOCK["原件冷锁（归入 10~60 语义分区 · SHA-256 写 manifest.yaml）"]
+    LOCK --> STAGE["pcos-catalog stage（无损 Canonical IR + Fact Ledger + Top-8 同级探针落 .pcos/staging/）"]
+    STAGE --> SYNTH["右脑多对多融合（LLM / L2 read_file 精读并结合既有同级卡拆建/更新多卡）"]
+    SYNTH --> PROPOSE["pcos_propose(operations[], fact_ledger)（保真门禁 + >=2 同级双链门禁 + 单事务原子上架；兼容 1:1 pcos-catalog catalog / pcos ingest）"]
+    PROPOSE --> PALACE["写入目标宫区（palace.db 增量入索）"]
     PALACE --> CONSUME["Obsidian 图谱/Bases 浏览 · AI L0 -> L1 -> L2 按需检索"]
 ```
 
@@ -88,7 +87,7 @@ flowchart LR
 | **Layer 1** | AI 宿主（Meta-MCP / CLI） | `L0→L1→L2` 渐进检索、对话沉淀、偏好同步与复杂原件多模态兜底精读 | `pcos_*` 5 工具、`pcos` CLI、`HostAdapter` 标记块 | 禁止跳过 Gatekeeper 直写常青区；禁止向上下文倾倒原始二进制或全文 | 切换任意 AI 模型/客户端仅需适配薄 `HostAdapter` 或标准 MCP |
 | **Layer 2** | 认知微内核（`packages/*`） | 多源挂载、双 FTS5 增量索引、AST 锚点验鲜、防毒化门禁、微工具沙盒与体检 | `schemas/*.schema.json`、11 包 5 层 29 边 DAG | **严禁引入第三方运行时 npm 依赖**；严禁内置重量级 PDF/OCR 解析器或重型 WebUI | `.pcos/palace.db` 100% 可重建；内核整体换语言重写零损伤知识资产 |
 | **Layer 3** | 记忆宫殿（`${PALACE_ROOT}`） | 双模 Ring 0–3 纯文本真源（`00-Personal/` 13 宫区 + `20-Packs/<pack-id>/` 业务胶囊或外挂卷）、单项目 `PROJECT_STATE.md` 唯一活态 SSOT | Core 6 Frontmatter、`palace.yaml`（唯一挂载 SSOT，支持 `rel_path`）+ `.pcos/local.yaml` | 禁止入库 >2MB 二进制原件；禁止 `Ring 0 → Ring 2` 静态双向链接；禁止在外部目录并行维护第二份活态项目状态 | 纯文本 + Git 跨平台开放存储，天然脱离任何商业 SaaS 锁定 |
-| **Layer 3** | 图书编目加工台（`integrations/cataloging-workbench/`） | 异构资料提取、原件 SHA-256 锁定、摘要与结构化卡片草拟、`pcos ingest` 串联 | `pyproject.toml`、`manifest.yaml`、`pcos ingest` CLI | 禁止直接绕过微内核修改 `.pcos/*.db`；禁止相对路径跨层直引 `packages/*/src/` | 提取后端（L1/L2/L3）可独立热插拔升级，不影响既有 Markdown 与内核 |
+| **Layer 3** | 图书编目加工台（`integrations/cataloging-workbench/`） | 异构资料无损提取、原件 SHA-256 锁定、`pcos-catalog stage`（IR + Fact Ledger + Top-8 探针）、`pcos-catalog catalog` 兼容草拟 | `pyproject.toml`、`manifest.yaml`、`.pcos/staging/`、`pcos_propose` / `pcos ingest` | 禁止直接绕过微内核修改 `.pcos/*.db`；禁止相对路径跨层直引 `packages/*/src/` | 提取后端（L1/L2/L3）可独立热插拔升级，不影响既有 Markdown 与内核 |
 | **Layer 4** | 档案原件库（`${ASSETS_ROOT}`） | 独立于 Git 的大体积冷资产不可变存档与哈希溯源（与宫殿 `00-Personal/` + `20-Packs/<pack-id>/` 1:1 对称分区） | 8 语义分区、`manifest.yaml`（SHA-256）、`local://${ASSETS_ROOT}/...`、可选 `asset_root_id` | 禁止入库编译器/IDE 安装包与临时构建缓存；定稿原件禁止原地改名或覆盖 | 仅需同步目录并在新机器 `.pcos/local.yaml` 重绑 `ASSETS_ROOT` 即可全量恢复 |
 
 ---

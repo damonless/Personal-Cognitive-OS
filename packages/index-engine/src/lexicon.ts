@@ -37,6 +37,7 @@ export interface NormalizedQuery {
 }
 
 const CJK_SEQ_RE = /[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]+/g;
+const HYPHENATED_DIGIT_TOKEN_RE = /^(?=.*\d)[a-z0-9]+(?:-[a-z0-9]+)+$/i;
 const NESTED_QUANTIFIER_RE =
   /\([^()]*(?:[+*]|\{\d+,\d*\})[^()]*\)(?:[+*]|\{[2-9]\d*,?\d*\}|\{\d{2,},?\d*\})/;
 
@@ -172,6 +173,24 @@ function addSynonymsFor(term: string, lexicon: CompiledLexicon, out: Set<string>
 }
 
 /**
+ * Return lexicon expansions for a single query term without splitting hyphenated-digit IDs (e.g. `ring-0`).
+ */
+export function getTermExpansions(term: string, lexicon: CompiledLexicon = DEFAULT_LEXICON): string[] {
+  const lower = term.trim().toLowerCase();
+  if (!lower) return [];
+  const out = new Set<string>();
+  if (!HYPHENATED_DIGIT_TOKEN_RE.test(term)) {
+    for (const part of splitCompoundIdentifier(term)) {
+      out.add(part);
+      addSynonymsFor(part, lexicon, out);
+    }
+  }
+  addSynonymsFor(lower, lexicon, out);
+  out.delete(lower);
+  return [...out];
+}
+
+/**
  * Normalize a user query into FTS5 `unicode61`, `trigram`, `<3` CJK, and bilingual terms.
  */
 export function normalizeQuery(rawQuery: string, lexicon: CompiledLexicon = DEFAULT_LEXICON): NormalizedQuery {
@@ -190,9 +209,11 @@ export function normalizeQuery(rawQuery: string, lexicon: CompiledLexicon = DEFA
       if (seq.length < 3) shortCjkSet.add(seq);
       else triSet.add(seq);
     }
-    for (const part of splitCompoundIdentifier(term)) {
-      expansionSet.add(part);
-      addSynonymsFor(part, lexicon, expansionSet);
+    if (!HYPHENATED_DIGIT_TOKEN_RE.test(term)) {
+      for (const part of splitCompoundIdentifier(term)) {
+        expansionSet.add(part);
+        addSynonymsFor(part, lexicon, expansionSet);
+      }
     }
     addSynonymsFor(lower, lexicon, expansionSet);
   }

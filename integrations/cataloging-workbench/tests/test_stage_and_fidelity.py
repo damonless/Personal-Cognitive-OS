@@ -168,6 +168,82 @@ class StageAndFidelityTest(unittest.TestCase):
             finally:
                 (palace / "palace.yaml").write_text(orig_yaml, encoding="utf-8")
 
+    def test_negative_thresholds_and_bounded_ir_blank_row_break(self) -> None:
+        from unittest.mock import patch
+        from cataloging_workbench.ir_extractor import MAX_CONSECUTIVE_BLANK_ROWS, MAX_IR_COLS, MAX_IR_ROWS
+
+        ledger = extract_fact_ledger(
+            "| Param | Spec |\n| --- | --- |\n"
+            "| TempMin | >= -40°C |\n"
+            "| ColdLimit | <= -20℃ |\n"
+            "| NegRail | < -10V |\n"
+            "| Drift | >= -15.5% |\n"
+            "| PosRail | >= +5V |\n",
+            "ast-neg",
+        )
+        triples = {(it.get("comparator"), it["value"], it.get("unit")) for it in ledger["items"]}
+        self.assertIn((">=", "-40", "°C"), triples)
+        self.assertIn(("<=", "-20", "℃"), triples)
+        self.assertIn(("<", "-10", "V"), triples)
+        self.assertIn((">=", "-15.5", "%"), triples)
+        self.assertIn((">=", "5", "V"), triples)
+
+        class _FakeFontColor:
+            rgb = "FFFF0000"
+
+        class _FakeFont:
+            color = _FakeFontColor()
+
+        class _FakeCell:
+            def __init__(self, value, red=False):
+                self.value = value
+                self.font = _FakeFont() if red else None
+
+        class _FakeMergedRanges:
+            ranges: list = []
+
+        class _FakeSheet:
+            max_row = 1_048_576
+            max_column = 300
+            merged_cells = _FakeMergedRanges()
+
+            def __init__(self) -> None:
+                self.iter_kwargs: dict = {}
+                self.yielded_rows = 0
+
+            def iter_rows(self, **kwargs):
+                self.iter_kwargs = kwargs
+                for r in range(1, kwargs["max_row"] + 1):
+                    self.yielded_rows = r
+                    if r == 1:
+                        yield [_FakeCell("Signal"), _FakeCell("Limit")]
+                    elif r == 2:
+                        yield [_FakeCell("Neg"), _FakeCell(">= -40°C", red=True)]
+                    else:
+                        yield [_FakeCell(None), _FakeCell(None)]
+
+        fake_ws = _FakeSheet()
+
+        class _FakeWb:
+            sheetnames = ["Huge"]
+
+            def __getitem__(self, _name: str):
+                return fake_ws
+
+            def close(self) -> None:
+                pass
+
+        with tempfile.TemporaryDirectory() as tmp:
+            dummy = Path(tmp) / "huge.xlsx"
+            dummy.write_bytes(b"placeholder")
+            with patch("openpyxl.load_workbook", return_value=_FakeWb()):
+                ir = extract_canonical_ir(dummy)
+        self.assertEqual(fake_ws.iter_kwargs["max_row"], MAX_IR_ROWS)
+        self.assertEqual(fake_ws.iter_kwargs["max_col"], MAX_IR_COLS)
+        self.assertEqual(fake_ws.yielded_rows, 2 + MAX_CONSECUTIVE_BLANK_ROWS)
+        self.assertIn("[REV_RED] >= -40°C", ir.markdown)
+        self.assertEqual(ir.metadata["row_count"], 2)
+
 
 if __name__ == "__main__":
     unittest.main()

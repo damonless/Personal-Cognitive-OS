@@ -170,6 +170,7 @@ export { PalaceDb, resolvePalaceDbPath } from './db.js';
 export {
   compileLexiconConfig,
   DEFAULT_LEXICON,
+  getTermExpansions,
   normalizeQuery,
   splitCompoundIdentifier,
   stemEnglishToken,
@@ -220,12 +221,19 @@ export {
 } from './edge-resolver.js';
 export {
   projectEnabledKitsIntoDb,
+  readVirtualKitDocument,
   type KitProjectionSpec,
 } from './kit-projector.js';
 export {
   buildCjkIndexAugmentation,
+  computeCjkRunCharCoverage,
   expandCjkBigramTokens,
+  expandQueryCjkTokens,
+  extractCjkAndTokens,
   extractQueryCoverageUnits,
+  extractQuerySegments,
+  splitQueryCjkSubruns,
+  type QuerySegment,
 } from './cjk-tokenizer.js';
 export {
   recommendToolsForQuery,

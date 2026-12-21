@@ -48,11 +48,13 @@ def run_pcos_ingest(
     visibility: str | None = None,
     auto: bool = False,
     pcos_cmd: str | None = None,
+    mount_id: str | None = None,
 ) -> IngestReceipt:
     """Execute `pcos ingest` subprocess in UTF-8 JSON mode and return structured receipt."""
     cmd = [
         *resolve_pcos_command(pcos_cmd), "ingest", str(draft_path),
         "--palace", str(palace_root), "--id", doc_id, "--asset-ref", asset_uri,
+        *(["--mount", mount_id] if mount_id else []),
         *(["--type", doc_type] if doc_type else []),
         *(["--visibility", visibility] if visibility else []),
         *(["--auto"] if auto else []), "--json",

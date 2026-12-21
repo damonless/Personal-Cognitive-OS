@@ -5,11 +5,17 @@ import hashlib
 from pathlib import Path
 import re
 import shutil
+from typing import Any
 
 from .models import LOCKABLE_ZONES, LockedAssetRecord
 
 ASSET_ID_LINE_RE = re.compile(r'^\s*-\s+asset_id:\s*"?(.*?)"?\s*$')
 REL_PATH_LINE_RE = re.compile(r'^\s+rel_path:\s*"?(.*?)"?\s*$')
+_TOP_SECTION_RE = re.compile(r"^([A-Za-z0-9_]+):\s*(?:#.*)?$")
+_MOUNT_FIRST_KV_RE = re.compile(r"^\s*-\s+(['\"]?)([A-Za-z0-9_]+)\1\s*:\s*(.*)$")
+_MOUNT_KV_RE = re.compile(r"^\s+(['\"]?)([A-Za-z0-9_]+)\1\s*:\s*(.*)$")
+_DRIVE_ABS_RE = re.compile(r"^[A-Za-z]:")
+_STRICT_MOUNT_SCALAR_KEYS = frozenset({"id", "rel_path", "asset_root_id"})
 
 
 class AssetCollisionError(FileExistsError):
@@ -71,6 +77,94 @@ def _scan_manifest_entries(manifest_text: str) -> tuple[set[str], dict[str, tupl
     return ids, by_rel
 
 
+def _unquote_mount_scalar(raw: str) -> str:
+    s = raw.strip()
+    if len(s) >= 2 and s[0] in {'"', "'"} and s[0] in s[1:]:
+        return s[1:s.find(s[0], 1)]
+    if " #" in s:
+        s = s.split(" #", 1)[0]
+    elif s.startswith("#"):
+        return ""
+    return s.strip()
+
+
+def _consume_mount_line(
+    line: str,
+    mounts: list[dict[str, str]],
+    state: dict[str, Any],
+) -> bool:
+    stripped = line.strip()
+    indent = len(line) - len(line.lstrip(" "))
+    item_indent = state["item_indent"]
+    kv_indent = state["kv_indent"]
+    if stripped.startswith("{") or stripped.startswith("["):
+        return False
+    if stripped == "-" or (stripped.startswith("- ") and (item_indent is None or indent == item_indent)):
+        if stripped == "-" or "{" in stripped or "[" in stripped:
+            return False
+        state["item_indent"] = indent
+        state["kv_indent"] = None
+        if state["current"] is not None:
+            mounts.append(state["current"])
+        state["current"] = {}
+        m_first = _MOUNT_FIRST_KV_RE.match(line)
+        if m_first:
+            state["current"][m_first.group(2)] = _unquote_mount_scalar(m_first.group(3))
+        return True
+    if state["current"] is None or (item_indent is not None and indent <= item_indent):
+        return True
+    if kv_indent is None:
+        state["kv_indent"] = indent
+        kv_indent = indent
+    if indent > kv_indent:
+        return True
+    m_kv = _MOUNT_KV_RE.match(line)
+    if m_kv and indent == kv_indent:
+        key, raw_val = m_kv.group(2), m_kv.group(3).strip()
+        if key in _STRICT_MOUNT_SCALAR_KEYS and ("{" in raw_val or "[" in raw_val):
+            return False
+        state["current"][key] = _unquote_mount_scalar(raw_val)
+    return True
+
+
+def _parse_palace_mounts(palace_yaml: Path) -> tuple[list[dict[str, str]], bool]:
+    try:
+        text = palace_yaml.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return [], True
+    mounts: list[dict[str, str]] = []
+    state: dict[str, Any] = {"current": None, "item_indent": None, "kv_indent": None}
+    in_mounts = False
+    for line in text.splitlines():
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        if not line[0].isspace():
+            if state["current"] is not None:
+                mounts.append(state["current"])
+                state["current"] = None
+            state["item_indent"] = None
+            state["kv_indent"] = None
+            if line.startswith("mounts:") and ("[" in line or "{" in line):
+                return [], True
+            top_m = _TOP_SECTION_RE.match(line)
+            in_mounts = bool(top_m and top_m.group(1) == "mounts")
+            continue
+        if in_mounts and not _consume_mount_line(line, mounts, state):
+            return [], True
+    if state["current"] is not None:
+        mounts.append(state["current"])
+    return [m for m in mounts if m.get("id")], False
+
+
+def _is_safe_mount_value(raw: str) -> bool:
+    norm = raw.strip().replace("\\", "/")
+    if not norm or "{" in norm or "[" in norm or norm.startswith("/") or _DRIVE_ABS_RE.match(norm):
+        return False
+    parts = [p for p in norm.split("/") if p]
+    return bool(parts) and ".." not in parts and "." not in parts
+
+
 def _resolve_subvault_prefix(assets_root: Path, mount_id: str, palace_root: Path | None) -> str:
     clean_mount = (mount_id or "ring0").strip()
     if clean_mount == "ring0":
@@ -78,15 +172,16 @@ def _resolve_subvault_prefix(assets_root: Path, mount_id: str, palace_root: Path
     if palace_root is not None:
         palace_yaml = palace_root / "palace.yaml"
         if palace_yaml.is_file():
-            txt = palace_yaml.read_text(encoding="utf-8", errors="replace")
-            pat = re.compile(
-                rf"-\s+id:\s*{re.escape(clean_mount)}\b[\s\S]{{0,500}}?\brel_path:\s*\"?([^\s\"#]+)\"?",
-            )
-            match = pat.search(txt)
-            if match:
-                rel = match.group(1).replace("\\", "/").strip("/")
-                if rel and ((assets_root / rel).is_dir() or (assets_root / "20-Packs").is_dir()):
-                    return f"{rel}/"
+            mounts, parse_failed = _parse_palace_mounts(palace_yaml)
+            if not parse_failed:
+                entry = next((m for m in mounts if m.get("id") == clean_mount), None)
+                rel_raw = entry.get("rel_path", "") if entry else ""
+                asset_root = entry.get("asset_root_id", "") if entry else ""
+                asset_root_ok = (not asset_root) or _is_safe_mount_value(asset_root)
+                if asset_root_ok and _is_safe_mount_value(rel_raw):
+                    rel = "/".join(p for p in rel_raw.strip().replace("\\", "/").split("/") if p)
+                    if (assets_root / rel).is_dir() or (assets_root / "20-Packs").is_dir():
+                        return f"{rel}/"
     if (assets_root / "20-Packs" / clean_mount).is_dir() or (assets_root / "20-Packs").is_dir():
         return f"20-Packs/{clean_mount}/"
     return ""

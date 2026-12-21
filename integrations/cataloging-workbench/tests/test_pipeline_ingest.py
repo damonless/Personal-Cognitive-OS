@@ -11,7 +11,7 @@ if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
 from cataloging_workbench.card_builder import build_clean_summary, build_draft_card, build_local_asset_uri, derive_doc_id
-from cataloging_workbench.cli import main as cli_main
+from cataloging_workbench.cli import catalog_single_file, main as cli_main
 from cataloging_workbench.models import ASSET_ZONES, ExtractionResult, LockedAssetRecord
 
 
@@ -76,6 +76,42 @@ class PipelineIngestTest(unittest.TestCase):
             self.assertFalse(f1.exists())
             self.assertTrue((assets / "10-Documents" / "sample-note.md").is_file())
             self.assertIn("ring0:sample-note", manifest.read_text(encoding="utf-8"))
+
+    def test_catalog_single_file_forwards_mount_id_to_pcos_ingest(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            assets, palace = root / "assets", root / "palace"
+            (assets / "20-Packs" / "my-pack" / "10-Documents").mkdir(parents=True, exist_ok=True)
+            (assets / "manifest.yaml").write_bytes(
+                b"schema_version: 1\nvault_id: test\nimmutability_policy: lock-on-ingest\nhash_algorithm: sha256\nentries: []\n"
+            )
+            palace.mkdir()
+            (palace / "palace.yaml").write_text("mounts:\n  - id: my-pack\n    rel_path: 20-Packs/my-pack\n", encoding="utf-8")
+
+            argv_log = root / "argv.json"
+            mock_cli = root / "mock_pcos_mount.py"
+            mock_cli.write_text(
+                f"import json, pathlib, sys\n"
+                f"pathlib.Path({str(argv_log)!r}).write_text(json.dumps(sys.argv[1:]), encoding='utf-8')\n"
+                "print(json.dumps({'ok': True, 'code': 'OK', 'data': {'status': 'pending_confirmation', 'doc_key': 'my-pack:note'}}))\n",
+                encoding="utf-8",
+            )
+            shim = root / ("mock_mount.cmd" if sys.platform == "win32" else "mock_mount.sh")
+            if sys.platform == "win32":
+                shim.write_text(f'@echo off\r\n"{sys.executable}" "{mock_cli}" %*\r\n', encoding="utf-8")
+            else:
+                shim.write_text(f'#!/bin/sh\n"{sys.executable}" "{mock_cli}" "$@"\n', encoding="utf-8")
+                shim.chmod(0o755)
+
+            src = root / "pack-note.md"
+            src.write_text("# Pack Note\n\nBody.\n", encoding="utf-8")
+            outcome = catalog_single_file(src, assets, palace, mount_id="my-pack", pcos_cmd=str(shim))
+            self.assertIsNotNone(outcome.ingest)
+            self.assertTrue(outcome.ingest.ok)
+            forwarded = json.loads(argv_log.read_text(encoding="utf-8"))
+            self.assertIn("--mount", forwarded)
+            idx = forwarded.index("--mount")
+            self.assertEqual(forwarded[idx + 1], "my-pack")
 
 
 if __name__ == "__main__":

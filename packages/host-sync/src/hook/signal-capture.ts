@@ -2,7 +2,7 @@ import fs from 'node:fs';
 
 export const TAIL_READ_BYTES = 128 * 1024;
 export const HOOK_COOLDOWN_STEPS = 4;
-export const MAX_HOOK_REMINDERS_PER_TURN = 4;
+export const MAX_HOOK_REMINDERS_PER_TURN = 1;
 
 export type HookSignalKind =
   | 'explicit_preference'
@@ -27,6 +27,7 @@ export interface HookConversationState {
   turnReminderCount: number;
   lastObservedUserStep: number;
   lastClearedStep: number;
+  lastPalaceRoot?: string;
 }
 
 export interface CapturedSignalReport {
@@ -63,7 +64,7 @@ const FACTUAL_CORRECTION_RE =
 const CMD_ERROR_RE =
   /(?:Command exited with code [1-9]|Traceback \(most recent call last\)|SyntaxError:|TypeError:|Error:)/i;
 const RAW_ATTACHMENT_RE =
-  /(?:[\\/](?:\.user_uploaded|documents|00-intake)[\\/][^\s"'`]*\.(?:xlsx|xlsm|xls|pdf|docx|pptx|schdoc))\b/i;
+  /(?:[\\/](?:\.user_uploaded|documents|00-intake)[\\/][^\r\n"'`|;<>]*?\.(?:xlsx|xlsm|xls|pdf|docx|pptx|schdoc))(?=$|[\s"'`|;<>),\]}])/i;
 
 const EDIT_TOOLS = new Set(['edit_file', 'write_file', 'write_to_file', 'replace_file_content', 'multi_replace_file_content']);
 const PCOS_WRITE_TOOLS = new Set(['pcos_propose', 'pcos_curate', 'evo_propose', 'evo_compact']);
@@ -216,10 +217,10 @@ interface StepScanSummary {
   readonly lastProposeStep: number;
   readonly editCount: number;
   readonly hasErrorRecovery: boolean;
-  readonly hasUnstagedAttachment: boolean;
+  readonly lastAttachmentStep: number;
 }
 
-function scanTranscriptSteps(steps: readonly TranscriptStep[]): StepScanSummary {
+function scanTranscriptSteps(steps: readonly TranscriptStep[], afterStep = -1): StepScanSummary {
   let latestStepIndex = steps.length > 0 ? steps.length - 1 : -1;
   let latestUserStepIndex = -1;
   let latestUserContent = '';
@@ -229,7 +230,7 @@ function scanTranscriptSteps(steps: readonly TranscriptStep[]): StepScanSummary 
   let editCount = 0;
   let hasUnrecoveredErr = false;
   let hasErrorRecovery = false;
-  let hasUnstagedAttachment = false;
+  let lastAttachmentStep = -1;
 
   for (let i = 0; i < steps.length; i += 1) {
     const step = steps[i];
@@ -253,15 +254,18 @@ function scanTranscriptSteps(steps: readonly TranscriptStep[]): StepScanSummary 
         editCount = 0;
         hasUnrecoveredErr = false;
         hasErrorRecovery = false;
-        hasUnstagedAttachment = false;
-      } else if (EDIT_TOOLS.has(name) || EDIT_TOOLS.has(innerName)) {
+        lastAttachmentStep = -1;
+        continue;
+      }
+      if (idx <= Math.max(afterStep, lastProposeStep)) continue;
+      if (EDIT_TOOLS.has(name) || EDIT_TOOLS.has(innerName)) {
         editCount += 1;
       } else if (name === 'read_file' || innerName === 'read_file') {
         const rawPath = normalizeTranscriptString(args['Path'] ?? args['path'] ?? tc['arguments']);
-        if (RAW_ATTACHMENT_RE.test(rawPath)) hasUnstagedAttachment = true;
+        if (RAW_ATTACHMENT_RE.test(rawPath)) lastAttachmentStep = idx;
       } else if (name === 'run_command' || innerName === 'run_command') {
         const cmd = normalizeTranscriptString(args['CommandLine'] ?? args['command']);
-        if (RAW_ATTACHMENT_RE.test(cmd)) hasUnstagedAttachment = true;
+        if (RAW_ATTACHMENT_RE.test(cmd)) lastAttachmentStep = idx;
         const out = normalizeTranscriptString(tc['output'] ?? tc['result'] ?? step.output);
         const failed = tc['status'] === 'ERROR' || (typeof tc['exit_code'] === 'number' && tc['exit_code'] !== 0) || CMD_ERROR_RE.test(out);
         if (failed) hasUnrecoveredErr = true;
@@ -280,7 +284,7 @@ function scanTranscriptSteps(steps: readonly TranscriptStep[]): StepScanSummary 
     lastProposeStep,
     editCount,
     hasErrorRecovery,
-    hasUnstagedAttachment,
+    lastAttachmentStep,
   };
 }
 
@@ -291,7 +295,7 @@ export function captureTranscriptSignals(
   steps: readonly TranscriptStep[],
   convState: HookConversationState = createDefaultHookConvState()
 ): CapturedSignalReport {
-  const scan = scanTranscriptSteps(steps);
+  const scan = scanTranscriptSteps(steps, convState.lastClearedStep);
   const userSignal = scan.latestUserStepIndex > scan.lastProposeStep && scan.latestUserStepIndex > convState.lastClearedStep
     ? classifyUserText(scan.latestUserContent)
     : { kind: 'none' as HookSignalKind, phrases: [] };
@@ -304,7 +308,7 @@ export function captureTranscriptSignals(
   } else if ((userSignal.kind === 'verified_distillation_candidate' && scan.userHadPriorModel) || scan.hasErrorRecovery || scan.editCount >= 4) {
     kind = 'verified_distillation_candidate';
     reason = userSignal.kind === 'verified_distillation_candidate' ? 'factual_correction' : scan.hasErrorRecovery ? 'error_recovery' : 'unproposed_edits';
-  } else if (scan.hasUnstagedAttachment && scan.lastProposeStep === -1) {
+  } else if (scan.lastAttachmentStep > Math.max(convState.lastClearedStep, scan.lastProposeStep)) {
     kind = 'verified_distillation_candidate';
     reason = 'unstaged_raw_attachment';
   }
@@ -315,7 +319,7 @@ export function captureTranscriptSignals(
 
   return {
     kind,
-    shouldInject: kind !== 'none' && (isNewUserSignal || (underCap && cooldownOk)),
+    shouldInject: kind !== 'none' && underCap && (isNewUserSignal || cooldownOk),
     reason,
     latestStepIndex: scan.latestStepIndex,
     latestUserStepIndex: scan.latestUserStepIndex,

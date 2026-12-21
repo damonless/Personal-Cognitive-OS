@@ -1,6 +1,11 @@
 import type { DocStatus, Ring, Visibility } from '@pcos/contracts';
 import type { PalaceDb } from './db.js';
-import { extractQueryCoverageUnits } from './cjk-tokenizer.js';
+import {
+  computeCjkRunCharCoverage,
+  extractQueryCoverageUnits,
+  type QuerySegment,
+} from './cjk-tokenizer.js';
+import { getTermExpansions, type CompiledLexicon } from './lexicon.js';
 import type { SearchOptions } from './search.js';
 
 export interface CandidateDoc {
@@ -69,25 +74,66 @@ export function docBelongsToRepo(doc: CandidateDoc, repoId: string): boolean {
   return false;
 }
 
-export function computeQueryCoverage(doc: CandidateDoc, units: readonly string[]): number {
-  if (units.length === 0) return 1;
+const HYPHENATED_DIGIT_RE = /^(?=.*\d)[a-z0-9]+(?:-[a-z0-9]+)+$/i;
+
+export function matchesAsciiSegment(haystack: string, token: string): boolean {
+  if (HYPHENATED_DIGIT_RE.test(token)) {
+    const escaped = token.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return new RegExp(`(?<![a-z0-9])${escaped}(?![a-z0-9])`, 'i').test(haystack);
+  }
+  return haystack.includes(token);
+}
+
+function scoreSegmentCredit(haystack: string, seg: QuerySegment, lexicon?: CompiledLexicon): number {
+  let credit =
+    seg.kind === 'ascii'
+      ? matchesAsciiSegment(haystack, seg.value)
+        ? 1.0
+        : 0
+      : computeCjkRunCharCoverage(haystack, seg.value);
+  if (credit < 1.0 && lexicon) {
+    for (const exp of getTermExpansions(seg.value, lexicon)) {
+      if (matchesAsciiSegment(haystack, exp)) {
+        credit = Math.max(credit, 0.8);
+        break;
+      }
+    }
+  }
+  return credit;
+}
+
+export function computeQueryCoverage(
+  doc: CandidateDoc,
+  unitsOrSegments: readonly (string | QuerySegment)[],
+  lexicon?: CompiledLexicon
+): number {
+  if (unitsOrSegments.length === 0) return 1;
   const haystack = `${doc.title}\n${doc.doc_id}\n${doc.summary}\n${doc.rel_path}\n${doc.tags_text}\n${doc.body}`.toLowerCase();
   let matched = 0;
-  for (const unit of units) {
-    if (haystack.includes(unit)) matched += 1;
+  for (const item of unitsOrSegments) {
+    if (typeof item === 'string') {
+      matched += matchesAsciiSegment(haystack, item) ? 1 : 0;
+    } else {
+      matched += scoreSegmentCredit(haystack, item, lexicon);
+    }
   }
-  return matched / units.length;
+  return matched / unitsOrSegments.length;
 }
 
 export function passesCoverageAndFloor(
   doc: CandidateDoc,
   baseScore: number,
-  units: readonly string[],
-  hasLexiconHit: boolean
+  unitsOrSegments: readonly (string | QuerySegment)[],
+  lexicon?: CompiledLexicon,
+  rawUnitCount = unitsOrSegments.length
 ): boolean {
   if (baseScore < MIN_BASE_RELEVANCE) return false;
-  if (!hasLexiconHit && units.length >= 2) {
-    const cov = computeQueryCoverage(doc, units);
+  const hasHyphenatedDigit = unitsOrSegments.some((u) => {
+    const val = typeof u === 'string' ? u : u.kind === 'ascii' ? u.value : '';
+    return HYPHENATED_DIGIT_RE.test(val);
+  });
+  if (unitsOrSegments.length >= 2 || rawUnitCount >= 2 || hasHyphenatedDigit) {
+    const cov = computeQueryCoverage(doc, unitsOrSegments, lexicon);
     if (cov < 0.5) return false;
   }
   return true;
@@ -172,6 +218,9 @@ export function appendScopeSql(opts: SearchOptions, where: string[], params: (st
   if (statuses) {
     where.push(`d.status IN (${statuses.map(() => '?').join(',')})`);
     params.push(...statuses);
+  }
+  if (opts.level === 'L1' && (!opts.types || opts.types.length === 0)) {
+    where.push("d.type != 'project-state'");
   }
   return true;
 }

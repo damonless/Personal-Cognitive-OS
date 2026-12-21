@@ -96,6 +96,39 @@ class ExtractorsTest(unittest.TestCase):
             self.assertEqual(res_png.confidence, 0.2)
             self.assertEqual(res_png.suggested_zone, "50-Lab-Waveforms")
 
+    def test_truncation_notices_and_metadata(self) -> None:
+        import openpyxl  # type: ignore[import-not-found]
+        import pymupdf  # type: ignore[import-not-found]
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_dir = Path(tmp)
+            big_xlsx = tmp_dir / "wide_tall.xlsx"
+            wb = openpyxl.Workbook()
+            ws = wb.active
+            ws.title = "S1"
+            for r in range(1, 85):
+                ws.append([f"C{r}_{c}" for c in range(1, 15)])
+            wb.save(str(big_xlsx))
+            res_xlsx = extract_document(big_xlsx)
+            self.assertTrue(res_xlsx.metadata.get("truncated"))
+            self.assertIn("Truncated", res_xlsx.markdown)
+
+            big_pdf = tmp_dir / "many_pages.pdf"
+            doc = pymupdf.open()
+            for p in range(22):
+                page = doc.new_page()
+                page.insert_text((72, 72), f"Page {p + 1} engineering specification body text entry.")
+            doc.save(str(big_pdf))
+            doc.close()
+            res_pdf = extract_document(big_pdf)
+            self.assertTrue(res_pdf.metadata.get("truncated"))
+            self.assertIn("Truncated PDF content", res_pdf.markdown)
+
+            big_txt = tmp_dir / "long_log.txt"
+            big_txt.write_text("A" * 40500, encoding="utf-8")
+            res_txt = extract_document(big_txt)
+            self.assertTrue(res_txt.metadata.get("truncated"))
+            self.assertIn("Truncated 500 additional chars", res_txt.markdown)
+
 
 if __name__ == "__main__":
     unittest.main()

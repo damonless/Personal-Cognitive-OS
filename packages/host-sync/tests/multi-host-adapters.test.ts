@@ -287,4 +287,62 @@ describe('Phase 3 Multi-Host HostAdapters (Q8-B)', () => {
       db.close();
     }
   });
+
+  it('emits summary-only inline markers, compaction footer notices, and hard-invariant line-boundary warnings (DEF-026)', async () => {
+    const palaceDir = makeTempDir('pcos-def026-palace-');
+    const homeDir = makeTempDir('pcos-def026-home-');
+    const db = TelemetryDb.open(palaceDir);
+    try {
+      const compactRes = renderPreferenceBlockWithBudget(
+        [
+          {
+            doc_key: 'ring0:empty-pref',
+            title: 'Empty Pref',
+            summary: 'Empty body card.',
+            body: '   ',
+            policy_level: 'default-preference',
+            sha256: 'e'.repeat(64),
+          },
+          {
+            doc_key: 'ring0:large-pref',
+            title: 'Large Pref',
+            summary: 'Large body card.',
+            body: 'Detailed verbose policy clause. '.repeat(30),
+            policy_level: 'default-preference',
+            sha256: 'f'.repeat(64),
+          },
+        ],
+        { maxChars: 420 }
+      );
+      assert.equal(compactRes.compactedCount, 1);
+      assert.equal(compactRes.droppedCount, 0);
+      assert.ok(compactRes.warning);
+      assert.ok(compactRes.block.includes('[summary-only: body compacted to fit host budget; inspect `ring0:large-pref` for full text]'));
+      assert.equal(compactRes.block.includes('ring0:empty-pref` for full text'), false);
+      assert.ok(compactRes.block.includes('compacted 1 card body(ies)'));
+
+      const invLines = Array.from({ length: 14 }, (_, i) => `- Clause ${i + 1}: keep verification strict.`).join('\n');
+      const hardCard: PreferenceCard = {
+        doc_key: 'ring0:hard-clauses',
+        title: 'Hard Clauses',
+        summary: 'Multi-line hard invariant.',
+        body: invLines,
+        policy_level: 'hard-invariant',
+        sha256: '1'.repeat(64),
+      };
+      const hardRes = renderPreferenceBlockWithBudget([hardCard], { maxChars: 520 });
+      assert.equal(hardRes.hardInvariantTruncated, true);
+      assert.ok(hardRes.warning?.includes('WARNING: hard-invariant clauses truncated'));
+      assert.ok(hardRes.block.includes('Clause 1: keep verification strict.'));
+      assert.ok(hardRes.block.includes('WARNING: hard-invariant clauses truncated on line boundary'));
+
+      const claude = new ClaudeCodeAdapter({ homeDir, telemetryDb: db, maxChars: 520 });
+      const target = claude.resolveDefaultTarget(homeDir);
+      const syncOut = await claude.syncPreferencesWithUndo([hardCard], target);
+      assert.equal(syncOut.changed, true);
+      assert.ok(syncOut.warning?.includes('hard-invariant'));
+    } finally {
+      db.close();
+    }
+  });
 });

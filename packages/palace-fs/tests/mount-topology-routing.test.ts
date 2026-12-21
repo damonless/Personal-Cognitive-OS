@@ -10,6 +10,7 @@ import {
   assertUniqueMountIds,
   assertUniqueRepoIdClaims,
   computeChildMountExclusions,
+  deriveEffectiveRing,
   extractFirstCodeAnchorRepoId,
   getMountSubdirs,
   isPathInMountInbox,
@@ -298,5 +299,50 @@ test('loadPalaceConfig supports sibling-root mode, validates asset_root_id, and 
   assert.throws(
     () => loadPalaceConfig(palaceRoot),
     (err) => isPcosError(err) && err.code === 'PCOS_ERR_SCHEMA_INVALID'
+  );
+});
+
+test('deriveEffectiveRing prevents non-owner personal 20-Packs from spoofing 10-kits or bypassing clampPackRing (DEF-021)', () => {
+  assert.equal(
+    deriveEffectiveRing({
+      mountId: 'personal-pack',
+      mountRing: 'ring-2',
+      mountVisibility: 'personal',
+      relPath: '10-kits/spoof.md',
+      docType: 'rule',
+    }),
+    'ring-2'
+  );
+  assert.equal(
+    deriveEffectiveRing({
+      mountId: 'personal-pack',
+      mountRing: 'ring-2',
+      mountVisibility: 'personal',
+      relPath: '10-self/spoof.md',
+      docType: 'preference',
+      ringRoutes: ['10-self=ring-0', '10-kits=ring-1'],
+    }),
+    'ring-2'
+  );
+  assert.equal(
+    deriveEffectiveRing({
+      mountId: 'personal-pack',
+      mountRing: 'ring-2',
+      mountVisibility: 'personal',
+      relPath: '10-kits/spoof-route.md',
+      docType: 'rule',
+      ringRoutes: ['10-kits=ring-1'],
+    }),
+    'ring-2'
+  );
+  assert.equal(
+    deriveEffectiveRing({
+      mountId: 'ring0',
+      mountRing: 'ring-0',
+      mountVisibility: 'personal',
+      relPath: '10-kits/owner-kit.md',
+      docType: 'rule',
+    }),
+    'ring-1'
   );
 });

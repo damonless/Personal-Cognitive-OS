@@ -205,7 +205,17 @@
         "body": { "type": "string" },
         "project_slug": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$" },
         "repo_id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$" }
-      }
+      },
+      "allOf": [
+        {
+          "if": { "required": ["op"], "properties": { "op": { "const": "update" } } },
+          "then": { "required": ["target_id", "expected_sha256"] }
+        },
+        {
+          "if": { "required": ["op"], "properties": { "op": { "const": "supersede" } } },
+          "then": { "required": ["supersedes_id", "expected_sha256"] }
+        }
+      ]
     },
     "SearchInput": {
       "type": "object",
@@ -318,7 +328,7 @@
     "ProposeInput": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["op", "source_channel"],
+      "required": ["source_channel"],
       "properties": {
         "op": { "type": "string", "enum": ["create", "update", "supersede"] },
         "source_channel": {
@@ -355,10 +365,16 @@
       },
       "allOf": [
         {
+          "anyOf": [
+            { "required": ["op"] },
+            { "required": ["operations"] }
+          ]
+        },
+        {
           "if": {
             "allOf": [
               { "not": { "required": ["operations"] } },
-              { "properties": { "op": { "enum": ["update", "supersede"] } } }
+              { "required": ["op"], "properties": { "op": { "enum": ["update", "supersede"] } } }
             ]
           },
           "then": { "required": ["target_id", "expected_sha256"] }
@@ -367,7 +383,7 @@
           "if": {
             "allOf": [
               { "not": { "required": ["operations"] } },
-              { "properties": { "op": { "const": "supersede" } } }
+              { "required": ["op"], "properties": { "op": { "const": "supersede" } } }
             ]
           },
           "then": { "required": ["supersedes_id"] }

@@ -110,8 +110,8 @@ export class CuratorEngine {
     return undoPreferenceWithSync(this.context, undoId);
   }
 
-  syncHosts(): Promise<number> {
-    return syncPreferencesToHosts(this.context);
+  syncHosts(options?: { readonly activeMountIds?: readonly string[] }): Promise<number> {
+    return syncPreferencesToHosts(this.context, options);
   }
 
   listActivePreferences() {

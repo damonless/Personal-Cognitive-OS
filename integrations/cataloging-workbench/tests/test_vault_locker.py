@@ -56,6 +56,53 @@ class VaultLockerTest(unittest.TestCase):
             text = manifest.read_text(encoding="utf-8")
             self.assertEqual(text.count("ring0:doc-20261209-12345678"), 1)
 
+    def test_mount_block_isolation_key_order_and_fail_closed_paths(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            assets = root / "assets"
+            palace = root / "palace"
+            palace.mkdir()
+            (assets / "00-Personal" / "10-Documents").mkdir(parents=True, exist_ok=True)
+            (assets / "20-Packs" / "pack-a" / "10-Documents").mkdir(parents=True, exist_ok=True)
+            (assets / "20-Packs" / "pack-b" / "10-Documents").mkdir(parents=True, exist_ok=True)
+            (assets / "20-Packs" / "custom-a" / "10-Documents").mkdir(parents=True, exist_ok=True)
+            (assets / "manifest.yaml").write_bytes(b"schema_version: 1\nentries: []\n")
+
+            src = root / "note.txt"
+            src.write_text("hello", encoding="utf-8")
+
+            # 1. pack-a omits rel_path; must NOT bleed into pack-b's rel_path
+            (palace / "palace.yaml").write_text(
+                "mounts:\n  - id: pack-a\n    mode: ro\n  - id: pack-b\n    rel_path: 20-Packs/pack-b\n",
+                encoding="utf-8",
+            )
+            rec_a = lock_asset(src, assets, mount_id="pack-a", palace_root=palace, dry_run=True)
+            self.assertEqual(rec_a.rel_path, "20-Packs/pack-a/10-Documents/note.txt")
+
+            # 2. Arbitrary key order (rel_path before id) within single - item resolves cleanly
+            (palace / "palace.yaml").write_text(
+                "mounts:\n  - rel_path: 20-Packs/custom-a\n    id: pack-a\n",
+                encoding="utf-8",
+            )
+            rec_reordered = lock_asset(src, assets, mount_id="pack-a", palace_root=palace, dry_run=True)
+            self.assertEqual(rec_reordered.rel_path, "20-Packs/custom-a/10-Documents/note.txt")
+
+            # 3. Inline YAML {/[, .. traversal, leading /, and drive-abs C: fail closed to safe fallback
+            for bad_yaml in [
+                "mounts: [{id: pack-a, rel_path: 20-Packs/custom-a}]\n",
+                "mounts:\n  - {id: pack-a, rel_path: 20-Packs/custom-a}\n",
+                "mounts:\n  - id: pack-a\n    rel_path: ../escape\n",
+                "mounts:\n  - id: pack-a\n    rel_path: /abs/escape\n",
+                "mounts:\n  - id: pack-a\n    rel_path: C:/forbidden\n",
+                "mounts:\n  - id: pack-a\n    rel_path: 20-Packs/custom-a\n    asset_root_id: ../bad\n",
+                "mounts:\n  - id: pack-a\n    extra:\n      rel_path: 20-Packs/custom-a\n",
+                "mounts:\n  - id: pack-a\n    exclude_paths:\n      - id: pack-a\n        rel_path: 20-Packs/custom-a\n",
+                "mounts:\n  -\n    id: pack-a\n    rel_path: 20-Packs/custom-a\n",
+            ]:
+                (palace / "palace.yaml").write_text(bad_yaml, encoding="utf-8")
+                rec_safe = lock_asset(src, assets, mount_id="pack-a", palace_root=palace, dry_run=True)
+                self.assertEqual(rec_safe.rel_path, "20-Packs/pack-a/10-Documents/note.txt", msg=bad_yaml)
+
 
 if __name__ == "__main__":
     unittest.main()
