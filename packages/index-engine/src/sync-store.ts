@@ -365,7 +365,7 @@ export function collectDeletedCandidatesForDir(
 
 export function loadExistingDocsForDirs(db: PalaceDb, mountId: string, dirtyFiles: Set<string>, dirtyDirs: Set<string>): Map<string, ExistingDocMeta> {
   if (dirtyDirs.size === 0 && dirtyFiles.size <= 200) return loadExistingDocsForPaths(db, mountId, [...dirtyFiles]);
-  if (!dirtyDirs.has('') && dirtyDirs.size <= 20) {
+  if (dirtyDirs.size > 0 && !dirtyDirs.has('') && dirtyDirs.size <= 20) {
     const clauses: string[] = [];
     const params: string[] = [mountId];
     for (const dir of dirtyDirs) {
@@ -378,6 +378,7 @@ export function loadExistingDocsForDirs(db: PalaceDb, mountId: string, dirtyFile
       clauses.push(`rel_path IN (${[...dirtyFiles].map(() => '?').join(',')})`);
       params.push(...dirtyFiles);
     }
+    if (clauses.length === 0) return loadExistingDocs(db, mountId);
     const rows = db.sqlite
       .prepare(`SELECT rowid, doc_key, rel_path, mtime_ms, size_bytes, sha256 FROM documents WHERE mount_id = ? AND (${clauses.join(' OR ')})`)
       .all(...params) as unknown as ExistingDocMeta[];

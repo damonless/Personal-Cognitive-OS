@@ -204,7 +204,7 @@ describe('Modular pcos-antigravity-hook', () => {
       input: JSON.stringify({ conversationId: 'cli-pre-palace' }),
       encoding: 'utf8',
     });
-    const preJson = JSON.parse(preOut.trim()) as { injectSteps?: { ephemeralMessage: string }[] };
+    const preJson = JSON.parse(preOut.trim()) as { injectSteps?: { systemMessage: string }[] };
     assert.ok(preJson.injectSteps && preJson.injectSteps.length === 1);
   });
 
@@ -328,9 +328,37 @@ describe('Modular pcos-antigravity-hook', () => {
       { statePath: path.join(palaceDir, 'state.json'), includeL0Overview: true }
     );
     assert.ok('injectSteps' in hookOut && hookOut.injectSteps && hookOut.injectSteps.length === 1);
-    const msg = hookOut.injectSteps[0]!.ephemeralMessage;
+    const msg = hookOut.injectSteps[0]!.systemMessage;
     assert.ok(msg.includes('ring0:inv-1'));
     assert.equal(msg.includes('pack-emp:inv-leak'), false);
     assert.equal(msg.includes('pack-emp:self-leak'), false);
+  });
+
+  it('gates mid-turn invocationNum > 0 and suppresses writes for read-only subagents (DEF-011)', async () => {
+    const palaceDir = makeTempDir('pcos-hook-def011-');
+    setupMockPalace(palaceDir);
+    fs.writeFileSync(path.join(palaceDir, '05-Inbox', 'incoming', 'item.md'), '# Item\n', 'utf8');
+    const statePath = path.join(palaceDir, 'state.json');
+
+    const midTurn = await handleHookInvocation(
+      'PreInvocation',
+      { palaceRoot: palaceDir, conversationId: 'conv-mid', invocationNum: 2 },
+      { statePath }
+    );
+    assert.deepEqual(midTurn, {});
+
+    const txPath = path.join(palaceDir, 'tx.jsonl');
+    fs.writeFileSync(
+      txPath,
+      JSON.stringify({ step_index: 1, type: 'USER_INPUT', content: 'always prefer short answers' }) + '\n',
+      'utf8'
+    );
+    const roOut = await handleHookInvocation(
+      'PreInvocation',
+      { palaceRoot: palaceDir, conversationId: 'conv-ro', transcriptPath: txPath, readOnly: true },
+      { statePath }
+    );
+    const roMsg = 'injectSteps' in roOut && roOut.injectSteps ? roOut.injectSteps.map((s) => s.systemMessage).join('\n') : '';
+    assert.equal(roMsg.includes('pcos_propose'), false);
   });
 });

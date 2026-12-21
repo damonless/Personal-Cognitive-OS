@@ -304,3 +304,49 @@ test('hydrateCoreFrontmatter enforces employer visibility ceiling and valid enum
   const clamped = empPalace.readDocument('employer-kb-example', 'forced-employer.md');
   assert.equal(clamped.frontmatter.visibility, 'employer');
 });
+
+test('applySchemaAdapter preserves native code_anchors, array asset_refs, links, caused_by, updated, and nested ext', (t) => {
+  const { packDir, palace } = setupPalaceWithPackFixture(t);
+  fs.writeFileSync(
+    path.join(packDir, '30-Field-Cases', 'native-rich.md'),
+    [
+      '---',
+      'id: native-rich-card',
+      'type: domain',
+      'title: Native Rich Card',
+      'status: active',
+      'updated: 2026-12-18',
+      'summary: Ensures read-time adapter never drops native extended metadata.',
+      'asset_refs:',
+      '  - local://${ASSETS_ROOT}/10-Documents/spec-a.pdf',
+      '  - feishu://wiki/demoToken123',
+      'links:',
+      '  - employer-kb-example:peer-a',
+      'caused_by:',
+      '  - ring0:adr-0002',
+      'code_anchors:',
+      '  - repo_id: demo-repo',
+      '    file: src/loop.c',
+      '    symbol: runLoop',
+      '    line_start: 10',
+      '    line_end: 20',
+      'ext:',
+      '  custom_ns:',
+      '    tag_val: keep-me',
+      '---',
+      '# Native Rich Card',
+    ].join('\n'),
+    'utf8'
+  );
+  const doc = palace.readDocument('employer-kb-example', '30-Field-Cases/native-rich.md');
+  assert.equal(doc.frontmatter.updated, '2026-12-18');
+  assert.equal(doc.frontmatter.code_anchors?.length, 1);
+  assert.equal(doc.frontmatter.code_anchors?.[0]?.symbol, 'runLoop');
+  assert.deepEqual(doc.frontmatter.asset_refs, [
+    'local://${ASSETS_ROOT}/10-Documents/spec-a.pdf',
+    'feishu://wiki/demoToken123',
+  ]);
+  assert.deepEqual(doc.frontmatter.links, ['employer-kb-example:peer-a']);
+  assert.deepEqual(doc.frontmatter.caused_by, ['ring0:adr-0002']);
+  assert.equal(doc.frontmatter.ext?.['custom_ns']?.['tag_val'], 'keep-me');
+});

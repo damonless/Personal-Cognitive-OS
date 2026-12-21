@@ -425,4 +425,28 @@ describe('@pcos/curator 5-state evolution, optimistic locking, snapshots & Ring 
       curator.close();
     }
   });
+
+  it('clamps ai_distilled proposals to status inbox even if caller requests active', async () => {
+    const { root: palaceDir } = createEvolutionPalace();
+    const curator = CuratorEngine.open(palaceDir, { enableWatcher: false });
+    try {
+      const res = await curator.propose({
+        op: 'create',
+        source_channel: 'ai_distilled',
+        frontmatter: {
+          id: 'ai-attempt-active',
+          type: 'rule',
+          title: 'AI Attempted Active Rule',
+          status: 'active',
+          summary: 'Must stay quarantined as inbox.',
+        },
+        body: 'Prefer deterministic assertions over heuristics.\n',
+      });
+      assert.equal(res.status, 'quarantined_inbox');
+      const saved = curator.context.index.palace.readDocument('ring0', '05-Inbox/ai-attempt-active.md');
+      assert.equal(saved.frontmatter.status, 'inbox');
+    } finally {
+      curator.close();
+    }
+  });
 });

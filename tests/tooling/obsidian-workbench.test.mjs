@@ -111,7 +111,7 @@ test('installObsidianSkills verifies manifest dry-run, offline physical install,
   const dry = installObsidianSkills({ dryRun: true, target: path.join(os.tmpdir(), 'pcos-unused-skills') });
   assert.equal(dry.dryRun, true);
   assert.equal(dry.packs.length, 3);
-  assert.equal(dry.packs.reduce((sum, p) => sum + p.skills.length, 0), 12);
+  assert.equal(dry.packs.reduce((sum, p) => sum + p.skills.length, 0), 7);
 
   withTempDir('pcos-obs-skills-', (tmp) => {
     const repo = path.join(tmp, 'pack-repo'), target = path.join(tmp, 'target-skills'), manifestPath = path.join(tmp, 'manifest.json');

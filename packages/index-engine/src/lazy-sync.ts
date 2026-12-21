@@ -199,23 +199,23 @@ export async function runLazySync(
     }
 
     let plan: MountDiffPlan | null = null;
+    let processedFiles: Set<string> | null = null;
+    let processedDirs: Set<string> | null = null;
     if (isInitial || hasDrift) {
       state = ensureWatcherAttached(mount, watchers, enableWatcher, mountExcluded);
       if (state) {
-        state.dirtyFiles.clear();
-        state.dirtyDirs.clear();
+        processedFiles = new Set(state.dirtyFiles);
+        processedDirs = new Set(state.dirtyDirs);
         state.overflow = false;
       }
       plan = buildFullDiffPlan(mount, loadExistingDocs(db, mount.id), mountExcluded, hasDrift);
       options.coldVerifiedMounts?.add(mount.id);
     } else if (needsColdVerify) {
       if (hint) {
-        const files = new Set<string>([...(state?.dirtyFiles ?? []), ...hint.files]);
-        const dirs = new Set<string>([...(state?.dirtyDirs ?? []), ...hint.dirs]);
-        if (state) {
-          state.dirtyFiles.clear();
-          state.dirtyDirs.clear();
-        }
+        processedFiles = new Set<string>(state?.dirtyFiles ?? []);
+        processedDirs = new Set<string>(state?.dirtyDirs ?? []);
+        const files = new Set<string>([...processedFiles, ...hint.files]);
+        const dirs = new Set<string>([...processedDirs, ...hint.dirs]);
         const existingDirs = dirs.size > 0 ? loadExistingDirs(db, mount.id) : undefined;
         plan = buildDirtyDiffPlan(
           mount,
@@ -229,18 +229,18 @@ export async function runLazySync(
       } else {
         state = ensureWatcherAttached(mount, watchers, enableWatcher, mountExcluded);
         if (state) {
-          state.dirtyFiles.clear();
-          state.dirtyDirs.clear();
+          processedFiles = new Set(state.dirtyFiles);
+          processedDirs = new Set(state.dirtyDirs);
         }
         plan = buildVerifiedColdDiffPlan(db, mount, mountExcluded);
         options.coldVerifiedMounts?.add(mount.id);
       }
     } else if (state?.watcher) {
       if (state.dirtyFiles.size === 0 && state.dirtyDirs.size === 0 && !hint) continue;
-      const files = new Set<string>([...state.dirtyFiles, ...(hint?.files ?? [])]);
-      const dirs = new Set<string>([...state.dirtyDirs, ...(hint?.dirs ?? [])]);
-      state.dirtyFiles.clear();
-      state.dirtyDirs.clear();
+      processedFiles = new Set<string>(state.dirtyFiles);
+      processedDirs = new Set<string>(state.dirtyDirs);
+      const files = new Set<string>([...processedFiles, ...(hint?.files ?? [])]);
+      const dirs = new Set<string>([...processedDirs, ...(hint?.dirs ?? [])]);
       const existingDirs = dirs.size > 0 ? loadExistingDirs(db, mount.id) : undefined;
       plan = buildDirtyDiffPlan(
         mount,
@@ -263,6 +263,8 @@ export async function runLazySync(
       totalDeleted += stats.deleted;
       totalHashNoop += stats.hashNoop;
     }
+    if (state && processedFiles) for (const f of processedFiles) state.dirtyFiles.delete(f);
+    if (state && processedDirs) for (const d of processedDirs) state.dirtyDirs.delete(d);
     ensureWatcherAttached(mount, watchers, enableWatcher, mountExcluded);
   }
 

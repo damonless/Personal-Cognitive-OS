@@ -10,7 +10,9 @@
       "skills": [
         "obsidian-markdown",
         "obsidian-bases",
-        "json-canvas",
+        "json-canvas"
+      ],
+      "optional_skills": [
         "obsidian-cli",
         "obsidian-headless",
         "defuddle",
@@ -23,9 +25,11 @@
       "ref": "1265976d9746a84858b4b7b42fb86a215aa93de9",
       "source_subdir": ".",
       "skills": [
-        "obsidian-canvas-creator",
         "mermaid-visualizer",
         "excalidraw-diagram"
+      ],
+      "optional_skills": [
+        "obsidian-canvas-creator"
       ]
     },
     {
