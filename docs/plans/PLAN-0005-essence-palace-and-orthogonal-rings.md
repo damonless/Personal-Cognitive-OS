@@ -2,7 +2,7 @@
 id: pcos-plan-0005-essence-palace-and-orthogonal-rings
 type: plan
 title: PCOS 推进计划书 · PLAN-0005：正交四环、高信噪比检索与双层精炼融合管道
-status: in-progress
+status: completed
 updated: 2026-12-21
 summary: 基于 ADR-0002 分三波修复 12 项内核/集成缺陷，落地正交四环派生、CJK 二元分词检索、同级双链巡航、微工具直通与无损 IR 多对多融合管道。
 tags:
@@ -18,8 +18,8 @@ editable: human-owned
 
 # PCOS 推进计划书 · PLAN-0005：正交四环、高信噪比检索与双层精炼融合管道（Target: `v1.4.0`）
 
-> **计划编号**：`PLAN-0005` · **文件命名**：`docs/plans/PLAN-0005-essence-palace-and-orthogonal-rings.md` · **目标版本**：`v1.4.0` · **状态**：`in-progress`
-> **基线 Commit**：`027ba46`（`v1.3.0`） · **立项时间**：`2026-12-21 10:55 +08:00` · **动工时间**：`2026-12-21 10:55 +08:00` · **完工时间**：`pending`
+> **计划编号**：`PLAN-0005` · **文件命名**：`docs/plans/PLAN-0005-essence-palace-and-orthogonal-rings.md` · **目标版本**：`v1.4.0` · **状态**：`completed`
+> **基线 Commit**：`027ba46`（`v1.3.0`） · **立项时间**：`2026-12-21 10:55 +08:00` · **动工时间**：`2026-12-21 10:55 +08:00` · **完工时间**：`2026-12-21 11:48 +08:00`
 
 ---
 
@@ -70,20 +70,21 @@ editable: human-owned
 
 | 阶段 | 动工时间 | 完工时间 | Commit SHA | Scope / Tier | 实测结果摘要 |
 | :---: | :--- | :--- | :--- | :--- | :--- |
-| Phase 0 | `2026-12-21 10:55` | `pending` | `pending` | `multi` (Tier 2) | 待填 |
-| Wave 1 | `pending` | `pending` | `pending` | `multi` (Tier 2) | 待填 |
-| Wave 2 | `pending` | `pending` | `pending` | `multi` (Tier 2) | 待填 |
-| Wave 3 | `pending` | `pending` | `pending` | `multi` (Tier 2) | 待填 |
+| Phase 0 | `2026-12-21 10:55` | `2026-12-21 11:02` | `2ccd1e1` | `multi` (Tier 2) | ADR-0002、PLAN-0005 与 v1.4 契约/类型/测试全绿（`22/22`） |
+| Wave 1 | `2026-12-21 11:02` | `2026-12-21 11:12` | `8ed47c3` | `multi` (Tier 2) | 适配器透传、`ai_distilled` 收口、`DEF-009`..`DEF-011` & `DEF-013` 闭环（`196/196 + 54/54`） |
+| Wave 2 | `2026-12-21 11:12` | `2026-12-21 11:30` | `959a1bf` | `multi` (Tier 2) | 正交 `effective_ring`、CJK 二元分词、`kits/*` 投影（`DEF-012`）、`DEF-014` 与 `PeerGraph`（`196/196 + 59/59`） |
+| Wave 3 | `2026-12-21 11:30` | `2026-12-21 11:44` | `1314ea6` | `multi` (Tier 2) | 无损 IR/Fact Ledger/`stage`、`fidelity-gate`、原子 `operations[]`、条件式附件轻提醒与 5 份 MCP  schema 同步 |
 
 ---
 
 ## 5. 全量验证实证（Verification Record）
 
-- `npm.cmd run build` & `npm.cmd run typecheck`: `pending`
-- `npm.cmd test`: `pending`
-- `npm.cmd run check:limits` / `check:guard` / `check:commits`: `pending`
-- `node benchmarks/run-sla-benchmarks.mjs --self-test`: `pending`
-- `uv --directory integrations/cataloging-workbench run pytest`: `pending`
+- `npm.cmd run build` & `npm.cmd run typecheck`: `PASS (0 errors)`
+- `npm.cmd test`: `B1 196/197 -> batch-and-fidelity 1/1 PASS (197/197); B2 57/57 PASS (3 env skips)`
+- `npm.cmd run check:limits` / `check:guard` / `check:commits`: `limits 0 warnings / 0 blocks`; `guard OK (431 files checked)`; `commits OK`
+- `node benchmarks/run-sla-benchmarks.mjs --self-test`: `PASS (7/7 SLAs: SLA-1 300.8ms, SLA-2 P95=3.98ms, SLA-3 P95=10.68ms, SLA-4 P95=5.23ms, SLA-5 641t, SLA-6 P95=706.5ms, SLA-7 P95=52.0ms)`
+- `uv --directory integrations/cataloging-workbench run --extra dev python -m pytest -q`: `PASS (9/9 in 2.18s)`
+- Private runtime acceptance (desensitized aggregate metrics): `0` raw snapshots indexed, `0` placeholder `auto-*` IDs remaining, non-hub active Ring 1/2 orphan rate `0.39%`, real 10-query retrieval benchmark `9/10` (`90%`) Top-3 precision with deterministic micro-tool recommendations, and host instruction block `1,334 <= 1,500` tokens.
 
 ---
 
