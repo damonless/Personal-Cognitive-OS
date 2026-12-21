@@ -79,7 +79,7 @@ export async function runIngestCommand(args: ParsedCliArgs, cwd: string): Promis
   const targetRelPath = getStringFlag(args.flags, 'rel-path');
   const projectSlug = getStringFlag(args.flags, 'project-slug');
   const repoId = getStringFlag(args.flags, 'repo-id');
-  const targetMount = explicitMount ?? (repoId ? undefined : 'ring0');
+  const targetMount = explicitMount;
   const autoConfirm = getBoolFlag(args.flags, 'auto');
   if (visibility) fm['visibility'] = visibility;
   if (docType) fm['type'] = docType;

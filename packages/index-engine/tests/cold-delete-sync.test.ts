@@ -4,6 +4,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, it } from 'node:test';
 import { IndexEngine } from '@pcos/index-engine';
+import { isExcludedPath } from '../dist/cold-sync.js';
+import { runLazySync, type MountWatchState } from '../dist/lazy-sync.js';
+import { loadExistingDocsForDirs } from '../dist/sync-store.js';
 
 const tempDirs: string[] = [];
 
@@ -219,6 +222,133 @@ describe('Cold lazy-sync deletion & mount_dirs hygiene (>25 docs)', () => {
       assert.equal(hit2.results.length, 1);
     } finally {
       watchedReopen.close();
+    }
+  });
+
+  it('DEF-027: handles 1..20 dirtyDirs + >200 dirtyFiles without ghost rows, excludes nested templates/, and preserves overflow on commit error', async () => {
+    // 1. Nested templates/ exclusion
+    assert.equal(isExcludedPath('foo/templates/bar.md', false, []), true);
+    assert.equal(isExcludedPath('80-Domains/sub/templates/nested.md', true, []), true);
+
+    // 2. Mixed 1..20 dirtyDirs + >200 dirtyFiles falls back to full loadExistingDocs
+    const tmp = mkTmp('pcos-def027-');
+    const palaceDir = path.join(tmp, 'palace');
+    initPalaceWithDocs(palaceDir, 20);
+    fs.mkdirSync(path.join(palaceDir, '80-Domains', 'templates'), { recursive: true });
+    fs.writeFileSync(
+      path.join(palaceDir, '80-Domains', 'templates', 'nested-tpl.md'),
+      '---\nid: nested-tpl\ntype: domain\ntitle: Nested Tpl\nstatus: active\nupdated: 2026-12-20\nsummary: Excluded.\n---\nBody.\n',
+      'utf8'
+    );
+
+    const engine = IndexEngine.open(palaceDir, { enableWatcher: false });
+    try {
+      await engine.sync();
+      assert.equal(engine.getDocument('ring0:nested-tpl'), null);
+
+      const dirtyFiles = new Set(Array.from({ length: 205 }, (_, i) => `80-Domains/card-${i}.md`));
+      const dirtyDirs = new Set(['05-Inbox']);
+      const loaded = loadExistingDocsForDirs(engine.db, 'ring0', dirtyFiles, dirtyDirs);
+      assert.equal(loaded.has('80-Domains/card-0.md'), true);
+      assert.equal(loaded.has('80-Domains/sub-a/nested-card.md'), true);
+
+      // End-to-end deletion of 80-Domains/card-0.md when 1 dirtyDir + >200 dirtyHints
+      fs.rmSync(path.join(palaceDir, '80-Domains', 'card-0.md'));
+      const hints = [
+        { mountId: 'ring0', relPath: '05-Inbox/temp-inbox.md' },
+        ...Array.from({ length: 205 }, (_, i) => ({ mountId: 'ring0', relPath: `80-Domains/card-${i}.md` })),
+      ];
+      const syncRes = await engine.sync({ dirtyHints: hints });
+      assert.equal(syncRes.deleted, 1);
+      assert.equal(engine.getDocument('ring0:card-0'), null);
+    } finally {
+      engine.close();
+    }
+
+    // 3. state.overflow remains true when commitMountPlan throws and clears once commit succeeds
+    const ovTmp = mkTmp('pcos-def027-ov-');
+    const ovPalaceDir = path.join(ovTmp, 'palace');
+    const ovEmpDir = path.join(ovTmp, 'emp-pack');
+    fs.mkdirSync(ovEmpDir, { recursive: true });
+    initPalaceWithDocs(ovPalaceDir, 1);
+    const ovYaml = fs.readFileSync(path.join(ovPalaceDir, 'palace.yaml'), 'utf8');
+    fs.writeFileSync(
+      path.join(ovPalaceDir, 'palace.yaml'),
+      ovYaml.replace(
+        'mounts: []',
+        [
+          'mounts:',
+          '  - id: emp-pack',
+          '    enabled: true',
+          '    ring: ring-2',
+          '    mode: ro',
+          '    visibility: employer',
+          '    local_binding_key: emp_path',
+          '    schema_adapter_ref: test-emp-v1',
+          'schema_adapters:',
+          '  test-emp-v1:',
+          '    id_field: id',
+          '    type_field: type',
+          '    type_default: domain',
+          '    title_fallback: h1_or_filename',
+          '    status_field: status',
+          '    status_default: active',
+          '    updated_fields:',
+          '      - updated',
+          '    updated_fallback: file_mtime',
+          '    summary_fallback: first_paragraph_120',
+          '    editable_default: human-owned',
+          '    ext_namespace: ext.test_emp',
+          '    asset_ref_fields:',
+          '      - asset',
+        ].join('\n')
+      ),
+      'utf8'
+    );
+    fs.writeFileSync(
+      path.join(ovPalaceDir, '.pcos', 'local.yaml'),
+      `schema_version: 1\nmachine_id: test-win\nbindings:\n  emp_path: "${ovEmpDir.replace(/\\/g, '\\\\')}"\n`,
+      'utf8'
+    );
+    fs.writeFileSync(
+      path.join(ovEmpDir, 'ok.md'),
+      '---\nid: emp-ok\ntype: domain\ntitle: Emp OK\nstatus: active\nupdated: 2026-12-20\n---\nOK.\n',
+      'utf8'
+    );
+    const ovEngine = IndexEngine.open(ovPalaceDir, { enableWatcher: false });
+    const watchers = new Map<string, MountWatchState>();
+    const coldVerified = new Set<string>();
+    try {
+      await runLazySync(ovEngine.db, ovEngine.palace, watchers, false, { coldVerifiedMounts: coldVerified });
+      const state: MountWatchState = {
+        mountId: 'emp-pack',
+        rootPath: ovEmpDir,
+        watcher: null,
+        dirtyFiles: new Set(),
+        dirtyDirs: new Set(),
+        overflow: true,
+      };
+      watchers.set('emp-pack', state);
+
+      // Trigger strictConfidentiality throw inside commitMountPlan -> hydrateIntoBatch
+      const badDoc = path.join(ovEmpDir, 'bad-confidential.md');
+      fs.writeFileSync(
+        badDoc,
+        '---\nid: bad-conf\ntype: domain\ntitle: Bad Conf\nstatus: active\nupdated: 2026-12-20\nasset: "gdrive://file/secret"\n---\nBody.\n',
+        'utf8'
+      );
+      await assert.rejects(
+        () => runLazySync(ovEngine.db, ovEngine.palace, watchers, false, { strictConfidentiality: true, coldVerifiedMounts: coldVerified }),
+        /gdrive/i
+      );
+      assert.equal(state.overflow, true);
+
+      // Fix the offending file and retry: overflow clears after commitMountPlan succeeds
+      fs.rmSync(badDoc);
+      await runLazySync(ovEngine.db, ovEngine.palace, watchers, false, { strictConfidentiality: true, coldVerifiedMounts: coldVerified });
+      assert.equal(state.overflow, false);
+    } finally {
+      ovEngine.close();
     }
   });
 });

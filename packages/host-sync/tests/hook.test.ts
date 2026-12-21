@@ -7,10 +7,12 @@ import { DatabaseSync } from 'node:sqlite';
 import { afterEach, describe, it } from 'node:test';
 import {
   L0_HOOK_TOKEN_BUDGET,
+  MAX_HOOK_REMINDERS_PER_TURN,
   TOTAL_HOOK_TOKEN_BUDGET,
   captureTranscriptSignals,
   clearLazyProbeCache,
   composeHookInjection,
+  createDefaultHookConvState,
   handleHookInvocation,
   loadL0PalaceOverview,
   probePalaceLazy,
@@ -389,5 +391,106 @@ describe('Modular pcos-antigravity-hook', () => {
       { step_index: 3, type: 'MODEL', tool_calls: [{ name: 'pcos_propose', args: {} }] },
     ]);
     assert.equal(afterPropose.kind, 'none');
+  });
+
+  it('handles attachment spaces, earlier pcos_propose, Stop clearing, MAX_HOOK_REMINDERS_PER_TURN=1, and read-only inbox suppression (DEF-028)', async () => {
+    assert.equal(MAX_HOOK_REMINDERS_PER_TURN, 1);
+
+    // Earlier pcos_propose must not blind later attachment with spaces in path
+    const laterAttachment = captureTranscriptSignals([
+      { step_index: 1, type: 'USER_INPUT', content: 'Review earlier rule and new spec.' },
+      { step_index: 2, type: 'MODEL', tool_calls: [{ name: 'pcos_propose', args: {} }] },
+      {
+        step_index: 3,
+        type: 'MODEL',
+        tool_calls: [{ name: 'read_file', args: { Path: 'C:\\data\\00-intake\\Power Spec Rev 2.pdf' } }],
+      },
+    ]);
+    assert.equal(laterAttachment.kind, 'verified_distillation_candidate');
+    assert.equal(laterAttachment.reason, 'unstaged_raw_attachment');
+    assert.equal(laterAttachment.shouldInject, true);
+
+    // Same-turn cap blocks repeated reminders even if user step was not yet recorded
+    const capped = captureTranscriptSignals(
+      [
+        { step_index: 1, type: 'PLANNER_RESPONSE', content: 'ok' },
+        { step_index: 2, type: 'USER_INPUT', content: 'always prefer short answers' },
+      ],
+      { ...createDefaultHookConvState(), turnReminderCount: 1 }
+    );
+    assert.equal(capped.shouldInject, false);
+
+    // Multi-turn Stop advances lastClearedStep and mid-turn allows attachment once without spamming
+    const palaceDir = makeTempDir('pcos-hook-def028-');
+    setupMockPalace(palaceDir);
+    fs.writeFileSync(path.join(palaceDir, '05-Inbox', 'incoming', 'item.md'), '# Item\n', 'utf8');
+    const statePath = path.join(palaceDir, 'state.json');
+    const txPath = path.join(palaceDir, 'tx.jsonl');
+    fs.writeFileSync(
+      txPath,
+      [
+        JSON.stringify({ step_index: 1, type: 'USER_INPUT', content: 'Inspect this file.' }),
+        JSON.stringify({
+          step_index: 2,
+          type: 'MODEL',
+          tool_calls: [{ name: 'read_file', args: { Path: 'C:\\work\\documents\\Design Report.docx' } }],
+        }),
+      ].join('\n') + '\n',
+      'utf8'
+    );
+
+    // Read-only subagent via enableWriteTools=false or subagentRole suppresses both Inbox incoming and pcos_propose
+    const roByFlag = await handleHookInvocation(
+      'PreInvocation',
+      { palaceRoot: palaceDir, conversationId: 'conv-ro-flag', transcriptPath: txPath, enableWriteTools: false },
+      { statePath }
+    );
+    assert.deepEqual(roByFlag, {});
+    const roByRole = await handleHookInvocation(
+      'PreInvocation',
+      { palaceRoot: palaceDir, conversationId: 'conv-ro-role', transcriptPath: txPath, subagentRole: 'Codebase Reviewer' },
+      { statePath }
+    );
+    assert.deepEqual(roByRole, {});
+
+    // Mid-turn invocationNum > 0 allows unstaged_raw_attachment once, then suppresses second call in same turn
+    const midAttach = await handleHookInvocation(
+      'PreInvocation',
+      { palaceRoot: palaceDir, conversationId: 'conv-attach', transcriptPath: txPath, invocationNum: 1 },
+      { statePath }
+    );
+    assert.ok('injectSteps' in midAttach && midAttach.injectSteps?.length === 1);
+    const midSpam = await handleHookInvocation(
+      'PreInvocation',
+      { palaceRoot: palaceDir, conversationId: 'conv-attach', transcriptPath: txPath, invocationNum: 2 },
+      { statePath }
+    );
+    assert.deepEqual(midSpam, {});
+
+    // Stop clears lastRemindedStep so next turn does not re-trigger the cleared attachment
+    await handleHookInvocation('Stop', { conversationId: 'conv-attach' }, { statePath });
+    fs.appendFileSync(txPath, JSON.stringify({ step_index: 3, type: 'USER_INPUT', content: 'Continue.' }) + '\n', 'utf8');
+    fs.rmSync(path.join(palaceDir, '05-Inbox', 'incoming', 'item.md'));
+    const nextTurn = await handleHookInvocation(
+      'PreInvocation',
+      { palaceRoot: palaceDir, conversationId: 'conv-attach', transcriptPath: txPath, invocationNum: 0 },
+      { statePath }
+    );
+    assert.deepEqual(nextTurn, {});
+
+    // Stateless calls (no transcript) against the same palace remind once and suppress repeat call
+    fs.writeFileSync(path.join(palaceDir, '05-Inbox', 'incoming', 'item2.md'), '# Item 2\n', 'utf8');
+    const stateless1 = await handleHookInvocation(
+      'PreInvocation',
+      { palaceRoot: palaceDir, conversationId: 'conv-stateless', invocationNum: 0 },
+      { statePath }
+    );
+    assert.ok('injectSteps' in stateless1 && stateless1.injectSteps?.length === 1);
+    const stateless2 = await handleHookInvocation(
+      'PreInvocation',
+      { palaceRoot: palaceDir, conversationId: 'conv-stateless', invocationNum: 0 },
+      { statePath }
+    );
+    assert.deepEqual(stateless2, {});
   });
 });

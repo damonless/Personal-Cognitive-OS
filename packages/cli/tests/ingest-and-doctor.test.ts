@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { describe, it } from 'node:test';
 import { CLI_EXIT_CODES, deriveIngestDocId, runCli } from '@pcos/cli';
-import { PalaceFs } from '@pcos/palace-fs';
+import { PalaceFs, parsePcosYaml, stringifyPcosYaml } from '@pcos/palace-fs';
 
 interface RunResult { readonly code: number; readonly stdout: string; readonly json: { ok: boolean; data: Record<string, unknown> } | null; }
 async function execCli(argv: readonly string[], cwd: string): Promise<RunResult> {
@@ -79,6 +79,66 @@ describe('@pcos/cli ingest & doctor regressions', () => {
       fs.writeFileSync(assetFile, 'pdf', 'utf8');
       const resolved = await execCli(['doctor', '--palace', palace, '--json'], tmp);
       assert.deepEqual([resolved.json?.data['broken_links'], resolved.json?.data['score']], [0, 100]);
+    } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+  });
+  it('honors explicit --mount and auto-routes by frontmatter code_anchors[0].repo_id when omitted', async () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'pcos-ingest-mount-route-'));
+    const palace = path.join(tmp, 'palace');
+    const packDir = path.join(palace, '20-Packs', 'pack-alpha');
+    const anchoredNote = path.join(tmp, 'anchored-memory.md');
+    const explicitNote = path.join(tmp, 'explicit-mount.md');
+    try {
+      await execCli(['init', '--dir', palace, '--json'], tmp);
+      fs.mkdirSync(path.join(packDir, 'projects', 'repo-alpha', 'memories'), { recursive: true });
+      const yamlPath = path.join(palace, 'palace.yaml');
+      const manifest = parsePcosYaml(fs.readFileSync(yamlPath, 'utf8'));
+      manifest['mounts'] = [
+        {
+          id: 'pack-alpha',
+          ring: 'ring-2',
+          mode: 'gated-rw',
+          enabled: true,
+          rel_path: '20-Packs/pack-alpha',
+          visibility: 'employer',
+          repo_ids: ['repo-alpha'],
+          write_whitelist: ['**'],
+          write_schema_validator: 'core-frontmatter',
+        },
+      ];
+      fs.writeFileSync(yamlPath, stringifyPcosYaml(manifest), 'utf8');
+      fs.writeFileSync(
+        anchoredNote,
+        [
+          '---',
+          'id: anchored-mem-01',
+          'type: memory',
+          'title: Anchored Memory',
+          'status: active',
+          'updated: 2026-12-21',
+          'summary: Verify auto-routing via code_anchors[0].repo_id when --mount is omitted.',
+          'code_anchors:',
+          '  - repo_id: repo-alpha',
+          '    file: src/main.ts',
+          '    symbol: runLoop',
+          '---',
+          '',
+          'Verified root cause body.',
+          '',
+        ].join('\n'),
+        'utf8'
+      );
+      fs.writeFileSync(
+        explicitNote,
+        '---\nid: explicit-01\ntype: domain\ntitle: Explicit Mount Note\nstatus: active\nupdated: 2026-12-21\nsummary: Explicit --mount overrides default.\n---\n\nExplicit mount body.\n',
+        'utf8'
+      );
+      const autoRouted = await execCli(['ingest', anchoredNote, '--palace', palace, '--auto', '--json'], tmp);
+      assert.equal(autoRouted.code, CLI_EXIT_CODES.OK);
+      assert.equal(autoRouted.json?.data['doc_key'], 'pack-alpha:anchored-mem-01');
+
+      const explicitRes = await execCli(['ingest', explicitNote, '--palace', palace, '--mount', 'pack-alpha', '--auto', '--json'], tmp);
+      assert.equal(explicitRes.code, CLI_EXIT_CODES.OK);
+      assert.equal(explicitRes.json?.data['doc_key'], 'pack-alpha:explicit-01');
     } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
   });
 });

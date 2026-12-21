@@ -16,24 +16,24 @@ export function classifyStageAMode(ctx: GateExecutionContext): StageAMode {
   const zone = (ctx.target_zone || posixRel.split('/')[0] || '').replace(/\/+$/, '');
   const docType = ctx.frontmatter.type;
   const effRing = ctx.effective_ring ?? ctx.ring;
-  const isKit = Boolean(ctx.is_kit_target) || posixRel.startsWith('kits/') || effRing === 'ring-1';
+  const isKit = Boolean(ctx.is_kit_target) || posixRel.startsWith('kits/');
 
-  if ((effRing === 'ring-0' || effRing === 'ring-1') && ANTI_SPOOF_CAPABILITY_RE.test(posixRel)) {
-    return 'full';
-  }
-  if ((effRing === 'ring-2' || effRing === 'ring-3') && !(ctx.is_kit_target || posixRel.startsWith('kits/'))) {
-    return 'exempt';
-  }
-  if (!isKit && (ctx.frontmatter.status === 'inbox' || zone === '05-Inbox' || zone === '70-Projects' || zone === '10-Self')) {
-    return 'exempt';
-  }
-  if (!isKit && docType === 'domain') {
-    return 'exempt';
-  }
   if (isKit) {
     return docType === 'rule' || docType === 'skill' || docType === 'principle' || docType === 'tool'
       ? 'full'
       : 'exempt';
+  }
+  if ((effRing === 'ring-0' || effRing === 'ring-1') && ANTI_SPOOF_CAPABILITY_RE.test(posixRel)) {
+    return 'full';
+  }
+  if (ctx.frontmatter.status === 'inbox' || zone === '05-Inbox' || zone === '70-Projects' || zone === '10-Self') {
+    return 'exempt';
+  }
+  if (effRing === 'ring-2' || effRing === 'ring-3') {
+    return 'exempt';
+  }
+  if (docType === 'domain') {
+    return 'exempt';
   }
   if (docType === 'rule' || docType === 'skill' || docType === 'principle') return 'full';
   if (docType === 'tool') return 'model-only';

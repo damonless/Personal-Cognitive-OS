@@ -6,7 +6,9 @@ import { afterEach, describe, it } from 'node:test';
 import {
   CuratorEngine,
   findCrossRingDependencies,
+  isRing0HardInvariant,
   listEffectivePreferenceDocs,
+  loadRing0InvariantIds,
   resolveTargetDocument,
 } from '@pcos/curator';
 
@@ -300,6 +302,114 @@ describe('@pcos/curator multi-mount routing, pack preferences, cross-mount move 
       // resolveTargetDocument on flat/excluded paths works cleanly
       const resolved = await resolveTargetDocument(curator.context, 'ws-pack:emp-note');
       assert.equal(resolved.mount.id, 'ws-pack');
+    } finally {
+      curator.close();
+    }
+  });
+
+  it('excludes ring0 30-Product/40-Architecture principle cards from Ring 0 invariants/prefs and syncs bound repo prefs to workspace targets (DEF-021, DEF-025)', async () => {
+    const { root, geminiMd, repoRoot } = createMultiMountPalace();
+    const ring0Root = path.join(root, '00-Personal');
+    for (const d of ['00-Atlas', '30-Product', '40-Architecture']) {
+      fs.mkdirSync(path.join(ring0Root, d), { recursive: true });
+    }
+    const writeMd = (rel: string, content: string) => fs.writeFileSync(path.join(ring0Root, rel), content, 'utf8');
+
+    writeMd(
+      '10-Self/self-inv.md',
+      '---\nid: self-inv\ntype: principle\ntitle: Self Invariant\nstatus: active\nupdated: 2026-12-10\nsummary: Ring 0 invariant.\npolicy_level: hard-invariant\n---\nEnforce Ring 0 safety.\n'
+    );
+    writeMd(
+      '30-Product/prod-principle.md',
+      '---\nid: prod-principle\ntype: principle\ntitle: Product Principle\nstatus: active\nupdated: 2026-12-10\nsummary: Product rule.\npolicy_level: hard-invariant\n---\nProduct principle body.\n'
+    );
+    writeMd(
+      '40-Architecture/arch-principle.md',
+      '---\nid: arch-principle\ntype: principle\ntitle: Arch Principle\nstatus: active\nupdated: 2026-12-10\nsummary: Architecture rule.\npolicy_level: hard-invariant\n---\nArchitecture principle body.\n'
+    );
+    // Domain cards in root, 00-Atlas, 05-Inbox, and README must NOT trigger >=3 domain synthesis gate
+    writeMd(
+      'README.md',
+      '---\nid: root-domain-readme\ntype: domain\ntitle: Root Domain\nstatus: active\nupdated: 2026-12-10\nsummary: Root readme.\n---\n# Root\n'
+    );
+    writeMd(
+      '00-Atlas/atlas-domain.md',
+      '---\nid: atlas-domain\ntype: domain\ntitle: Atlas Domain\nstatus: active\nupdated: 2026-12-10\nsummary: Atlas domain.\n---\n# Atlas\n'
+    );
+    writeMd(
+      '05-Inbox/inbox-domain.md',
+      '---\nid: inbox-domain\ntype: domain\ntitle: Inbox Domain\nstatus: active\nupdated: 2026-12-10\nsummary: Inbox domain.\n---\n# Inbox\n'
+    );
+    writeMd(
+      '80-Domains/README.md',
+      '---\nid: domains-readme\ntype: domain\ntitle: Domains Readme\nstatus: active\nupdated: 2026-12-10\nsummary: Domains readme.\n---\n# Domains\n'
+    );
+
+    const workspaceClaude = path.join(repoRoot, 'CLAUDE.md');
+    fs.writeFileSync(workspaceClaude, '# Workspace Claude\n', 'utf8');
+
+    const curator = CuratorEngine.open(root, {
+      enableWatcher: false,
+      repoRoots: { 'demo-repo': repoRoot },
+      defaultRepoRoot: repoRoot,
+      hostTargets: [
+        { host_id: 'antigravity', target_path: geminiMd },
+        { host_id: 'claude-code', target_path: workspaceClaude },
+      ],
+    });
+    try {
+      await curator.context.index.sync({ fullScan: true });
+
+      const invIds = loadRing0InvariantIds(curator.context);
+      assert.equal(invIds.has('self-inv'), true);
+      assert.equal(invIds.has('prod-principle'), false);
+      assert.equal(invIds.has('arch-principle'), false);
+
+      const prodDoc = curator.context.index.palace.readDocument('ring0', '30-Product/prod-principle.md');
+      assert.equal(isRing0HardInvariant(prodDoc), false);
+      const selfDoc = curator.context.index.palace.readDocument('ring0', '10-Self/self-inv.md');
+      assert.equal(isRing0HardInvariant(selfDoc), true);
+
+      const effRing0 = listEffectivePreferenceDocs(curator.context, ['ring0']);
+      assert.ok(effRing0.some((d) => d.doc_key === 'ring0:self-inv'));
+      assert.equal(effRing0.some((d) => d.doc_key === 'ring0:prod-principle'), false);
+      assert.equal(effRing0.some((d) => d.doc_key === 'ring0:arch-principle'), false);
+
+      const packPref = await curator.propose({
+        op: 'create',
+        source_channel: 'explicit_preference',
+        target_mount: 'emp-pack',
+        frontmatter: {
+          id: 'ws-bound-pref',
+          type: 'preference',
+          title: 'Workspace Bound Pref',
+          summary: 'Applies to demo-repo workspace only.',
+        },
+        body: 'Follow demo-repo formatting.\n',
+      });
+      assert.equal(packPref.status, 'applied');
+
+      await curator.syncHosts();
+      assert.equal(fs.readFileSync(geminiMd, 'utf8').includes('ws-bound-pref'), false);
+      assert.equal(fs.readFileSync(geminiMd, 'utf8').includes('self-inv'), true);
+      assert.equal(fs.readFileSync(workspaceClaude, 'utf8').includes('ws-bound-pref'), true);
+
+      // Orphan active domain card still passes fidelity-gate because root/atlas/inbox/README domain files are excluded
+      const domainCreate = await curator.propose({
+        op: 'create',
+        source_channel: 'human_fed',
+        target_mount: 'ring0',
+        target_zone: '80-Domains',
+        auto_confirm: true,
+        frontmatter: {
+          id: 'first-real-domain',
+          type: 'domain',
+          title: 'First Real Domain',
+          summary: 'Only real domain card in 80-Domains.',
+        },
+        body: '# First Real Domain\n',
+      });
+      assert.equal(domainCreate.status, 'applied', JSON.stringify(domainCreate.error));
     } finally {
       curator.close();
     }

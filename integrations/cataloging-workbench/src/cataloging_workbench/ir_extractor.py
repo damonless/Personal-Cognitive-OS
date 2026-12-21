@@ -9,6 +9,9 @@ from .altium_parser import extract_hardware_markdown, is_hardware_text_file
 from .models import ExtractionResult
 
 _RED_HEX_RE = re.compile(r"^[0-9A-Fa-f]{6,8}$")
+MAX_IR_ROWS = 5000
+MAX_IR_COLS = 128
+MAX_CONSECUTIVE_BLANK_ROWS = 200
 
 
 def _clean_cell_text(val: Any) -> str:
@@ -47,6 +50,64 @@ def _render_lossless_table(rows: list[list[str]]) -> str:
     return "\n".join(lines)
 
 
+def _build_clamped_merged_map(ws: Any, max_row: int, max_col: int) -> dict[tuple[int, int], tuple[str, bool]]:
+    merged_map: dict[tuple[int, int], tuple[str, bool]] = {}
+    for rng in ws.merged_cells.ranges:
+        r_start = max(1, rng.min_row)
+        r_end = min(max_row, rng.max_row)
+        c_start = max(1, rng.min_col)
+        c_end = min(max_col, rng.max_col)
+        if r_start > r_end or c_start > c_end:
+            continue
+        anchor = ws.cell(rng.min_row, rng.min_col)
+        anchor_txt = _clean_cell_text(anchor.value)
+        anchor_red = _is_red_font_cell(anchor) if anchor_txt else False
+        for rr in range(r_start, r_end + 1):
+            for cc in range(c_start, c_end + 1):
+                merged_map[(rr, cc)] = (anchor_txt, anchor_red)
+    return merged_map
+
+
+def _extract_openpyxl_sheet(ws: Any) -> tuple[list[list[str]], int]:
+    bounded_max_row = min(ws.max_row or 0, MAX_IR_ROWS)
+    bounded_max_col = min(ws.max_column or 0, MAX_IR_COLS)
+    if bounded_max_row <= 0 or bounded_max_col <= 0:
+        return [], 0
+    merged_map = _build_clamped_merged_map(ws, bounded_max_row, bounded_max_col)
+    rows: list[list[str]] = []
+    max_used_col = 0
+    red_cells = 0
+    consecutive_blank = 0
+    for r_idx, row_cells in enumerate(
+        ws.iter_rows(min_row=1, max_row=bounded_max_row, min_col=1, max_col=bounded_max_col),
+        start=1,
+    ):
+        row_vals: list[str] = []
+        for c_idx, cell in enumerate(row_cells, start=1):
+            if (r_idx, c_idx) in merged_map:
+                txt, is_red = merged_map[(r_idx, c_idx)]
+            else:
+                txt = _clean_cell_text(cell.value)
+                is_red = _is_red_font_cell(cell) if txt else False
+            if is_red:
+                red_cells += 1
+                if not txt.startswith("[REV_RED] "):
+                    txt = f"[REV_RED] {txt}"
+            row_vals.append(txt)
+        if any(row_vals):
+            consecutive_blank = 0
+            for idx in range(len(row_vals) - 1, -1, -1):
+                if row_vals[idx]:
+                    max_used_col = max(max_used_col, idx + 1)
+                    break
+            rows.append(row_vals)
+        else:
+            consecutive_blank += 1
+            if consecutive_blank >= MAX_CONSECUTIVE_BLANK_ROWS:
+                break
+    return ([r[:max_used_col] for r in rows] if max_used_col > 0 else []), red_cells
+
+
 def _extract_openpyxl_lossless(path: Path) -> tuple[list[tuple[str, list[list[str]]]], int, int]:
     import openpyxl  # type: ignore[import-not-found]
 
@@ -56,41 +117,8 @@ def _extract_openpyxl_lossless(path: Path) -> tuple[list[tuple[str, list[list[st
     red_cells = 0
     try:
         for name in wb.sheetnames:
-            ws = wb[name]
-            merged_map: dict[tuple[int, int], tuple[str, bool]] = {}
-            for rng in ws.merged_cells.ranges:
-                anchor = ws.cell(rng.min_row, rng.min_col)
-                anchor_txt = _clean_cell_text(anchor.value)
-                anchor_red = _is_red_font_cell(anchor) if anchor_txt else False
-                for rr in range(rng.min_row, rng.max_row + 1):
-                    for cc in range(rng.min_col, rng.max_col + 1):
-                        merged_map[(rr, cc)] = (anchor_txt, anchor_red)
-
-            max_row = ws.max_row or 0
-            max_col = ws.max_column or 0
-            rows: list[list[str]] = []
-            max_used_col = 0
-            for r_idx in range(1, max_row + 1):
-                row_vals: list[str] = []
-                for c_idx in range(1, max_col + 1):
-                    if (r_idx, c_idx) in merged_map:
-                        txt, is_red = merged_map[(r_idx, c_idx)]
-                    else:
-                        cell = ws.cell(r_idx, c_idx)
-                        txt = _clean_cell_text(cell.value)
-                        is_red = _is_red_font_cell(cell) if txt else False
-                    if is_red:
-                        red_cells += 1
-                        if not txt.startswith("[REV_RED] "):
-                            txt = f"[REV_RED] {txt}"
-                    row_vals.append(txt)
-                if any(row_vals):
-                    for idx in range(len(row_vals) - 1, -1, -1):
-                        if row_vals[idx]:
-                            max_used_col = max(max_used_col, idx + 1)
-                            break
-                    rows.append(row_vals)
-            trimmed = [r[:max_used_col] for r in rows] if max_used_col > 0 else []
+            trimmed, sheet_red = _extract_openpyxl_sheet(wb[name])
+            red_cells += sheet_red
             total_rows += len(trimmed)
             sheets.append((name, trimmed))
     finally:
@@ -106,15 +134,18 @@ def _extract_xls_lossless(path: Path) -> tuple[list[tuple[str, list[list[str]]]]
         book = xlrd.open_workbook(str(path))
         for idx in range(book.nsheets):
             sh = book.sheet_by_index(idx)
+            nrows = min(sh.nrows, MAX_IR_ROWS)
+            ncols = min(sh.ncols, MAX_IR_COLS)
             rows = [
-                [_clean_cell_text(sh.cell_value(r, c)) for c in range(sh.ncols)]
-                for r in range(sh.nrows)
+                [_clean_cell_text(sh.cell_value(r, c)) for c in range(ncols)]
+                for r in range(nrows)
             ]
             sheets.append((sh.name, [r for r in rows if any(r)]))
     except Exception:
         raw_sheets = _extract_disguised_xls(path)
         for name, rows in raw_sheets:
-            sheets.append((name, [[_clean_cell_text(c) for c in r] for r in rows if any(r)]))
+            clipped = [[_clean_cell_text(c) for c in r[:MAX_IR_COLS]] for r in rows[:MAX_IR_ROWS]]
+            sheets.append((name, [r for r in clipped if any(r)]))
     total_rows = sum(len(rows) for _, rows in sheets)
     return sheets, total_rows
 

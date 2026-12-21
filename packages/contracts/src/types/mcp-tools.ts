@@ -157,7 +157,7 @@ export type SourceChannel =
   | 'explicit_preference';
 
 export interface ProposeInput {
-  readonly op: ProposeOp;
+  readonly op?: ProposeOp;
   readonly source_channel: SourceChannel;
   readonly target_mount?: string;
   readonly target_rel_path?: string;

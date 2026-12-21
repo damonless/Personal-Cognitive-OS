@@ -176,6 +176,18 @@ describe('AntigravityAdapter & HostAdapterRegistry', () => {
     const syncRes = await adapter.syncPreferencesWithUndo(bigCards, adapter.resolveDefaultTarget(homeDir));
     assert.equal(syncRes.changed, true);
     assert.equal(syncRes.truncated, true);
+    assert.ok(syncRes.warning);
     assert.ok((syncRes.token_estimate ?? 9999) <= 1500, `Expected <=1500t, got ${syncRes.token_estimate}`);
+  });
+
+  it('never cuts mid-line on oversized single-line blocks in truncateManagedBlockToChars (DEF-026)', () => {
+    const longLine = 'A'.repeat(500);
+    const block = `${PCOS_MARKER_BEGIN}\n## PCOS Managed Preferences\n\n${longLine}\n${PCOS_MARKER_END}`;
+    const res = truncateManagedBlockToChars(block, 220);
+    assert.equal(res.truncated, true);
+    assert.ok(res.block.length <= 220);
+    assert.ok(res.block.startsWith(PCOS_MARKER_BEGIN));
+    assert.ok(res.block.trimEnd().endsWith(PCOS_MARKER_END));
+    assert.equal(res.block.includes('AAAA'), false);
   });
 });

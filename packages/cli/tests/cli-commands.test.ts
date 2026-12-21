@@ -267,4 +267,71 @@ describe('@pcos/cli thin subcommands & exit codes', () => {
       fs.rmSync(tmp, { recursive: true, force: true });
     }
   });
+
+  it('DEF-022: projects, searches, inspects, and purges virtual kit-* mounts across index, search, and inspect', async () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'pcos-cli-kits-'));
+    const palaceDir = path.join(tmp, 'palace');
+    try {
+      await execCli(['init', '--dir', palaceDir, '--json'], tmp);
+      const customKitRules = path.join(palaceDir, '10-Kits', 'custom-cli-kit', 'rules');
+      fs.mkdirSync(customKitRules, { recursive: true });
+      fs.writeFileSync(
+        path.join(palaceDir, '10-Kits', 'custom-cli-kit', 'kit.yaml'),
+        'id: custom-cli-kit\nname: Custom CLI Kit\n',
+        'utf8'
+      );
+      fs.writeFileSync(
+        path.join(customKitRules, 'virtual-kit-rule.md'),
+        '---\nid: virtual-kit-rule\ntype: rule\ntitle: Virtual Kit Sentinel Rule\nstatus: active\nupdated: 2026-12-20\nsummary: Virtual kit rule for CLI inspection.\n---\n# Virtual Rule\n\nSentinelTokenKitXYZ.\n',
+        'utf8'
+      );
+
+      const yamlPath = path.join(palaceDir, 'palace.yaml');
+      const manifest = parsePcosYaml(fs.readFileSync(yamlPath, 'utf8'));
+      const kits = Array.isArray(manifest['kits']) ? (manifest['kits'] as Record<string, unknown>[]) : [];
+      kits.push({ id: 'custom-cli-kit', enabled: true });
+      manifest['kits'] = kits;
+      fs.writeFileSync(yamlPath, stringifyPcosYaml(manifest), 'utf8');
+
+      // 1. pcos index (incremental) projects virtual kits
+      const idxRes = await execCli(['index', '--palace', palaceDir, '--json'], tmp);
+      assert.equal(idxRes.code, CLI_EXIT_CODES.OK);
+
+      // 2. pcos inspect reads virtual kit-* document
+      const inspectRes = await execCli(['inspect', 'kit-custom-cli-kit:virtual-kit-rule', '--palace', palaceDir, '--json'], tmp);
+      assert.equal(inspectRes.code, CLI_EXIT_CODES.OK);
+      assert.equal(inspectRes.json?.data['doc_key'], 'kit-custom-cli-kit:virtual-kit-rule');
+      assert.match(String(inspectRes.json?.data['content'] ?? ''), /SentinelTokenKitXYZ/);
+
+      // 3. pcos search --rebuild finds built-in and custom virtual kits
+      const searchRes = await execCli(['search', 'SentinelTokenKitXYZ', '--palace', palaceDir, '--rebuild', '--json'], tmp);
+      assert.equal(searchRes.code, CLI_EXIT_CODES.OK);
+      const searchHits = searchRes.json?.data['results'] as { doc_key?: string }[];
+      assert.ok(searchHits.some((r) => r.doc_key === 'kit-custom-cli-kit:virtual-kit-rule'));
+
+      // 4. Disabling custom-cli-kit and running pcos search purges virtual kit-custom-cli-kit:* cleanly
+      manifest['kits'] = kits.map((k) => (k['id'] === 'custom-cli-kit' ? { ...k, enabled: false } : k));
+      fs.writeFileSync(yamlPath, stringifyPcosYaml(manifest), 'utf8');
+      const afterDisable = await execCli(['search', 'SentinelTokenKitXYZ', '--palace', palaceDir, '--json'], tmp);
+      assert.equal(afterDisable.code, CLI_EXIT_CODES.OK);
+      const afterHits = afterDisable.json?.data['results'] as { doc_key?: string }[];
+      assert.equal(afterHits.some((r) => String(r.doc_key ?? '').startsWith('kit-custom-cli-kit:')), false);
+      const inspectAfter = await execCli(['inspect', 'kit-custom-cli-kit:virtual-kit-rule', '--palace', palaceDir, '--json'], tmp);
+      assert.notEqual(inspectAfter.code, CLI_EXIT_CODES.OK);
+
+      // 5. Built-in virtual kit (outside ring0) is indexed when enabled and completely absent when disabled
+      const builtInEnabled = await execCli(['search', 'bootstrap', '--palace', palaceDir, '--mount', 'kit-software-engineering', '--json'], tmp);
+      assert.equal(builtInEnabled.code, CLI_EXIT_CODES.OK);
+      assert.ok((builtInEnabled.json?.data['results'] as unknown[]).length > 0);
+      manifest['kits'] = (manifest['kits'] as Record<string, unknown>[]).map((k) =>
+        k['id'] === 'software-engineering' ? { ...k, enabled: false } : k
+      );
+      fs.writeFileSync(yamlPath, stringifyPcosYaml(manifest), 'utf8');
+      const builtInDisabled = await execCli(['search', 'bootstrap', '--palace', palaceDir, '--mount', 'kit-software-engineering', '--json'], tmp);
+      assert.equal(builtInDisabled.code, CLI_EXIT_CODES.OK);
+      assert.equal((builtInDisabled.json?.data['results'] as unknown[]).length, 0);
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  });
 });

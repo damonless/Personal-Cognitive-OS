@@ -55,7 +55,7 @@ def catalog_single_file(
     try:
         receipt = run_pcos_ingest(
             draft_path=draft_path, palace_root=palace_root, doc_id=card.doc_id, asset_uri=card.asset_uri,
-            doc_type=card.doc_type, visibility=visibility, auto=auto, pcos_cmd=pcos_cmd,
+            doc_type=card.doc_type, visibility=visibility, auto=auto, pcos_cmd=pcos_cmd, mount_id=mount_id,
         )
     finally:
         if is_temp and draft_path.exists():

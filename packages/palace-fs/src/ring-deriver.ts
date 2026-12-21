@@ -35,8 +35,8 @@ function matchesDirPrefix(posixLower: string, prefixLower: string): boolean {
   return posixLower === clean || posixLower.startsWith(`${clean}/`);
 }
 
-function clampPackRing(candidate: Ring, mountId: string, mountVisibility: Visibility): Ring {
-  if (mountId === 'ring0' || mountVisibility === 'personal') return candidate;
+function clampPackRing(candidate: Ring, mountId: string): Ring {
+  if (mountId === 'ring0') return candidate;
   return candidate === 'ring-0' || candidate === 'ring-1' ? 'ring-2' : candidate;
 }
 
@@ -51,12 +51,11 @@ export function deriveEffectiveRing(input: RingDeriveInput): Ring {
   const isKitMount =
     Boolean(input.isKit) ||
     input.mountId.startsWith('kit-') ||
-    input.mountRing === 'ring-1' ||
-    matchesDirPrefix(lower, '10-kits');
+    input.mountRing === 'ring-1';
 
   for (const route of parseRingRoutes(input.ringRoutes)) {
     if (matchesDirPrefix(lower, route.prefix)) {
-      return isOwnerMount || isKitMount ? route.ring : clampPackRing(route.ring, input.mountId, input.mountVisibility);
+      return isOwnerMount || isKitMount ? route.ring : clampPackRing(route.ring, input.mountId);
     }
   }
 
@@ -64,6 +63,7 @@ export function deriveEffectiveRing(input: RingDeriveInput): Ring {
 
   if (isOwnerMount) {
     if (matchesDirPrefix(lower, '10-self')) return 'ring-0';
+    if (matchesDirPrefix(lower, '10-kits')) return 'ring-1';
     if (matchesDirPrefix(lower, '90-capabilities')) return 'ring-1';
     if (
       (matchesDirPrefix(lower, '30-product') || matchesDirPrefix(lower, '40-architecture')) &&

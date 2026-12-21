@@ -5,7 +5,7 @@ from typing import Any
 
 _UNIT_PATTERN = r"(?:kVA|VA|kWh|Wh|kW|mW|W|kV|mV|V|mA|A|kHz|MHz|Hz|ms|us|μs|s|min|%|℃|°C|Ω|ohm)"
 _THRESHOLD_RE = re.compile(
-    rf"(?P<cmp><=|>=|!=|==|<|>)\s*(?P<val>\d+(?:\.\d+)?)\s*(?P<unit>{_UNIT_PATTERN})(?![A-Za-z0-9])"
+    rf"(?P<cmp><=|>=|!=|==|<|>)\s*(?P<val>[+-]?\d+(?:\.\d+)?)\s*(?P<unit>{_UNIT_PATTERN})(?![A-Za-z0-9])"
 )
 _HEX_REG_RE = re.compile(r"\b0x[0-9A-Fa-f]{2,8}\b")
 _MAX_ITEMS = 64
@@ -36,7 +36,7 @@ def extract_fact_ledger(ir_markdown: str, asset_id: str) -> dict[str, Any]:
         priority = 0 if is_red else 1
         for m in _THRESHOLD_RE.finditer(line):
             cmp_op = m.group("cmp")
-            val = m.group("val")
+            val = m.group("val").lstrip("+")
             unit = m.group("unit")
             key = (cmp_op, val, unit)
             if key in seen_keys:

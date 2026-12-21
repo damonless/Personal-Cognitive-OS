@@ -3,8 +3,8 @@ id: pcos-doc-01-prd
 type: prd
 title: Personal Cognitive OS（PCOS）旗舰级产品需求文档
 status: active
-updated: 2026-12-15
-summary: 冻结 PCOS v1.3 基线（含 ADR-0001 双模单仓多环与业务胶囊架构）：双平面、Ring 0~3、13 宫区、有环与双脑图书管理员工作流、5 态演化、多后端资产路由及 Q1~Q10/H1~H12 拍板结论。
+updated: 2026-12-21
+summary: 冻结 PCOS v1.4 基线（含 ADR-0001 双模单仓多环与 ADR-0002 正交四环派生及双层精华提炼）：双平面、Ring 0~3、13 宫区、无损编目与多对多融合工作流、5 态演化、多后端资产路由及 Q1~Q10/H1~H12 拍板结论。
 tags:
   - prd
   - pcos
@@ -12,15 +12,16 @@ tags:
   - memory-palace
   - evokernel-v2
   - roadmap
-  - frozen-v1-3
+  - frozen-v1-4
   - adr-0001
+  - adr-0002
 visibility: personal
 editable: human-owned
 ---
 
 # 01 — Personal Cognitive OS（PCOS）旗舰级产品需求文档（PRD）
 
-> **文档状态**：`Phase 1 已冻结（v1.3.1 · 含 ADR-0001 与 ADR-0002 反向回流修订 · Q1–Q10 与 H1–H12 全部拍板）` — 本 PRD 原于 `2026-12-02` 冻结 v1.2，于 `2026-12-15` 经 [`adr/ADR-0001-single-repo-multi-ring.md`](adr/ADR-0001-single-repo-multi-ring.md) 回流为 v1.3，并于 `2026-12-21` 经 [`adr/ADR-0002-orthogonal-rings-and-essence-distillation.md`](adr/ADR-0002-orthogonal-rings-and-essence-distillation.md) 补充正交四环派生与双层精华提炼不变量。
+> **文档状态**：`Phase 1 已冻结（v1.4 · 含 ADR-0001 与 ADR-0002 反向回流修订 · Q1–Q10 与 H1–H12 全部拍板）` — 本 PRD 原于 `2026-12-02` 冻结 v1.2，于 `2026-12-15` 经 [`adr/ADR-0001-single-repo-multi-ring.md`](adr/ADR-0001-single-repo-multi-ring.md) 回流为 v1.3，并于 `2026-12-21` 经 [`adr/ADR-0002-orthogonal-rings-and-essence-distillation.md`](adr/ADR-0002-orthogonal-rings-and-essence-distillation.md) 回流为 v1.4（正交四环派生与双层精华提炼不变量）。
 > **工程铁律**：下游 [`02-ARCHITECTURE.md`](02-ARCHITECTURE.md) ~ `06-TEST-AND-ACCEPTANCE.md` 及 [`07-DEVELOPMENT-PLAN.md`](07-DEVELOPMENT-PLAN.md) 严格按本冻结基线推进；任何因物理或架构限制倒逼修改本 PRD 的变更，必须经 ADR `caused_by` 反向回流协议并获用户签字。
 > **事实基线**：本文件引用的全部本地路径、代码行数与痛点均经本机实盘核验 `[置信度: HIGH (≥80%)]`，零虚构路径，详见 [`00-USER-PROFILE-AND-PREFERENCES.md`](00-USER-PROFILE-AND-PREFERENCES.md)。
 
@@ -131,11 +132,11 @@ flowchart TD
         FS["存储抽象层：@pcos/palace-fs (Multi-Mount / Auto-Hydration / Schema Adapter / AssetProvider) & @pcos/contracts"]
     end
 
-    subgraph Palace["存储面（Memory Palace Storage Plane · Dual-Mode Ring 0 ~ Ring 3）"]
-        R0["Ring 0 Personal Core（00-Personal/ 或独立仓根 · 13 可见宫区 · palace.yaml）"]
-        R1["Ring 1 Domain Kits（OS 仓 kits/ 零复制；私有扩展可选 10-Kits/）"]
-        R2["Ring 2 Business Capsules / External Packs（20-Packs/ 或外挂独立卷）"]
-        R3["Ring 3 Workspace Binding & Overlay（代码仓 .agents/PROFILE.md · 业务项目落 20-Packs/projects/ · 个人落 00-Personal/70-Projects/）"]
+    subgraph Palace["存储面（Memory Palace · mount_id 公私所有权正交于 effective_ring 认知四环）"]
+        R0["effective_ring=ring-0 · 个人偏好原则（00-Personal/10-Self/ <=1,500t 常驻宿主 · mount=ring0）"]
+        R1["effective_ring=ring-1 · 通用能力规范（OS kits/ + 90-Capabilities/ 过 Stage A · tools 仅 model-only）"]
+        R2["effective_ring=ring-2 · 领域知识层（00-Personal/80-Domains/ + 20-Packs/<id>/{domains,capabilities} 豁免 Stage A）"]
+        R3["effective_ring=ring-3 · 项目实例层（00-Personal/70-Projects/ + <pack>/projects/ 按 repo_id 隔离并折叠至 peers.cases）"]
     end
 
     OBS --> R0
@@ -158,12 +159,12 @@ flowchart TD
 
 > **ADR-0002 反向回流修订（`2026-12-21`）**：挂载 `mount_id` 唯一负责公私所有权与单目录 7 步原子卸载；文档级认知环由内核按目录/类型确定性派生 `effective_ring`——仅 `10-Self/**` 归 `Ring 0`（`<=1,500t` 常驻宿主），`kits/**` 与 `90-Capabilities/**`（及通用 `principle|rule`）归 `Ring 1`（过 `Stage A` 脱敏），`80-Domains/**` / 常青学习设计及业务胶囊 `domains/**` 与 `capabilities/**` 归 `Ring 2`（豁免 `Stage A`），`70-Projects/**` 与 `<pack>/projects/**` 归 `Ring 3`（按活跃 `repo_id` 硬隔离并在全局检索中折叠至 `peers.cases`）。详见 [`adr/ADR-0002-orthogonal-rings-and-essence-distillation.md`](adr/ADR-0002-orthogonal-rings-and-essence-distillation.md)。
 
-| 环级 | 名称与载体 | 典型内容 | 隐私与迁移属性 | 优先级与安全裁决规则 |
+| 环级（`effective_ring`） | 名称与典型载体（正交于 `mount_id` 所有权） | 典型内容与 Stage A 策略 | 隐私与迁移属性 | 优先级与安全裁决规则 |
 | :--- | :--- | :--- | :--- | :--- |
-| **Ring 0** | **Personal Core（个人终身核心）** | `00-Personal/`（或传统独立仓根）下 `10-Self/` 偏好与原则、个人跨领域心智模型、通用工程方法、个人探索/学习与 `70-Projects/<slug>/` | 独立个人私有 Git 仓；**绝对禁止**写入雇主代码、客户信息与机密凭证；终身随人迁徙 | **最高安全特权**：Ring 0 声明的安全红线与个人反模式原则，低环（Ring 1–3）**严禁覆写**；但 Ring 0 所有者本人始终保留显式编辑、降级或退役任何 `hard-invariant` 的全权（防僵化，H4-A）。 |
-| **Ring 1** | **Composable Domain Kits（可组合领域套件）** | OS 仓内置 `kits/software-engineering`、`embedded-power-firmware`、`research-learning`、`deliverable-qa`（零复制进宫殿）；仅自研私有套件时可选 `10-Kits/<kit-id>/` | 随 OS 仓或插件源分发；只含通用规约、工作流模板与提取/校验微工具，零业务实例参数 | 提供领域默认工作流与规则；业务默认参数可被 Ring 2 / Ring 3 细化。 |
-| **Ring 2** | **Pluggable Domain / Employer Packs（可插拔领域/雇主胶囊）** | 外部独立目录（如 `${EMPLOYER_KB_ROOT}` `employer-kb`）或单仓内 `20-Packs/<pack-id>/` 业务胶囊（含专属 `projects/<slug>/`、行业协议库、合规知识卷） | 通过 `palace.yaml` 声明外挂槽位或仓内 `rel_path` 挂载；默认只读（`mode: ro`），支持显式启用受控回写（`mode: gated-rw`，H4-A） | 换工作一键 `pcos unmount`（外挂卸载）或 `pcos unmount --purge --delete-files`（单仓单目录原子清除），Ring 0 零数据残留；`gated-rw` 仅放行白名单路径并强制过写入 Schema 校验器 + Gatekeeper + 回滚快照；领域事实高于 Ring 1 默认模板。 |
-| **Ring 3** | **Workspace Live Instance（工作区绑定与覆盖层）** | 各代码仓 `.agents/PROFILE.md`、`PROJECT_STATE.md`、仓内 ADR、AST 锚点记忆（业务项目落 `20-Packs/<pack-id>/projects/<slug>/`，个人项目落 `00-Personal/70-Projects/<slug>/`，零污染雇主仓） | 随具体代码仓生命周期存在；规则/插件通过确定性实体镜像 + `--check` 同步（禁跨根软链） | **最高业务实例精度**：项目级事实与硬件参数（如 MCU 型号、寄存器基址）按 `Ring 3 > Ring 2 > Ring 1 > Ring 0` 生效，检索结果必带 `<mount_id>:<id>` 与相对路径溯源。 |
+| **Ring 0** (`ring-0`) | **Personal Core（个人终身原则）** · 仅限 `mount_id: ring0` 下 `10-Self/` | `10-Self/` 偏好与原则（`<=1,500t` 常驻宿主）；个人跨领域元原则 | 独立个人私有 Git 仓；**绝对禁止**写入雇主代码、客户信息与机密凭证；终身随人迁徙 | **最高安全特权**：Ring 0 声明的 `hard-invariant` 安全红线，低环（Ring 1–3）**严禁覆写**；所有者本人始终保留显式编辑、降级或退役全权（H4-A）。 |
+| **Ring 1** (`ring-1`) | **Universal Capabilities（通用能力与方法论）** · OS `kits/` 与 `90-Capabilities/` | `kits/`（零复制）、`00-Personal/90-Capabilities/{rules,skills}`（必过 `Stage A` 脱敏）；`tools` 仅作 `model-only` 静态声明检查 | 随 OS 仓或个人仓分发；仅含跨项目通用规约、工作流模板与校验微工具，零具体业务型号/阈值 | 提供通用能力与默认工作流；默认工程参数可被 Ring 2 / Ring 3 细化。 |
+| **Ring 2** (`ring-2`) | **Domain Knowledge（领域知识层）** · 个人 `80-Domains/` 与业务胶囊 `20-Packs/<id>/{domains,capabilities}` | 行业协议、设计规律、常青学习/研究设计、业务胶囊知识卷（**豁免 Stage A**，允许保留具体型号与专业术语） | `mount_id` 管公私所有权与单目录 7 步原子卸载（`mode: ro` / `gated-rw`）；换工作一键卸载，个人挂载零残留 | 领域事实高于 Ring 1 默认模板；`gated-rw` 仅放行白名单路径并过 Schema 校验器 + Gatekeeper + 回滚快照。 |
+| **Ring 3** (`ring-3`) | **Project Instances（项目实例与代码锚点）** · `70-Projects/` 与 `<pack>/projects/` | 各代码仓 `.agents/PROFILE.md`、`PROJECT_STATE.md`、项目复盘与 AST 锚点记忆（按活跃 `repo_id` 硬隔离；全局检索中折叠至 `peers.cases`） | 随具体代码仓与 `mount_id` 生命周期存在；规则/插件经确定性实体镜像 + `--check` 同步 | **最高业务实例精度**：项目级事实与硬件参数按 `Ring 3 > Ring 2 > Ring 1 > Ring 0` 生效，检索结果必带 `<mount_id>:<id>` 与相对路径溯源。 |
 
 #### 冲突裁决可执行机制与跨源唯一寻址
 
@@ -409,21 +410,21 @@ sequenceDiagram
 ```mermaid
 flowchart TD
     IN1["入口 1: 对话投喂 (文本 / 链接 / 本地路径)"] --> S1
-    IN2["入口 2: 05-Inbox/incoming/ + 小于 5ms PreInvocation Hook"] --> S1
-    IN3["入口 3: CLI pcos ingest target-path"] --> S1
+    IN2["入口 2: pcos-catalog stage (raw -> 冷锁 + 无损 IR + Fact Ledger + Top-8 探针)"] --> S1
+    IN3["入口 3: 1:1 兼容 CLI pcos ingest target-path"] --> S1
 
-    S1["Step 1 捕获与提取: 密级判定 + 冷资产分流 asset_refs + Ring 1 Extractor / 原生多模态提取"] --> S2
-    S2["Step 2 去重与关联探针: pcos_search 核查 SHA-256 与语义近似卡 (create / update / supersede)"] --> S3
-    S3["Step 3 会话内语义编目: 确定唯一宫区、Core 6、≤120 字 summary、tags 与 links"] --> S4
-    S4{"Step 4 门禁预检与来源权限分流 (@pcos/gatekeeper + H2-A)"}
+    S1["Step 1 捕获与无损提取: 密级判定 + 冷资产锁定 asset_refs + 无损 Canonical IR / Fact Ledger / 多模态兜底"] --> S2
+    S2["Step 2 去重与同级探针: pcos_search 核查 SHA-256 与 Top-8 同级卡 (create / update / supersede)"] --> S3
+    S3["Step 3 多对多融合编目: 生成单卡或 operations[] 批量提案 (Core 6 + >=2 同级双链 + Fact Ledger)"] --> S4
+    S4{"Step 4 保真门禁与来源权限分流 (@pcos/gatekeeper + Fidelity Gate + H2-A)"}
 
     S4 -->|"人类主动投喂 (默认)"| H1["展示 4 行编目单 / 批量表 → 人类 1 行确认"]
     S4 -->|"人类主动投喂 (--auto)"| S5
     S4 -->|"AI 自主提炼规则 / 知识 (Q5-A)"| IB["隔离落盘 05-Inbox/ (status: inbox) → 待 Curator 批量审阅"]
     H1 -->|"确认上架"| S5
 
-    S5["Step 5 原子上架与保护: pcos_propose / pcos_curate + expected_sha256 + 写前快照"] --> S6
-    S6["Step 6 增量入索与回执: palace.db 单文件 UPSERT (≤50ms) + 1 行回执与 30 天回滚句柄"]
+    S5["Step 5 单事务原子上架: pcos_propose(operations[], fact_ledger) / pcos_curate + expected_sha256 + 写前快照"] --> S6
+    S6["Step 6 增量入索与回执: palace.db 单文件 UPSERT (<=50ms) + 1 行回执与 30 天回滚句柄"]
 ```
 
 - **Librarian 6 步标准作业程序（6-Step SOP）**：
@@ -569,7 +570,7 @@ flowchart TD
 - **影响范围**：`packages/curator`、`packages/gatekeeper`、场景 D 与场景 E。
 - `[x] 用户拍板：方案 A（已冻结）`
 
-> **ADR-0001 修订补充（2026-12-15）**：[`adr/ADR-0001-single-repo-multi-ring.md`](adr/ADR-0001-single-repo-multi-ring.md) 明确 **Gate 1.5 两阶段作用域定界**：当通过 `pcos_propose` 写入 `20-Packs/<pack-id>/` 内项目或业务胶囊时，允许保留业务专属符号与项目上下文；仅当沉淀目标是 `Ring 0`（`00-Personal/80-Domains/`、`00-Personal/90-Capabilities/`、`00-Personal/10-Self/`）或跨场景通用方法论时，Gate 1.5 强制拦截具体型号、业务阈值与雇主符号名。
+> **ADR-0001 / ADR-0002 修订补充（2026-12-21）**：[`adr/ADR-0001-single-repo-multi-ring.md`](adr/ADR-0001-single-repo-multi-ring.md) 与 [`adr/ADR-0002-orthogonal-rings-and-essence-distillation.md`](adr/ADR-0002-orthogonal-rings-and-essence-distillation.md) 将 Gate 1.5（Stage A）绑定至文档的 **`effective_ring`**：仅 `ring-1`（如 `90-Capabilities/{rules,skills}` 与通用 `rule|skill|principle`）强制执行全量 Stage A 脱敏（拦截具体型号、业务阈值与雇主符号名）；`tools` 清单仅作 `model-only` 静态声明校验；`ring-2`（`80-Domains/` 及 `20-Packs/<id>/{domains,capabilities}`）、`ring-3`（`70-Projects/` 及 `<pack>/projects/`）与 `inbox` 一律豁免 Stage A，允许保留完整业务参数与工程事实。
 
 #### Q6：反巨石化源码单文件行数红线阈值
 

@@ -142,33 +142,53 @@ export async function handleHookInvocation(
 
     if (event === 'Stop') {
       convState.turnReminderCount = 0;
-      convState.lastClearedStep = Math.max(convState.lastClearedStep, convState.lastObservedUserStep);
+      convState.lastClearedStep = Math.max(
+        convState.lastClearedStep,
+        convState.lastObservedUserStep,
+        convState.lastRemindedStep
+      );
       saveHookConvState(statePath, conversationId, convState);
       return { decision: 'allow' };
     }
 
     const palaceRoot = options?.palaceRoot !== undefined ? options.palaceRoot : resolveHookPalaceRoot(payload);
+    const normPalace = palaceRoot ? path.resolve(palaceRoot).toLowerCase() : '';
+    if (normPalace && convState.lastPalaceRoot !== normPalace) {
+      convState.turnReminderCount = 0;
+      convState.lastRemindedStep = -999;
+    }
+    if (normPalace) convState.lastPalaceRoot = normPalace;
     const probe = await probePalaceLazy(palaceRoot);
     const transcriptPath = String(payload['transcriptPath'] ?? payload['transcript_path'] ?? '').trim();
     const steps = readTranscriptTailSteps(transcriptPath);
-    const rawSignals = captureTranscriptSignals(steps, convState);
+    let rawSignals = captureTranscriptSignals(steps, convState);
     if (rawSignals.latestUserStepIndex > convState.lastObservedUserStep) {
       convState.lastObservedUserStep = rawSignals.latestUserStepIndex;
+      const hadPriorReminders = convState.turnReminderCount > 0;
       convState.turnReminderCount = 0;
+      if (hadPriorReminders) {
+        rawSignals = captureTranscriptSignals(steps, convState);
+      }
     }
     const isReadOnlySubagent =
       payload['readOnly'] === true ||
-      /research|audit|readonly|read-only/i.test(String(payload['subagentRole'] ?? payload['role'] ?? ''));
+      payload['enableWriteTools'] === false ||
+      /research|audit|review|readonly|read-only/i.test(String(payload['subagentRole'] ?? payload['role'] ?? ''));
     const signals = isReadOnlySubagent ? { ...rawSignals, shouldInject: false } : rawSignals;
     const invocationNum = typeof payload['invocationNum'] === 'number' ? payload['invocationNum'] : undefined;
-    if (invocationNum !== undefined && invocationNum > 0 && !signals.shouldInject) {
+    const allowMidTurnAttachment =
+      signals.shouldInject &&
+      signals.reason === 'unstaged_raw_attachment' &&
+      convState.turnReminderCount === 0;
+    if (invocationNum !== undefined && invocationNum > 0 && !allowMidTurnAttachment) {
       saveHookConvState(statePath, conversationId, convState);
       return {};
     }
 
+    const effectiveProbe = isReadOnlySubagent ? { ...probe, incomingCount: 0, incomingFiles: [] } : probe;
     const activeMountIds = resolvePayloadActiveMountIds(payload, options);
     const composed = composeHookInjection({
-      probe,
+      probe: effectiveProbe,
       signals,
       l0Overview: options?.includeL0Overview
         ? loadL0PalaceOverview(palaceRoot, {
@@ -178,11 +198,7 @@ export async function handleHookInvocation(
         : null,
       notifyDirtyIndex: options?.notifyDirtyIndex ?? false,
     });
-    const inboxAlreadyReminded =
-      !signals.shouldInject &&
-      convState.turnReminderCount > 0 &&
-      signals.latestUserStepIndex >= 0 &&
-      convState.lastRemindedStep >= signals.latestUserStepIndex;
+    const inboxAlreadyReminded = !signals.shouldInject && convState.turnReminderCount > 0;
     if (inboxAlreadyReminded) {
       saveHookConvState(statePath, conversationId, convState);
       return {};

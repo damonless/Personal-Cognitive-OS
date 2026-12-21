@@ -1,8 +1,41 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PcosError, type Ring } from '@pcos/contracts';
-import { IndexEngine, projectEnabledKitsIntoDb, resolveAllEdges, sliceMarkdownSection } from '@pcos/index-engine';
+import {
+  IndexEngine,
+  projectEnabledKitsIntoDb,
+  readVirtualKitDocument,
+  resolveAllEdges,
+  sliceMarkdownSection,
+} from '@pcos/index-engine';
 import { getBoolFlag, getListFlag, getStringFlag, resolvePalaceRoot, type ParsedCliArgs } from '../args.js';
 import { CLI_EXIT_CODES, formatAsciiTable, type CliCommandOutcome } from '../output.js';
+
+function syncCliVirtualKits(engine: IndexEngine, forceResolveEdges = false): void {
+  const builtInKits = fileURLToPath(new URL('../../../../kits', import.meta.url));
+  const palaceRoot = engine.palace.config.palaceRoot;
+  const candidateDirs = [
+    builtInKits,
+    path.join(palaceRoot, '10-Kits'),
+    path.join(palaceRoot, '00-Personal', '10-Kits'),
+  ];
+  const existingDirs = candidateDirs.filter((d) => fs.existsSync(d));
+  const dirsToRun = existingDirs.length > 0 ? existingDirs : [builtInKits];
+  const enabledKits = engine.palace.config.manifest.kits ?? [];
+  const listKitMounts = (): string =>
+    (engine.db.sqlite.prepare("SELECT mount_id FROM mounts WHERE mount_id LIKE 'kit-%' ORDER BY mount_id ASC").all() as { mount_id: string }[])
+      .map((r) => r.mount_id)
+      .join('\0');
+  const beforeKits = listKitMounts();
+  let projected = 0;
+  for (const kitsRootDir of dirsToRun) {
+    projected += projectEnabledKitsIntoDb(engine.db, { kitsRootDir, enabledKits });
+  }
+  if (forceResolveEdges || projected > 0 || listKitMounts() !== beforeKits) {
+    resolveAllEdges(engine.db);
+  }
+}
 
 /**
  * `pcos index` — run `<5ms` lazy incremental sync or `--rebuild` full reindex.
@@ -14,14 +47,7 @@ export async function runIndexCommand(args: ParsedCliArgs, cwd: string): Promise
   const engine = IndexEngine.open(palaceRoot, { enableWatcher: false });
   try {
     const res = rebuild ? await engine.rebuild() : await engine.sync({ fullScan });
-    if (rebuild) {
-      const builtInKits = fileURLToPath(new URL('../../../../kits', import.meta.url));
-      projectEnabledKitsIntoDb(engine.db, {
-        kitsRootDir: builtInKits,
-        enabledKits: engine.palace.config.manifest.kits ?? [],
-      });
-      resolveAllEdges(engine.db);
-    }
+    syncCliVirtualKits(engine, rebuild);
     const stats = engine.stats();
     return {
       ok: true,
@@ -45,6 +71,16 @@ export async function runIndexCommand(args: ParsedCliArgs, cwd: string): Promise
   }
 }
 
+function buildSearchTableRows(results: readonly Record<string, unknown>[]): string[][] {
+  return results.map((r) => [
+    String(r['doc_key'] ?? ''),
+    String(r['ring'] ?? ''),
+    String(r['type'] ?? ''),
+    String(r['status'] ?? ''),
+    String(r['title'] ?? '').slice(0, 48),
+  ]);
+}
+
 /**
  * `pcos search` — local L0/L1 search with optional `--rebuild`.
  */
@@ -64,7 +100,13 @@ export async function runSearchCommand(args: ParsedCliArgs, cwd: string): Promis
 
   const engine = IndexEngine.open(palaceRoot, { enableWatcher: false });
   try {
-    if (rebuild) await engine.rebuild();
+    if (rebuild) {
+      await engine.rebuild();
+      syncCliVirtualKits(engine, true);
+    } else {
+      await engine.sync();
+      syncCliVirtualKits(engine, false);
+    }
     const out = await engine.search({
       level,
       ...(query ? { query } : {}),
@@ -75,13 +117,7 @@ export async function runSearchCommand(args: ParsedCliArgs, cwd: string): Promis
       ...(includeFederated ? { include_federated: true } : {}),
       limit,
     });
-    const rows = out.results.map((r) => [
-      String(r['doc_key'] ?? ''),
-      String(r['ring'] ?? ''),
-      String(r['type'] ?? ''),
-      String(r['status'] ?? ''),
-      String(r['title'] ?? '').slice(0, 48),
-    ]);
+    const rows = buildSearchTableRows(out.results);
     return {
       ok: true,
       exitCode: CLI_EXIT_CODES.OK,
@@ -111,11 +147,17 @@ export async function runInspectCommand(args: ParsedCliArgs, cwd: string): Promi
   const engine = IndexEngine.open(palaceRoot, { enableWatcher: false });
   try {
     await engine.sync();
+    syncCliVirtualKits(engine, false);
     const row = engine.getDocument(id);
     if (!row) {
       throw new PcosError('PCOS_ERR_NOT_FOUND', `Document not found: ${id}`);
     }
-    const doc = engine.palace.readDocument(row.mount_id, row.rel_path);
+    const doc = row.mount_id.startsWith('kit-')
+      ? readVirtualKitDocument(engine.db, row.mount_id, row.rel_path)
+      : engine.palace.readDocument(row.mount_id, row.rel_path);
+    if (!doc) {
+      throw new PcosError('PCOS_ERR_NOT_FOUND', `Document not found: ${id}`);
+    }
     const sliced = sliceMarkdownSection(doc.body, section);
     return {
       ok: true,

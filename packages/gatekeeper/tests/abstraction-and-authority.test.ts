@@ -682,4 +682,66 @@ describe('@pcos/gatekeeper schema, confidentiality, authority, and Gate 1.5', ()
     );
     assert.equal(employerIntoPersonalPack.reason_code, 'PCOS_ERR_CONFIDENTIALITY_BLOCK');
   });
+
+  it('keeps owner 90-Capabilities/tools as model-only with effective_ring=ring-1 and exempts inbox drafts (DEF-021)', async () => {
+    const strictPipeline = GatePipeline.createDefault({ requireSnapshotOnMutate: false });
+
+    const ownerToolOk = await strictPipeline.run(
+      makeBaseContext({
+        ring: 'ring-0',
+        effective_ring: 'ring-1',
+        rel_path: '90-Capabilities/tools/threshold-tool.md',
+        target_zone: '90-Capabilities',
+        body: 'Compares `wBusVolt` against 420V threshold.',
+        frontmatter: {
+          id: 'threshold-tool',
+          type: 'tool',
+          title: 'Threshold Tool',
+          status: 'active',
+          updated: '2026-12-02',
+          summary: 'Owner tool doc with effective_ring=ring-1.',
+        },
+      })
+    );
+    assert.equal(ownerToolOk.verdict.passed, true);
+
+    const inboxDraftExempt = await strictPipeline.run(
+      makeBaseContext({
+        ring: 'ring-0',
+        effective_ring: 'ring-1',
+        rel_path: '05-Inbox/draft-rule.md',
+        target_zone: '05-Inbox',
+        body: 'Draft note mentioning INV-X100 and 420V before abstraction.',
+        frontmatter: {
+          id: 'draft-rule',
+          type: 'rule',
+          title: 'Draft Rule',
+          status: 'inbox',
+          updated: '2026-12-02',
+          summary: 'Inbox draft inside 05-Inbox remains exempt.',
+        },
+      })
+    );
+    assert.equal(inboxDraftExempt.verdict.passed, true);
+
+    const capabilitySpoofBlocked = await strictPipeline.run(
+      makeBaseContext({
+        ring: 'ring-0',
+        effective_ring: 'ring-1',
+        rel_path: '90-Capabilities/rules/spoof-rule.md',
+        target_zone: '05-Inbox',
+        body: 'Spoofed note mentioning INV-X100 and 420V inside rules dir.',
+        frontmatter: {
+          id: 'spoof-rule',
+          type: 'rule',
+          title: 'Spoof Rule',
+          status: 'inbox',
+          updated: '2026-12-02',
+          summary: 'Must not bypass ANTI_SPOOF_CAPABILITY_RE via inbox status or zone.',
+        },
+      })
+    );
+    assert.equal(capabilitySpoofBlocked.verdict.passed, false);
+    assert.equal(capabilitySpoofBlocked.reason_code, 'PCOS_ERR_GATE_1_5_ABSTRACTION');
+  });
 });
