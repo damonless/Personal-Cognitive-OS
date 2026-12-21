@@ -20,7 +20,7 @@ editable: human-owned
 # 10 — Personal Cognitive OS（PCOS）四层生态全景概念与开源蓝图
 
 > **文档定位**：本文档承接已发布的 PCOS `v1.0.1` 认知微内核（[`01-PRD.md`](01-PRD.md) ~ [`09-REMEDIATION-AND-MIGRATION-PLAN.md`](09-REMEDIATION-AND-MIGRATION-PLAN.md)），正式敲定 **人机工作台 × 认知微内核 × 图书编目加工台 × 不可变档案原件库** 的四层完整生态概念，为后续四阶段渐进补齐与公开开源推广确立唯一蓝图真源。`[置信度: HIGH (≥80%)]`
-> **执行总计划**：分阶段单卡执行细则、量化退出门禁与微内核随行加固清单见 [`plans/0001-ecosystem-workbench-master-plan.md`](plans/0001-ecosystem-workbench-master-plan.md)；双模单仓多环与业务胶囊演进见 [`adr/ADR-0001-single-repo-multi-ring.md`](adr/ADR-0001-single-repo-multi-ring.md) 与 [`plans/PLAN-0004-single-repo-multi-ring.md`](plans/PLAN-0004-single-repo-multi-ring.md)。
+> **执行总计划**：分阶段单卡执行细则、量化退出门禁与微内核随行加固清单见 [`plans/0001-ecosystem-workbench-master-plan.md`](plans/0001-ecosystem-workbench-master-plan.md)；双模单仓多环与业务胶囊演进见 [`adr/ADR-0001-single-repo-multi-ring.md`](adr/ADR-0001-single-repo-multi-ring.md) 与 [`plans/PLAN-0004-single-repo-multi-ring.md`](plans/PLAN-0004-single-repo-multi-ring.md)；正交四环派生与双层精华提炼架构见 [`adr/ADR-0002-orthogonal-rings-and-essence-distillation.md`](adr/ADR-0002-orthogonal-rings-and-essence-distillation.md) 与 [`plans/PLAN-0005-essence-palace-and-orthogonal-rings.md`](plans/PLAN-0005-essence-palace-and-orthogonal-rings.md)。
 
 ---
 
@@ -60,9 +60,9 @@ flowchart TD
     PALACE -.->|"local://${ASSETS_ROOT}/... 单向引用"| ASSETS
 ```
 
-### 1.1 端到端资料流转闭环
+### 1.1 端到端资料流转闭环（经 ADR-0002 升级为无损 IR + 多对多同级融合）
 
-外部非结构化资料进入系统时，严格遵循「先定原件、再精加工、后入宫殿」的确定性流水线：
+外部非结构化资料及云文档原始快照进入系统时，严格遵循「原件冷锁零检索 → 无损 IR 与硬事实账本 → 右脑多对多同级融合 → 保真门禁与单事务上架」流水线（`Distill-Before-Evict`）：
 
 ```mermaid
 flowchart LR
@@ -120,7 +120,7 @@ Obsidian 定位为人类唯一旗舰阅读与交互工作台，遵循 **「极�
 
 | 提取层级 | 定位与默认状态 | 技术组件 | 适用场景与边界 |
 | :--- | :--- | :--- | :--- |
-| **L1 · 默认轻量提取层** | 默认安装（纯 CPU、低内存） | `MarkItDown`、`pymupdf`、`pdfplumber`、`openpyxl`、`xlrd`、泛化硬件 CAD / Altium 文本解析器 | 常规文档（PDF 文本层、Office 表格/文档、文本型原理图/BOM/网表）的批量结构化抽取 |
+| **L1 · 默认轻量提取层** | 默认安装（纯 CPU、低内存） | `MarkItDown`、`pymupdf`、`pdfplumber`、`openpyxl`、`xlrd`、泛化硬件 CAD / Altium 文本解析器 | `pcos-catalog stage` 全量无损 Canonical IR（展开合并格、转义格内换行、无固定行列/页数硬截断）+ 确定性《硬事实账本》（`Fact Ledger`）+ Top-8 同级卡/微工具探针；严禁直写正式 `active` 宫区 |
 | **L2 · 多模态兜底层** | 零本地模型依赖（复用宿主能力） | AI 宿主原生多模态 `read_file` | 复杂跨页合并表格、手绘/扫描件、波形截图与高密度原理图局部精读 |
 | **L3 · 重型扩展配置** | 开源仓 `Optional Profile`（默认不装） | `Docling`、`MinerU` | 具备独立 GPU 或大批量离线深度版面解析需求的高级用户按需开启 |
 

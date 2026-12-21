@@ -41,6 +41,47 @@ export interface CatalogCard4Line {
   readonly links_and_dedup: string;
 }
 
+export interface RecommendedTool {
+  readonly tool_id: string;
+  readonly mount_id?: string;
+  readonly summary: string;
+  readonly score: number;
+}
+
+export interface PeerGraph {
+  readonly outbound: readonly QualifiedId[];
+  readonly inbound: readonly QualifiedId[];
+  readonly cases: readonly QualifiedId[];
+  readonly tools: readonly string[];
+}
+
+export interface FactLedgerItem {
+  readonly token: string;
+  readonly comparator?: '<=' | '>=' | '<' | '>' | '==' | '!=';
+  readonly value: string;
+  readonly unit?: string;
+  readonly required?: boolean;
+}
+
+export interface FactLedgerCheck {
+  readonly asset_id?: string;
+  readonly items: readonly FactLedgerItem[];
+}
+
+export interface ProposeOperation {
+  readonly op: ProposeOp;
+  readonly target_mount?: string;
+  readonly target_rel_path?: string;
+  readonly target_zone?: string;
+  readonly target_id?: QualifiedId;
+  readonly supersedes_id?: QualifiedId;
+  readonly expected_sha256?: Sha256;
+  readonly frontmatter?: Record<string, unknown>;
+  readonly body?: string;
+  readonly project_slug?: string;
+  readonly repo_id?: string;
+}
+
 export interface SearchInput {
   readonly level: 'L0' | 'L1';
   readonly query?: string;
@@ -48,6 +89,8 @@ export interface SearchInput {
   readonly types?: readonly string[];
   readonly mounts?: readonly string[];
   readonly statuses?: readonly DocStatus[];
+  readonly repo_id?: string;
+  readonly ext_filter?: Readonly<Record<string, string>>;
   readonly include_federated?: boolean;
   readonly limit?: number;
 }
@@ -57,6 +100,7 @@ export interface SearchOutput {
   readonly token_estimate: number;
   readonly lazy_sync_ms: number;
   readonly results: readonly Record<string, unknown>[];
+  readonly recommended_tools?: readonly RecommendedTool[];
   readonly federated_results?: readonly Record<string, unknown>[];
   readonly error?: ErrorEnvelope;
 }
@@ -83,6 +127,7 @@ export interface InspectOutput {
   readonly sections?: readonly string[];
   readonly resolved_assets?: readonly ResolvedAsset[];
   readonly anchor_freshness?: readonly AnchorFreshness[];
+  readonly peers?: PeerGraph;
   readonly error?: ErrorEnvelope;
 }
 
@@ -126,6 +171,8 @@ export interface ProposeInput {
   readonly auto_confirm?: boolean;
   readonly owner_override?: boolean;
   readonly project_slug?: string;
+  readonly operations?: readonly ProposeOperation[];
+  readonly fact_ledger?: FactLedgerCheck;
 }
 
 export type ProposeStatus =
@@ -142,6 +189,8 @@ export interface ProposeOutput {
   readonly snapshot_id?: string;
   readonly undo_id?: string;
   readonly catalog_card?: CatalogCard4Line;
+  readonly affected_keys?: readonly QualifiedId[];
+  readonly batch_preview?: readonly CatalogCard4Line[];
   readonly gate_verdict: GateVerdict;
   readonly error?: ErrorEnvelope;
 }

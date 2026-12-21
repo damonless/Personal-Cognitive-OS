@@ -20,7 +20,7 @@ editable: human-owned
 
 # 01 — Personal Cognitive OS（PCOS）旗舰级产品需求文档（PRD）
 
-> **文档状态**：`Phase 1 已冻结（v1.3 · Frozen · 含 ADR-0001 反向回流修订 · Q1–Q10 与 H1–H12 全部拍板）` — 本 PRD 原于 `2026-12-02` 冻结 v1.2，并于 `2026-12-15` 经 [`adr/ADR-0001-single-repo-multi-ring.md`](adr/ADR-0001-single-repo-multi-ring.md) `caused_by` 反向回流修订为 v1.3（唯一需求真源 SSOT）。
+> **文档状态**：`Phase 1 已冻结（v1.3.1 · 含 ADR-0001 与 ADR-0002 反向回流修订 · Q1–Q10 与 H1–H12 全部拍板）` — 本 PRD 原于 `2026-12-02` 冻结 v1.2，于 `2026-12-15` 经 [`adr/ADR-0001-single-repo-multi-ring.md`](adr/ADR-0001-single-repo-multi-ring.md) 回流为 v1.3，并于 `2026-12-21` 经 [`adr/ADR-0002-orthogonal-rings-and-essence-distillation.md`](adr/ADR-0002-orthogonal-rings-and-essence-distillation.md) 补充正交四环派生与双层精华提炼不变量。
 > **工程铁律**：下游 [`02-ARCHITECTURE.md`](02-ARCHITECTURE.md) ~ `06-TEST-AND-ACCEPTANCE.md` 及 [`07-DEVELOPMENT-PLAN.md`](07-DEVELOPMENT-PLAN.md) 严格按本冻结基线推进；任何因物理或架构限制倒逼修改本 PRD 的变更，必须经 ADR `caused_by` 反向回流协议并获用户签字。
 > **事实基线**：本文件引用的全部本地路径、代码行数与痛点均经本机实盘核验 `[置信度: HIGH (≥80%)]`，零虚构路径，详见 [`00-USER-PROFILE-AND-PREFERENCES.md`](00-USER-PROFILE-AND-PREFERENCES.md)。
 
@@ -155,6 +155,8 @@ flowchart TD
 ### 3.2 Ring 0 ~ Ring 3 四层继承与权限隔离栈
 
 为彻底避免与渐进披露深度（`L0 / L1 / L2`）术语撞车，PCOS 的继承与挂载层级独占操作系统特权环术语 **`Ring 0 ~ Ring 3`**：
+
+> **ADR-0002 反向回流修订（`2026-12-21`）**：挂载 `mount_id` 唯一负责公私所有权与单目录 7 步原子卸载；文档级认知环由内核按目录/类型确定性派生 `effective_ring`——仅 `10-Self/**` 归 `Ring 0`（`<=1,500t` 常驻宿主），`kits/**` 与 `90-Capabilities/**`（及通用 `principle|rule`）归 `Ring 1`（过 `Stage A` 脱敏），`80-Domains/**` / 常青学习设计及业务胶囊 `domains/**` 与 `capabilities/**` 归 `Ring 2`（豁免 `Stage A`），`70-Projects/**` 与 `<pack>/projects/**` 归 `Ring 3`（按活跃 `repo_id` 硬隔离并在全局检索中折叠至 `peers.cases`）。详见 [`adr/ADR-0002-orthogonal-rings-and-essence-distillation.md`](adr/ADR-0002-orthogonal-rings-and-essence-distillation.md)。
 
 | 环级 | 名称与载体 | 典型内容 | 隐私与迁移属性 | 优先级与安全裁决规则 |
 | :--- | :--- | :--- | :--- | :--- |
@@ -387,14 +389,15 @@ sequenceDiagram
 **全局安全与可逆底线**：
 - **零静默硬删**：CLI/Agent 触发的任何删除操作均移动至 `.pcos/trash/` 并保留 30 天；批量修改/同步前必须先产出 dry-run 变更摘要并建立工作区快照。
 - **防毒化与防僵化并重（H4-A）**：暴露通用方法论缺陷时，优先通过 `supersedes` 升级既有规则/文档；同时通过 180 天衰变审计、偏好冲突三选一及 Ring 0 所有者编辑/退役 `hard-invariant` 权限防止规则体系僵化。
+- **ADR-0002 修订**：`ai_distilled` 通道强制锁定 `status: inbox`，禁止调用方通过 `frontmatter.status` 覆写直入 `active`；`update/supersede` 修改 `human-owned` 文档须显式人工确认或 `auto_confirm`。
 
 ### 5.5 场景 E：双脑图书管理员与外部资料入库工作流（Dual-Brain Librarian 6-Step SOP，H1-A / H2-A / H5-A）
 
 针对用户日常收集论文、手册、PDF Datasheet、网页纪要与技术长文的“只存不理、入库成本高”痛点，PCOS 采用 **双脑图书管理员（Dual-Brain Librarian）** 架构，零独立后台 LLM API Key：
 
-- **双脑分工（H1-A）**：
-  - **确定性内核左脑（`@pcos/curator` + `@pcos/gatekeeper` + `@pcos/palace-fs`）**：执行 SHA-256 指纹去重、增量搜索探针、格式提取器调度、受限 YAML 生成、安全/密级门禁校验、`expected_sha256` 乐观锁原子写、写前快照与 30 天回收站。
-  - **宿主会话语义右脑（Antigravity 活跃会话）**：零额外 API Key，在当前对话会话内直接完成语义理解、宫区归类、≤120 字摘要提炼、标签与双链推荐。
+- **双脑分工（H1-A · 经 ADR-0002 强化）**：
+  - **确定性内核左脑（`pcos-catalog stage` + `@pcos/curator` + `@pcos/gatekeeper` + `@pcos/palace-fs`）**：执行原件对称子库锁定与 SHA-256 去重、无损合并格/换行 IR 抽取、确定性《硬事实账本》（`Fact Ledger`）提取、Top-8 同级关联探针、机械保真门与防孤岛双链门禁、`expected_sha256` 乐观锁单事务批量原子写、写前快照与 30 天回收站。原始资产与云同步原始表留存 `${ASSETS_ROOT}`，不进入常规 `palace.db` FTS5 索引（`Distill-Before-Evict`）。
+  - **宿主会话语义右脑（活跃对话会话）**：零额外 API Key，在当前会话内完成多对多同级拆解融合（新建原子卡 + 更新邻卡双向双链 + 同步升级结构化查询微工具），展示 1 张紧凑多卡融合表由用户 1 次确认后经 `operations[]` 原子落盘。
 - **三大零摩擦入口（H1-A / H11-A）**：
   1. **对话投喂（Chat Feeding）**：用户在聊天中粘贴内容、链接或指向本地文件；PDF/Office 由 Ring 1 Extractor 微工具（`pcos_run`）或 Antigravity 原生多模态 `read_file` 提取，微内核 `packages/*` 保持零三方依赖（H5-A）。
   2. **投递箱触发（`05-Inbox/incoming/`）**：用户将原始资料拖入 `05-Inbox/incoming/`，Antigravity `PreInvocation` hook 执行 `<5ms` 惰性检测并在会话开始时提示待编目条目（零常驻后台守护进程，H11-A）。

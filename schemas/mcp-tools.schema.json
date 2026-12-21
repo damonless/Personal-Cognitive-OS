@@ -142,6 +142,71 @@
         "links_and_dedup": { "type": "string" }
       }
     },
+    "RecommendedTool": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tool_id", "summary", "score"],
+      "properties": {
+        "tool_id": { "type": "string", "minLength": 1 },
+        "mount_id": { "type": "string" },
+        "summary": { "type": "string", "maxLength": 240 },
+        "score": { "type": "number", "minimum": 0 }
+      }
+    },
+    "PeerGraph": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["outbound", "inbound", "cases", "tools"],
+      "properties": {
+        "outbound": { "type": "array", "items": { "$ref": "#/$defs/QualifiedId" } },
+        "inbound": { "type": "array", "items": { "$ref": "#/$defs/QualifiedId" } },
+        "cases": { "type": "array", "items": { "$ref": "#/$defs/QualifiedId" } },
+        "tools": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "FactLedgerItem": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["token", "value"],
+      "properties": {
+        "token": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "comparator": { "type": "string", "enum": ["<=", ">=", "<", ">", "==", "!="] },
+        "value": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "unit": { "type": "string", "maxLength": 32 },
+        "required": { "type": "boolean", "default": true }
+      }
+    },
+    "FactLedgerCheck": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["items"],
+      "properties": {
+        "asset_id": { "type": "string" },
+        "items": { "type": "array", "items": { "$ref": "#/$defs/FactLedgerItem" } }
+      }
+    },
+    "ProposeOperation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["op"],
+      "properties": {
+        "op": { "type": "string", "enum": ["create", "update", "supersede"] },
+        "target_mount": { "type": "string" },
+        "target_rel_path": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^(?!/)(?!.*\\.\\.)(?![A-Za-z]:).+$"
+        },
+        "target_zone": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "target_id": { "$ref": "#/$defs/QualifiedId" },
+        "supersedes_id": { "$ref": "#/$defs/QualifiedId" },
+        "expected_sha256": { "$ref": "#/$defs/Sha256" },
+        "frontmatter": { "type": "object" },
+        "body": { "type": "string" },
+        "project_slug": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$" },
+        "repo_id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$" }
+      }
+    },
     "SearchInput": {
       "type": "object",
       "additionalProperties": false,
@@ -158,6 +223,11 @@
         "statuses": {
           "type": "array",
           "items": { "type": "string", "enum": ["inbox", "draft", "active", "superseded", "archived"] }
+        },
+        "repo_id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$" },
+        "ext_filter": {
+          "type": "object",
+          "additionalProperties": { "type": "string" }
         },
         "include_federated": { "type": "boolean", "default": false },
         "limit": { "type": "integer", "minimum": 1, "maximum": 50, "default": 10 }
@@ -178,6 +248,7 @@
         "token_estimate": { "type": "integer", "minimum": 0, "maximum": 2000 },
         "lazy_sync_ms": { "type": "number", "minimum": 0 },
         "results": { "type": "array", "items": { "type": "object" } },
+        "recommended_tools": { "type": "array", "items": { "$ref": "#/$defs/RecommendedTool" } },
         "federated_results": { "type": "array", "items": { "type": "object" } },
         "error": { "$ref": "#/$defs/ErrorEnvelope" }
       }
@@ -215,6 +286,7 @@
         "sections": { "type": "array", "items": { "type": "string" } },
         "resolved_assets": { "type": "array", "items": { "$ref": "#/$defs/ResolvedAsset" } },
         "anchor_freshness": { "type": "array", "items": { "$ref": "#/$defs/AnchorFreshness" } },
+        "peers": { "$ref": "#/$defs/PeerGraph" },
         "error": { "$ref": "#/$defs/ErrorEnvelope" }
       }
     },
@@ -272,15 +344,32 @@
           "type": "string",
           "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$",
           "description": "Optional Ring 0 project directory slug under 70-Projects/<slug>/memories/ for verified_code_memory."
-        }
+        },
+        "operations": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 32,
+          "items": { "$ref": "#/$defs/ProposeOperation" }
+        },
+        "fact_ledger": { "$ref": "#/$defs/FactLedgerCheck" }
       },
       "allOf": [
         {
-          "if": { "properties": { "op": { "enum": ["update", "supersede"] } } },
+          "if": {
+            "allOf": [
+              { "not": { "required": ["operations"] } },
+              { "properties": { "op": { "enum": ["update", "supersede"] } } }
+            ]
+          },
           "then": { "required": ["target_id", "expected_sha256"] }
         },
         {
-          "if": { "properties": { "op": { "const": "supersede" } } },
+          "if": {
+            "allOf": [
+              { "not": { "required": ["operations"] } },
+              { "properties": { "op": { "const": "supersede" } } }
+            ]
+          },
           "then": { "required": ["supersedes_id"] }
         }
       ]
@@ -299,6 +388,8 @@
         "snapshot_id": { "type": "string" },
         "undo_id": { "type": "string" },
         "catalog_card": { "$ref": "#/$defs/CatalogCard4Line" },
+        "affected_keys": { "type": "array", "items": { "$ref": "#/$defs/QualifiedId" } },
+        "batch_preview": { "type": "array", "items": { "$ref": "#/$defs/CatalogCard4Line" } },
         "gate_verdict": { "$ref": "#/$defs/GateVerdict" },
         "error": { "$ref": "#/$defs/ErrorEnvelope" }
       }
