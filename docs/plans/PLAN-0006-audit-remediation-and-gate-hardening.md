@@ -2,7 +2,7 @@
 id: pcos-plan-0006-audit-remediation-and-gate-hardening
 type: plan
 title: "PCOS 推进计划书 · PLAN-0006：正交四环与融合管道红队审计缺陷加固"
-status: in-progress
+status: completed
 updated: 2026-12-21
 summary: 针对 PLAN-0005 落地后的红队审计结果，分 Wave B1/B2 修复 DEF-015~DEF-030 共 16 项安全、门禁、检索、宿主同步与契约缺陷，并完成 v1.4.0 锁步。
 tags:
@@ -18,8 +18,8 @@ editable: human-owned
 
 # PCOS 推进计划书 · PLAN-0006：正交四环与融合管道红队审计缺陷加固（Target: `v1.4.0`）
 
-> **计划编号**：`PLAN-0006` · **文件命名**：`docs/plans/PLAN-0006-audit-remediation-and-gate-hardening.md` · **目标版本**：`v1.4.0` · **状态**：`in-progress`
-> **基线 Commit**：`fb07cd3` · **立项时间**：`2026-12-21 15:16 +08:00` · **动工时间**：`2026-12-21` · **完工时间**：`TBD`
+> **计划编号**：`PLAN-0006` · **文件命名**：`docs/plans/PLAN-0006-audit-remediation-and-gate-hardening.md` · **目标版本**：`v1.4.0` · **状态**：`completed`
+> **基线 Commit**：`fb07cd3` · **立项时间**：`2026-12-21 15:16 +08:00` · **动工时间**：`2026-12-21` · **完工时间**：`2026-12-21 17:25 +08:00`
 
 ---
 
@@ -101,19 +101,19 @@ editable: human-owned
 | 阶段 | 动工时间 | 完工时间 | Commit SHA | Scope / Tier | 实测结果摘要 |
 | :---: | :--- | :--- | :--- | :--- | :--- |
 | 计划建档 | `2026-12-21 15:16` | `2026-12-21 15:28` | `21812e4` | `docs` | 依据基线 `fb07cd3` 完成 `PLAN-0006` 建档与 `docs/plans/README.md` 登记 |
-| Wave B1 | `2026-12-21 15:52` | `2026-12-21 16:16` | `TBD` | `multi` (Tier 2) | `DEF-015` ~ `DEF-020` 修复与独立 `turn-reviewer` Mode A 复审 `PASS`（`8/8` 整改闭环）；`B1 205/205`、`pytest 9/9`、`SLA 7/7` |
-| Wave B2 + `v1.4.0` | `TBD` | `TBD` | `TBD` | `multi` | 待实施：`DEF-021` ~ `DEF-030` 修复、文档对齐与 `1.4.0` 版本锁步 |
+| Wave B1 | `2026-12-21 15:52` | `2026-12-21 16:16` | `3bbc94a` | `multi` (Tier 2) | `DEF-015` ~ `DEF-020` 修复与独立 `turn-reviewer` Mode A 复审 `PASS`（`8/8` 整改闭环）；`B1 205/205`、`pytest 9/9`、`SLA 7/7` |
+| Wave B2 + `v1.4.0` | `2026-12-21 16:44` | `2026-12-21 17:25` | `da9de7d` | `multi` (Tier 2) | `DEF-021` ~ `DEF-030` 修复、`01-PRD`/`10-BLUEPRINT` 对齐、`18` 处 `1.4.0` 锁步与独立 `turn-reviewer` Mode A 复审 `PASS`（`7` 项修复 + `1` 项兼容豁免）；`B1 213/213`、`B2 63/66`、`pytest 13/13`、`SLA 7/7` |
 
 ---
 
 ## 5. 全量验证实证（Verification Record）
 
-- `npm.cmd run build` & `npm.cmd run typecheck`: `Wave B1 PASS (0 errors)`
-- `npm.cmd test`: `Wave B1: B1 205/205 PASS; affected curator/palace-fs/gatekeeper/mcp-server 92/92 (final curator re-run 33/33) PASS; index-engine/integration 35/35 PASS (3 env skips); hook latency e2e re-run 4/4 PASS`
-- `npm.cmd run check:limits` / `check:guard` / `check:commits`: `limits 0 warnings / 0 blocks; guard OK (441 files checked, mode=public-repo); commits check run post-commit`
-- `node benchmarks/run-sla-benchmarks.mjs --self-test`: `Wave B1 PASS (7/7 SLAs: SLA-1 277.1ms, SLA-2 P95=3.04ms, SLA-3 P95=16.004ms, SLA-4 P95=6.649ms, SLA-5 642t, SLA-6 P95=451.7ms, SLA-7 P95=42.655ms)`
-- `integrations/cataloging-workbench` `pytest`: `Wave B1 PASS (9/9 in 6.27s)`
-- 独立红队复审（`turn-reviewer` Mode A）: `PASS（首轮检出 1 CRITICAL / 2 HIGH / 3 MEDIUM / 2 LOW，全部 8 项整改复核闭环）`
+- `npm.cmd run build` & `npm.cmd run typecheck`: `Wave B1 PASS (0 errors); Wave B2 PASS (0 errors)`
+- `npm.cmd test`: `Wave B1: B1 205/205 PASS; Wave B2: Batch 1 213/213 PASS (0 fail); Batch 2 63/66 PASS (0 fail, 3 env skips)`
+- `npm.cmd run check:limits` / `check:guard` / `check:commits`: `limits 0 warnings / 0 blocks; guard OK (441 files checked, mode=public-repo); commits lint run post-commit`
+- `node benchmarks/run-sla-benchmarks.mjs --self-test`: `Wave B1 PASS (7/7); Wave B2 PASS (7/7 SLAs: SLA-1 337.701ms, SLA-2 P95=3.453ms, SLA-3 P95=17.546ms, SLA-4 P95=6.898ms, SLA-5 642t, SLA-6 P95=334.957ms, SLA-7 P95=54.915ms)`
+- `integrations/cataloging-workbench` `pytest`: `Wave B1 PASS (9/9 in 6.27s); Wave B2 PASS (13/13 in 6.41s)`
+- 独立红队复审（`turn-reviewer` Mode A）: `Wave B1 PASS（8/8 整改闭环）; Wave B2 PASS（首轮检出 2 HIGH / 2 MEDIUM / 4 LOW，7 项修复复核闭环 + 1 项 schema 向后兼容豁免）`
 - 远端 CI（`ubuntu-latest` × `windows-latest` + `benchmark-gate`）: `TBD（未推送远端）`
 
 ---
