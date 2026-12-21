@@ -1,34 +1,20 @@
 import {
-  PcosError,
-  isPcosError,
-  validateMcpToolInput,
-  type CatalogCard4Line,
-  type DocType,
-  type GateVerdict,
-  type ProposeInput,
-  type ProposeOutput,
+  PcosError, isPcosError, validateMcpToolInput,
+  type CatalogCard4Line, type CoreFrontmatter, type DocType, type GateVerdict, type ProposeInput, type ProposeOutput,
 } from '@pcos/contracts';
 import { assertGatePassed } from '@pcos/gatekeeper';
-import { extractFirstCodeAnchorRepoId, resolveMountForPropose } from '@pcos/palace-fs';
+import { extractFirstCodeAnchorRepoId, resolveMountForPropose, type ResolvedMount } from '@pcos/palace-fs';
 import {
   buildCoreFrontmatter, buildGateContext, countActiveDomainCards, extractBareId,
-  makeFallbackSummary, makeFallbackTitle, resolveTargetDocument, sanitizeSlugId, todayIsoDate,
+  makeFallbackSummary, makeFallbackTitle, resolveTargetDocument, sanitizeSlugId, toExistingState, todayIsoDate,
 } from './context.js';
 import { executeCreate, executeSupersede, executeUpdate } from './evolution.js';
 import { probeIngest, routeAuthority } from './librarian.js';
 import { detectPreferenceConflicts } from './pref-conflict.js';
 import { syncPreferencesToHosts, writePreferenceCard } from './preferences.js';
 import { proposeBatch } from './propose-batch.js';
-import type { CuratorContext } from './types.js';
-
-function readExtString(fm: Record<string, unknown> | undefined, ns: string, key: string): string | undefined {
-  const ext = fm?.['ext'];
-  if (!ext || typeof ext !== 'object' || Array.isArray(ext)) return undefined;
-  const bucket = (ext as Record<string, unknown>)[ns];
-  if (!bucket || typeof bucket !== 'object' || Array.isArray(bucket)) return undefined;
-  const val = (bucket as Record<string, unknown>)[key];
-  return typeof val === 'string' && val.trim() ? val.trim() : undefined;
-}
+import { assertAiDistilledTargetInInbox, createCuratorPeerResolver, readExtString } from './propose-guards.js';
+import type { CuratorContext, ResolvedDocumentTarget } from './types.js';
 
 function rejectedPropose(err: PcosError, warnings: readonly string[] = []): ProposeOutput {
   const gateName = err.code === 'PCOS_ERR_CONFLICT_SHA256'
@@ -57,132 +43,166 @@ function resolveDocIdForPropose(input: ProposeInput, body: string): string {
   return sanitizeSlugId(title, body);
 }
 
+function needsSinglePreview(input: ProposeInput): boolean {
+  return input.auto_confirm === false || (input.source_channel === 'ai_distilled' && input.auto_confirm !== true);
+}
+
+async function buildPreviewCatalog(
+  ctx: CuratorContext, frontmatter: CoreFrontmatter, body: string, relPath: string
+): Promise<CatalogCard4Line> {
+  const probe = await probeIngest(ctx, {
+    title: frontmatter.title, summary: frontmatter.summary, body, type: frontmatter.type,
+    ...(frontmatter.tags ? { tags: frontmatter.tags } : {}),
+    target_rel_path: relPath,
+    ...(frontmatter.links ? { links: frontmatter.links } : {}),
+  });
+  return probe.catalog_card;
+}
+
+async function previewSupersedePropose(
+  ctx: CuratorContext, input: ProposeInput, oldTarget: ResolvedDocumentTarget, targetMount: ResolvedMount,
+  relPath: string, frontmatter: CoreFrontmatter, rawMap: Record<string, unknown>, body: string,
+  nowDate: string, contrastiveEvidence?: string
+): Promise<ProposeOutput> {
+  if (oldTarget.doc.sha256 !== input.expected_sha256) {
+    throw new PcosError('PCOS_ERR_CONFLICT_SHA256', `Optimistic lock mismatch for ${oldTarget.doc.doc_key}`);
+  }
+  const dryConfirmed = input.source_channel !== 'ai_distilled';
+  const oldGate = await ctx.gatePipeline.run(buildGateContext(ctx, {
+    action: 'supersede', mount: oldTarget.mount, relPath: oldTarget.doc.rel_path,
+    frontmatter: { ...oldTarget.doc.frontmatter, status: 'superseded', updated: nowDate },
+    body: oldTarget.doc.body, expectedSha256: input.expected_sha256!, existingDoc: toExistingState(oldTarget.doc),
+    sourceChannel: input.source_channel, humanConfirmed: dryConfirmed, skipSnapshot: true,
+    ...(input.owner_override !== undefined ? { ownerOverride: input.owner_override } : {}),
+  }));
+  assertGatePassed(oldGate);
+  const mergedSupersedes = [...new Set([...(frontmatter.supersedes ?? []), oldTarget.doc.doc_key])];
+  const newFm: CoreFrontmatter = { ...frontmatter, supersedes: mergedSupersedes };
+  const newGate = await ctx.gatePipeline.run(buildGateContext(ctx, {
+    action: 'create', mount: targetMount, relPath, frontmatter: newFm,
+    rawFrontmatter: { ...rawMap, supersedes: mergedSupersedes }, body,
+    supersededDoc: toExistingState(oldTarget.doc), sourceChannel: input.source_channel,
+    humanConfirmed: dryConfirmed, skipSnapshot: true,
+    existingDomainCardCount: countActiveDomainCards(ctx, targetMount.id),
+    peerResolver: createCuratorPeerResolver(ctx, [], targetMount.visibility),
+    ...(input.owner_override !== undefined ? { ownerOverride: input.owner_override } : {}),
+    ...(contrastiveEvidence !== undefined ? { contrastiveEvidence } : {}),
+    ...(input.fact_ledger !== undefined ? { factLedger: input.fact_ledger } : {}),
+  }));
+  assertGatePassed(newGate);
+  const catalogCard = await buildPreviewCatalog(ctx, newFm, body, relPath);
+  return {
+    status: 'pending_confirmation', doc_key: `${targetMount.id}:${frontmatter.id}`, catalog_card: catalogCard,
+    gate_verdict: { passed: true, blocked_by: [], warnings: [...oldGate.verdict.warnings, ...newGate.verdict.warnings] },
+  };
+}
+
 async function proposeUpdate(
-  ctx: CuratorContext,
-  input: ProposeInput,
-  rawFm: Record<string, unknown>,
-  docId: string,
-  nowDate: string,
-  contrastiveEvidence?: string
+  ctx: CuratorContext, input: ProposeInput, rawFm: Record<string, unknown>,
+  docId: string, nowDate: string, contrastiveEvidence?: string
 ): Promise<ProposeOutput> {
   const existing = await resolveTargetDocument(ctx, input.target_id!);
+  assertAiDistilledTargetInInbox(input.source_channel, existing.mount, existing.doc.rel_path, 'update');
   const nextRawFm = input.source_channel === 'ai_distilled' ? { ...rawFm, status: 'inbox' } : rawFm;
   const { frontmatter, rawMap } = buildCoreFrontmatter(
     { ...(existing.doc.frontmatter as unknown as Record<string, unknown>), ...nextRawFm, id: existing.doc.frontmatter.id },
     {
-      id: docId,
-      type: existing.doc.frontmatter.type,
-      title: existing.doc.frontmatter.title,
+      id: docId, type: existing.doc.frontmatter.type, title: existing.doc.frontmatter.title,
       status: input.source_channel === 'ai_distilled' ? 'inbox' : existing.doc.frontmatter.status,
-      updated: nowDate,
-      summary: existing.doc.frontmatter.summary,
+      updated: nowDate, summary: existing.doc.frontmatter.summary,
     }
   );
+  const nextBody = input.body ?? existing.doc.body;
+  if (needsSinglePreview(input)) {
+    const dryGate = await ctx.gatePipeline.run(buildGateContext(ctx, {
+      action: 'update', mount: existing.mount, relPath: existing.doc.rel_path, frontmatter,
+      rawFrontmatter: rawMap, body: nextBody, expectedSha256: input.expected_sha256!,
+      existingDoc: toExistingState(existing.doc), sourceChannel: input.source_channel,
+      humanConfirmed: input.source_channel !== 'ai_distilled', skipSnapshot: true,
+      existingDomainCardCount: countActiveDomainCards(ctx, existing.mount.id),
+      peerResolver: createCuratorPeerResolver(ctx, [], existing.mount.visibility),
+      ...(input.owner_override !== undefined ? { ownerOverride: input.owner_override } : {}),
+      ...(contrastiveEvidence !== undefined ? { contrastiveEvidence } : {}),
+      ...(input.fact_ledger !== undefined ? { factLedger: input.fact_ledger } : {}),
+    }));
+    assertGatePassed(dryGate);
+    const catalogCard = await buildPreviewCatalog(ctx, frontmatter, nextBody, existing.doc.rel_path);
+    return { status: 'pending_confirmation', doc_key: existing.doc.doc_key, catalog_card: catalogCard, gate_verdict: dryGate.verdict };
+  }
   if (input.source_channel === 'explicit_preference' && existing.doc.zone === '10-Self') {
     const prefRes = await writePreferenceCard(ctx, {
-      frontmatter,
-      rawFrontmatter: rawMap,
-      body: input.body ?? existing.doc.body,
-      relPath: existing.doc.rel_path,
-      expectedSha256: input.expected_sha256!,
-      isUpdate: true,
-      humanConfirmed: true,
+      frontmatter, rawFrontmatter: rawMap, body: nextBody, relPath: existing.doc.rel_path,
+      expectedSha256: input.expected_sha256!, isUpdate: true, humanConfirmed: true,
       ...(input.owner_override !== undefined ? { ownerOverride: input.owner_override } : {}),
     });
     return {
-      status: 'applied',
-      doc_key: prefRes.doc_key,
-      new_sha256: prefRes.new_sha256,
-      snapshot_id: prefRes.snapshot_id,
-      undo_id: prefRes.undo_id,
+      status: 'applied', doc_key: prefRes.doc_key, new_sha256: prefRes.new_sha256,
+      snapshot_id: prefRes.snapshot_id, undo_id: prefRes.undo_id,
       gate_verdict: { passed: true, blocked_by: [], warnings: prefRes.warnings },
     };
   }
-
   const out = await executeUpdate(ctx, {
-    targetId: existing.doc.doc_key,
-    expectedSha256: input.expected_sha256!,
-    frontmatter,
-    rawFrontmatter: rawMap,
-    body: input.body ?? existing.doc.body,
-    sourceChannel: input.source_channel,
-    humanConfirmed: input.source_channel !== 'ai_distilled' || input.auto_confirm === true,
+    targetId: existing.doc.doc_key, expectedSha256: input.expected_sha256!, frontmatter, rawFrontmatter: rawMap,
+    body: nextBody, sourceChannel: input.source_channel,
+    humanConfirmed: input.source_channel === 'ai_distilled' ? input.auto_confirm === true : input.auto_confirm !== false,
     ...(input.owner_override !== undefined ? { ownerOverride: input.owner_override } : {}),
     ...(contrastiveEvidence !== undefined ? { contrastiveEvidence } : {}),
     ...(input.fact_ledger !== undefined ? { factLedger: input.fact_ledger } : {}),
   });
   return {
-    status: 'applied',
-    doc_key: out.doc_key,
-    new_sha256: out.new_sha256,
-    snapshot_id: out.snapshot_id,
-    gate_verdict: { passed: true, blocked_by: [], warnings: out.warnings },
+    status: 'applied', doc_key: out.doc_key, new_sha256: out.new_sha256,
+    snapshot_id: out.snapshot_id, gate_verdict: { passed: true, blocked_by: [], warnings: out.warnings },
   };
 }
 
 async function proposeSupersede(
-  ctx: CuratorContext,
-  input: ProposeInput,
-  rawFm: Record<string, unknown>,
-  body: string,
-  explicitMountId: string | undefined,
-  docId: string,
-  nowDate: string,
-  requestedRelPath?: string,
-  requestedZone?: string,
-  contrastiveEvidence?: string,
-  projectSlug?: string
+  ctx: CuratorContext, input: ProposeInput, rawFm: Record<string, unknown>, body: string,
+  explicitMountId: string | undefined, docId: string, nowDate: string,
+  requestedRelPath?: string, requestedZone?: string, contrastiveEvidence?: string, projectSlug?: string
 ): Promise<ProposeOutput> {
   const oldTarget = await resolveTargetDocument(ctx, input.supersedes_id!);
+  assertAiDistilledTargetInInbox(input.source_channel, oldTarget.mount, oldTarget.doc.rel_path, 'supersede');
   const mountId = explicitMountId ?? oldTarget.mount.id;
   const targetMount = ctx.index.palace.config.registry.get(mountId);
   const route = routeAuthority({
-    source_channel: input.source_channel,
-    target_mount: mountId,
-    mount: targetMount,
-    doc_id: docId,
-    frontmatter: rawFm,
+    source_channel: input.source_channel, target_mount: mountId, mount: targetMount, doc_id: docId, frontmatter: rawFm,
     ...(requestedRelPath !== undefined ? { requested_rel_path: requestedRelPath } : {}),
     ...(requestedZone !== undefined ? { requested_zone: requestedZone } : {}),
     ...(projectSlug !== undefined ? { project_slug: projectSlug } : {}),
-    auto_confirm: true,
+    ...(input.auto_confirm !== undefined ? { auto_confirm: input.auto_confirm } : {}),
   });
-  const nextRawFm = input.source_channel === 'ai_distilled' ? { ...rawFm, status: 'inbox' } : rawFm;
+  const oldIsEmployer = oldTarget.mount.visibility === 'employer' || oldTarget.doc.frontmatter.visibility === 'employer';
+  const nextRawFm = {
+    ...rawFm,
+    ...(input.source_channel === 'ai_distilled' ? { status: 'inbox' } : {}),
+    ...(oldIsEmployer ? { visibility: 'employer' } : {}),
+  };
   const fallbackTitle = makeFallbackTitle(body, docId);
   const { frontmatter, rawMap } = buildCoreFrontmatter(nextRawFm, {
-    id: docId,
-    type: oldTarget.doc.frontmatter.type,
-    title: fallbackTitle,
-    status: route.effective_status,
-    updated: nowDate,
-    summary: makeFallbackSummary(body, fallbackTitle),
-    visibility: oldTarget.mount.visibility,
-    editable: oldTarget.doc.frontmatter.editable ?? 'human-owned',
-    policy_level: 'default-preference',
+    id: docId, type: oldTarget.doc.frontmatter.type, title: fallbackTitle, status: route.effective_status,
+    updated: nowDate, summary: makeFallbackSummary(body, fallbackTitle),
+    visibility: oldIsEmployer ? 'employer' : targetMount.visibility,
+    editable: oldTarget.doc.frontmatter.editable ?? 'human-owned', policy_level: 'default-preference',
   });
+  if (needsSinglePreview(input)) {
+    return previewSupersedePropose(
+      ctx, input, oldTarget, ctx.index.palace.config.registry.get(route.target_mount),
+      route.target_rel_path, frontmatter, rawMap, body, nowDate, contrastiveEvidence
+    );
+  }
   const out = await executeSupersede(ctx, {
-    mountId: route.target_mount,
-    newRelPath: route.target_rel_path,
-    newFrontmatter: frontmatter,
-    newRawFrontmatter: rawMap,
-    newBody: body,
-    supersedesId: oldTarget.doc.doc_key,
-    expectedSha256: input.expected_sha256!,
-    sourceChannel: input.source_channel,
-    humanConfirmed: input.source_channel !== 'ai_distilled' || input.auto_confirm === true,
+    mountId: route.target_mount, newRelPath: route.target_rel_path, newFrontmatter: frontmatter,
+    newRawFrontmatter: rawMap, newBody: body, supersedesId: oldTarget.doc.doc_key,
+    expectedSha256: input.expected_sha256!, sourceChannel: input.source_channel,
+    humanConfirmed: input.source_channel === 'ai_distilled' ? input.auto_confirm === true : input.auto_confirm !== false,
     ...(input.owner_override !== undefined ? { ownerOverride: input.owner_override } : {}),
     ...(contrastiveEvidence !== undefined ? { contrastiveEvidence } : {}),
     ...(input.fact_ledger !== undefined ? { factLedger: input.fact_ledger } : {}),
   });
-  if (input.source_channel === 'explicit_preference' && route.target_mount === 'ring0') {
-    await syncPreferencesToHosts(ctx);
-  }
+  if (input.source_channel === 'explicit_preference' && route.target_mount === 'ring0') await syncPreferencesToHosts(ctx);
   return {
-    status: 'applied',
-    doc_key: out.doc_key,
-    new_sha256: out.new_sha256,
-    snapshot_id: out.snapshot_id,
-    gate_verdict: { passed: true, blocked_by: [], warnings: out.warnings },
+    status: 'applied', doc_key: out.doc_key, new_sha256: out.new_sha256,
+    snapshot_id: out.snapshot_id, gate_verdict: { passed: true, blocked_by: [], warnings: out.warnings },
   };
 }
 
@@ -236,6 +256,20 @@ async function proposeCreate(ctx: CuratorContext, input: ProposeInput): Promise<
     policy_level: 'default-preference',
   });
 
+  if (input.auto_confirm === false) {
+    const dryGate = await ctx.gatePipeline.run(buildGateContext(ctx, {
+      action: 'create', mount, relPath: route.target_rel_path, frontmatter, rawFrontmatter: rawMap, body,
+      sourceChannel: input.source_channel, humanConfirmed: false, skipSnapshot: true,
+      existingDomainCardCount: countActiveDomainCards(ctx, mount.id),
+      peerResolver: createCuratorPeerResolver(ctx, [], mount.visibility),
+      ...(input.owner_override !== undefined ? { ownerOverride: input.owner_override } : {}),
+      ...(input.fact_ledger !== undefined ? { factLedger: input.fact_ledger } : {}),
+    }));
+    assertGatePassed(dryGate);
+    const catalogCard = (input.source_channel === 'human_fed' || input.source_channel === 'ai_distilled')
+      ? await buildPreviewCatalog(ctx, frontmatter, body, route.target_rel_path) : undefined;
+    return { status: 'pending_confirmation', doc_key: `${route.target_mount}:${frontmatter.id}`, ...(catalogCard !== undefined ? { catalog_card: catalogCard } : {}), gate_verdict: dryGate.verdict };
+  }
   if (input.source_channel === 'explicit_preference') {
     const conflicts = detectPreferenceConflicts(ctx, frontmatter, body);
     if (conflicts.length > 0) {
@@ -274,10 +308,7 @@ async function proposeCreate(ctx: CuratorContext, input: ProposeInput): Promise<
   let catalogCard: CatalogCard4Line | undefined;
   if (input.source_channel === 'human_fed' || input.source_channel === 'ai_distilled') {
     const probe = await probeIngest(ctx, {
-      title: frontmatter.title,
-      summary: frontmatter.summary,
-      body,
-      type: frontmatter.type,
+      title: frontmatter.title, summary: frontmatter.summary, body, type: frontmatter.type,
       ...(frontmatter.tags ? { tags: frontmatter.tags } : {}),
       target_rel_path: route.target_rel_path,
       ...(frontmatter.links ? { links: frontmatter.links } : {}),
@@ -286,25 +317,18 @@ async function proposeCreate(ctx: CuratorContext, input: ProposeInput): Promise<
   }
 
   if (input.source_channel === 'human_fed' && route.requires_confirmation) {
-    const dryGate = await ctx.gatePipeline.run(
-      buildGateContext(ctx, {
-        action: 'create',
-        mount,
-        relPath: route.target_rel_path,
-        frontmatter,
-        rawFrontmatter: rawMap,
-        body,
-        sourceChannel: 'human_fed',
-        humanConfirmed: false,
-        ...(input.owner_override !== undefined ? { ownerOverride: input.owner_override } : {}),
-        ...(input.fact_ledger ? { factLedger: input.fact_ledger, existingDomainCardCount: countActiveDomainCards(ctx, mount.id) } : {}),
-        skipSnapshot: true,
-      })
-    );
+    const dryGate = await ctx.gatePipeline.run(buildGateContext(ctx, {
+      action: 'create', mount, relPath: route.target_rel_path, frontmatter, rawFrontmatter: rawMap, body,
+      sourceChannel: 'human_fed', humanConfirmed: false,
+      ...(input.owner_override !== undefined ? { ownerOverride: input.owner_override } : {}),
+      existingDomainCardCount: countActiveDomainCards(ctx, mount.id),
+      peerResolver: createCuratorPeerResolver(ctx, [], mount.visibility),
+      ...(input.fact_ledger !== undefined ? { factLedger: input.fact_ledger } : {}),
+      skipSnapshot: true,
+    }));
     assertGatePassed(dryGate);
     return {
-      status: 'pending_confirmation',
-      doc_key: `${route.target_mount}:${frontmatter.id}`,
+      status: 'pending_confirmation', doc_key: `${route.target_mount}:${frontmatter.id}`,
       ...(catalogCard !== undefined ? { catalog_card: catalogCard } : {}),
       gate_verdict: dryGate.verdict,
     };
@@ -354,13 +378,7 @@ export async function dispatchPropose(ctx: CuratorContext, input: ProposeInput):
     }
     if (valid.op === 'supersede') {
       return await proposeSupersede(
-        ctx,
-        valid,
-        rawFm,
-        body,
-        valid.target_mount,
-        docId,
-        nowDate,
+        ctx, valid, rawFm, body, valid.target_mount, docId, nowDate,
         valid.target_rel_path ?? readExtString(rawFm, 'routing', 'rel_path'),
         valid.target_zone ?? readExtString(rawFm, 'routing', 'zone'),
         contrastiveEvidence,

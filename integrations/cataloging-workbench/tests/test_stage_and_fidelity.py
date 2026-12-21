@@ -2,7 +2,7 @@
 
 import json
 from pathlib import Path
-import sqlite3
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -16,15 +16,43 @@ from openpyxl.styles import Font  # type: ignore[import-not-found]
 
 from cataloging_workbench.cli import main as cli_main
 from cataloging_workbench.fact_ledger import extract_fact_ledger
+from cataloging_workbench.ingest_bridge import resolve_pcos_command
 from cataloging_workbench.ir_extractor import extract_canonical_ir
 from cataloging_workbench.stage_probe import stage_raw_file
 from cataloging_workbench.vault_locker import lock_asset
 
 
 class StageAndFidelityTest(unittest.TestCase):
+    def _seed_palace_docs_and_tools(self, palace: Path) -> None:
+        (palace / "20-Packs" / "work-pack" / "domains").mkdir(parents=True, exist_ok=True)
+        (palace / "20-Packs" / "work-pack" / "domains" / "energy-law.md").write_text(
+            "---\nid: energy-law\ntype: domain\ntitle: 能量控制规律\nstatus: active\nupdated: 2026-12-20\n"
+            "summary: Core priority matrix.\nvisibility: employer\ntags: [energy, 能量控制]\n---\n"
+            "# 能量控制规律\n\nCore priority matrix for 能量控制.\n",
+            encoding="utf-8",
+        )
+        (palace / "00-Personal" / "80-Domains").mkdir(parents=True, exist_ok=True)
+        (palace / "00-Personal" / "80-Domains" / "personal-law.md").write_text(
+            "---\nid: personal-law\ntype: domain\ntitle: 个人能量笔记\nstatus: active\nupdated: 2026-12-20\n"
+            "summary: Personal energy law notes.\nvisibility: personal\ntags: [energy, 能量规范]\n---\n"
+            "# 个人能量笔记\n\nPersonal notes on 能量规范.\n",
+            encoding="utf-8",
+        )
+        emp_tool = palace / "20-Packs" / "work-pack" / "capabilities" / "tools" / "energy-calc"
+        emp_tool.mkdir(parents=True, exist_ok=True)
+        (emp_tool / "manifest.json").write_text(
+            json.dumps({"id": "energy-calc", "description": "能量控制 priority calculator"}, ensure_ascii=False),
+            encoding="utf-8",
+        )
+        per_tool = palace / "00-Personal" / "90-Capabilities" / "tools" / "personal-helper"
+        per_tool.mkdir(parents=True, exist_ok=True)
+        (per_tool / "manifest.json").write_text(
+            json.dumps({"id": "personal-helper", "description": "个人能量笔记 helper"}, ensure_ascii=False),
+            encoding="utf-8",
+        )
+
     def _init_symmetric_vaults(self, root: Path) -> tuple[Path, Path]:
-        assets = root / "assets"
-        palace = root / "palace"
+        assets, palace = root / "assets", root / "palace"
         (assets / "00-Personal" / "10-Documents").mkdir(parents=True, exist_ok=True)
         (assets / "20-Packs" / "work-pack" / "10-Documents").mkdir(parents=True, exist_ok=True)
         (assets / "manifest.yaml").write_bytes(
@@ -32,19 +60,24 @@ class StageAndFidelityTest(unittest.TestCase):
         )
         (palace / ".pcos").mkdir(parents=True, exist_ok=True)
         (palace / "palace.yaml").write_text(
-            "schema_version: 1\npalace_id: sym\nmounts:\n  - id: work-pack\n    rel_path: 20-Packs/work-pack\n",
+            "\n".join([
+                "schema_version: 1", "palace_id: sym", "owner_ring: ring-0", "owner_root_rel_path: 00-Personal",
+                "asset_policy:", "  employer_allowed_schemes: [local, feishu]",
+                "  personal_allowed_schemes: [local, feishu, gdrive]", "  max_git_file_bytes: 2097152",
+                "mounts:", "  - id: work-pack", "    ring: ring-2", "    mode: ro", "    enabled: true",
+                "    rel_path: 20-Packs/work-pack", "    visibility: employer",
+                "indexing:", "  auto_hydrate_human_notes: true",
+                "  strict_validate_agent_writes: true", "  trash_retention_days: 30",
+            ]) + "\n",
             encoding="utf-8",
         )
-        conn = sqlite3.connect(str(palace / ".pcos" / "palace.db"))
-        conn.execute(
-            "CREATE TABLE documents (doc_key TEXT, title TEXT, rel_path TEXT, summary TEXT, status TEXT, effective_ring TEXT)"
-        )
-        conn.execute(
-            "INSERT INTO documents VALUES (?, ?, ?, ?, 'active', 'ring-2')",
-            ("work-pack:energy-law", "能量控制规律", "domains/energy-law.md", "Core priority matrix."),
-        )
-        conn.commit()
-        conn.close()
+        self._seed_palace_docs_and_tools(palace)
+        try:
+            cmd = [*resolve_pcos_command(), "index", "--palace", str(palace), "--rebuild", "--json"]
+        except FileNotFoundError as exc:
+            self.fail(f"Cannot run real pcos index --rebuild (build packages/cli first): {exc}")
+        proc = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", check=False)
+        self.assertEqual(proc.returncode, 0, msg=proc.stderr or proc.stdout)
         return assets, palace
 
     def test_lossless_600_row_xlsx_merged_multiline_red_and_ledger(self) -> None:
@@ -95,7 +128,15 @@ class StageAndFidelityTest(unittest.TestCase):
             self.assertIn("20-Packs/work-pack/10-Documents/", r1["asset_uri"])
             self.assertTrue(Path(r1["ir_path"]).is_file())
             self.assertTrue(Path(r1["ledger_path"]).is_file())
-            self.assertEqual(r1["peer_cards"][0]["doc_key"], "work-pack:energy-law")
+            self.assertTrue(any(c["doc_key"] == "work-pack:energy-law" for c in r1["peer_cards"]))
+            self.assertTrue(any(t["tool_id"] == "energy-calc" for t in r1["recommended_tools"]))
+
+            r_personal = stage_raw_file(
+                external_src, assets, palace, mount_id="ring0", visibility="personal", dry_run=True,
+            )
+            self.assertEqual([c for c in r_personal["peer_cards"] if c["doc_key"].startswith("work-pack:")], [])
+            self.assertEqual([t for t in r_personal["recommended_tools"] if t["tool_id"] == "energy-calc"], [])
+            self.assertTrue(any(c["doc_key"] == "ring0:personal-law" for c in r_personal["peer_cards"]))
 
             r2 = stage_raw_file(external_src, assets, palace, mount_id="work-pack", visibility="employer")
             self.assertEqual(r1["asset_id"], r2["asset_id"])
@@ -112,6 +153,20 @@ class StageAndFidelityTest(unittest.TestCase):
             ])
             self.assertEqual(rc, 0)
             self.assertEqual(json.loads(Path(r1["ledger_path"]).read_text(encoding="utf-8"))["asset_id"], r1["asset_id"])
+
+            # Fail-closed YAML check: visibility listed before id must still block employer mount under personal mode
+            orig_yaml = (palace / "palace.yaml").read_text(encoding="utf-8")
+            try:
+                (palace / "palace.yaml").write_text(
+                    "schema_version: 1\npalace_id: sym\nowner_root_rel_path: 00-Personal\nmounts:\n  - visibility: employer\n    id: work-pack\n    rel_path: C:/forbidden\n",
+                    encoding="utf-8",
+                )
+                leak_check = stage_raw_file(external_src, assets, palace, mount_id="work-pack", visibility="personal", dry_run=True)
+                self.assertEqual([c for c in leak_check["peer_cards"] if c["doc_key"].startswith("work-pack:")], [])
+                from cataloging_workbench.stage_probe import _probe_tools
+                self.assertEqual(_probe_tools(palace, ["energy"], mount_id="work-pack", visibility="employer"), [])
+            finally:
+                (palace / "palace.yaml").write_text(orig_yaml, encoding="utf-8")
 
 
 if __name__ == "__main__":

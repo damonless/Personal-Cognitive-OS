@@ -34,7 +34,7 @@ export const STATUS_WEIGHT: Readonly<Record<DocStatus, number>> = {
 };
 
 export const EFFECTIVE_RING_WEIGHT: Readonly<Record<Ring, number>> = {
-  'ring-3': 0.85,
+  'ring-3': 0.72,
   'ring-2': 1.15,
   'ring-1': 1.05,
   'ring-0': 1.0,
@@ -95,8 +95,9 @@ export function passesCoverageAndFloor(
 
 export function getScopedEffectiveWeight(doc: CandidateDoc, opts: SearchOptions, activeMountSet: ReadonlySet<string> | null): number {
   if (activeMountSet && !activeMountSet.has(doc.mount_id) && !doc.mount_id.startsWith('kit-')) return 0;
-  if (opts.repo_id && doc.effective_ring === 'ring-3' && docBelongsToRepo(doc, opts.repo_id)) {
-    return 1.25;
+  if (doc.effective_ring === 'ring-3') {
+    if (opts.repo_id && docBelongsToRepo(doc, opts.repo_id)) return 1.25;
+    if (!opts.repo_id && opts.preferredRepoId && docBelongsToRepo(doc, opts.preferredRepoId)) return 0.95;
   }
   const baseWeight = EFFECTIVE_RING_WEIGHT[doc.effective_ring] ?? 1.0;
   const packAffinity = doc.ring === 'ring-2' ? 1.05 : 1.0;
@@ -142,30 +143,35 @@ export function passesFilters(doc: CandidateDoc, opts: SearchOptions, activeMoun
   return true;
 }
 
-export function appendScopeSql(opts: SearchOptions, where: string[], params: (string | number)[]): boolean {
+function appendMountAndVisibilitySql(opts: SearchOptions, where: string[], params: (string | number)[]): boolean {
   if (opts.activeMountIds !== undefined) {
     if (opts.activeMountIds.length === 0) return false;
     where.push(`(d.mount_id IN (${opts.activeMountIds.map(() => '?').join(',')}) OR d.mount_id LIKE 'kit-%')`);
     params.push(...opts.activeMountIds);
   }
-  if (opts.rings && opts.rings.length > 0) {
-    where.push(`d.effective_ring IN (${opts.rings.map(() => '?').join(',')})`);
-    params.push(...opts.rings);
-  }
   if (opts.mounts && opts.mounts.length > 0) {
     where.push(`d.mount_id IN (${opts.mounts.map(() => '?').join(',')})`);
     params.push(...opts.mounts);
-  }
-  const statuses = getEffectiveStatuses(opts);
-  if (statuses) {
-    where.push(`d.status IN (${statuses.map(() => '?').join(',')})`);
-    params.push(...statuses);
   }
   if (opts.visibility === 'personal') {
     where.push("d.visibility != 'employer'");
   } else if (opts.visibility === 'public' || opts.visibility === 'employer') {
     where.push('d.visibility = ?');
     params.push(opts.visibility);
+  }
+  return true;
+}
+
+export function appendScopeSql(opts: SearchOptions, where: string[], params: (string | number)[]): boolean {
+  if (!appendMountAndVisibilitySql(opts, where, params)) return false;
+  if (opts.rings && opts.rings.length > 0) {
+    where.push(`d.effective_ring IN (${opts.rings.map(() => '?').join(',')})`);
+    params.push(...opts.rings);
+  }
+  const statuses = getEffectiveStatuses(opts);
+  if (statuses) {
+    where.push(`d.status IN (${statuses.map(() => '?').join(',')})`);
+    params.push(...statuses);
   }
   return true;
 }
@@ -207,4 +213,113 @@ export function loadL0GuaranteedEntries(db: PalaceDb, opts: SearchOptions, limit
 
 export function buildCoverageUnits(query: string): string[] {
   return extractQueryCoverageUnits(query);
+}
+
+export interface FoldedRing3Result {
+  readonly candidates: { doc: CandidateDoc; score: number }[];
+  readonly casesByPrinciple: ReadonlyMap<string, readonly string[]>;
+}
+
+function queryEdgeCasesByPrinciple(
+  db: PalaceDb,
+  principleKeys: readonly string[],
+  opts: SearchOptions
+): Map<string, Set<string>> {
+  const grouped = new Map<string, Set<string>>();
+  const statuses = getEffectiveStatuses(opts) ?? ['active'];
+  const scopeWhere = [`d.status IN (${statuses.map(() => '?').join(',')})`, "d.effective_ring = 'ring-3'"];
+  const scopeParams: (string | number)[] = [...statuses];
+  if (!appendMountAndVisibilitySql(opts, scopeWhere, scopeParams)) return grouped;
+  const inMarks = principleKeys.map(() => '?').join(',');
+  const scopeSql = scopeWhere.join(' AND ');
+  const sql = `
+    SELECT e.src_doc_key AS principle_key, d.doc_key AS case_key, d.rel_path, d.type
+    FROM edges e
+    JOIN documents d ON d.doc_key = e.resolved_doc_key
+    WHERE e.src_doc_key IN (${inMarks}) AND e.resolved_doc_key IS NOT NULL AND ${scopeSql}
+    UNION
+    SELECT e.resolved_doc_key AS principle_key, d.doc_key AS case_key, d.rel_path, d.type
+    FROM edges e
+    JOIN documents d ON d.doc_key = e.src_doc_key
+    WHERE e.resolved_doc_key IN (${inMarks}) AND ${scopeSql}
+  `;
+  const rows = db.sqlite
+    .prepare(sql)
+    .all(...principleKeys, ...scopeParams, ...principleKeys, ...scopeParams) as {
+      principle_key: string;
+      case_key: string;
+      rel_path: string;
+      type: string;
+    }[];
+  for (const r of rows) {
+    if (r.type === 'project-state' || LEDGER_BASENAME_RE.test(r.rel_path.replace(/\\/g, '/'))) continue;
+    let set = grouped.get(r.principle_key);
+    if (!set) {
+      set = new Set<string>();
+      grouped.set(r.principle_key, set);
+    }
+    set.add(r.case_key);
+  }
+  return grouped;
+}
+
+/**
+ * Fold global L1 Ring-3 case hits into linked Ring-1/2 principles as `peers.cases` (ADR-0002 D3).
+ */
+export function foldGlobalRing3Cases(
+  db: PalaceDb,
+  candidates: { doc: CandidateDoc; score: number }[],
+  opts: SearchOptions,
+  limit: number = 10
+): FoldedRing3Result {
+  if (opts.level !== 'L1' || opts.repo_id || opts.rings?.includes('ring-3') || opts.types?.includes('memory')) {
+    return { candidates, casesByPrinciple: new Map() };
+  }
+  const principleKeys = [
+    ...new Set(candidates.filter((c) => c.doc.effective_ring === 'ring-1' || c.doc.effective_ring === 'ring-2').map((c) => c.doc.doc_key)),
+  ];
+  if (principleKeys.length === 0) return { candidates, casesByPrinciple: new Map() };
+  const grouped = queryEdgeCasesByPrinciple(db, principleKeys, opts);
+  if (grouped.size === 0) return { candidates, casesByPrinciple: new Map() };
+  const hitScores = new Map<string, number>();
+  for (const c of candidates) {
+    if (c.doc.effective_ring === 'ring-3') hitScores.set(c.doc.doc_key, c.score);
+  }
+  const casesByPrinciple = new Map<string, readonly string[]>();
+  const principlesByCase = new Map<string, string[]>();
+  for (const [pKey, caseSet] of grouped.entries()) {
+    const sorted = [...caseSet]
+      .sort((a, b) => {
+        const sa = hitScores.get(a);
+        const sb = hitScores.get(b);
+        if (sa !== undefined && sb !== undefined) return sb - sa || a.localeCompare(b);
+        if (sa !== undefined) return -1;
+        if (sb !== undefined) return 1;
+        return a.localeCompare(b);
+      })
+      .slice(0, 6);
+    if (sorted.length > 0) {
+      casesByPrinciple.set(pKey, sorted);
+      for (const ck of sorted) {
+        let list = principlesByCase.get(ck);
+        if (!list) { list = []; principlesByCase.set(ck, list); }
+        list.push(pKey);
+      }
+    }
+  }
+  const visiblePrinciples = new Set(
+    candidates.slice(0, limit)
+      .filter((c) => c.doc.effective_ring === 'ring-1' || c.doc.effective_ring === 'ring-2')
+      .map((c) => c.doc.doc_key)
+  );
+  const kept: { doc: CandidateDoc; score: number }[] = [];
+  for (const item of candidates) {
+    if (kept.length >= limit) break;
+    if (item.doc.effective_ring === 'ring-3') {
+      const owners = principlesByCase.get(item.doc.doc_key) ?? [];
+      if (owners.some((pk) => visiblePrinciples.has(pk))) continue;
+    }
+    kept.push(item);
+  }
+  return { candidates: kept, casesByPrinciple };
 }

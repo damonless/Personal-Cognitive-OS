@@ -100,20 +100,21 @@ editable: human-owned
 
 | 阶段 | 动工时间 | 完工时间 | Commit SHA | Scope / Tier | 实测结果摘要 |
 | :---: | :--- | :--- | :--- | :--- | :--- |
-| 计划建档 | `2026-12-21` | `2026-12-21` | `TBD` | `docs` | 依据基线 `fb07cd3` 完成 `PLAN-0006` 建档与 `docs/plans/README.md` 登记 |
-| Wave B1 | `TBD` | `TBD` | `TBD` | `multi` | 待实施：`DEF-015` ~ `DEF-020` 修复与单测/门禁验证 |
+| 计划建档 | `2026-12-21 15:16` | `2026-12-21 15:28` | `21812e4` | `docs` | 依据基线 `fb07cd3` 完成 `PLAN-0006` 建档与 `docs/plans/README.md` 登记 |
+| Wave B1 | `2026-12-21 15:52` | `2026-12-21 16:16` | `TBD` | `multi` (Tier 2) | `DEF-015` ~ `DEF-020` 修复与独立 `turn-reviewer` Mode A 复审 `PASS`（`8/8` 整改闭环）；`B1 205/205`、`pytest 9/9`、`SLA 7/7` |
 | Wave B2 + `v1.4.0` | `TBD` | `TBD` | `TBD` | `multi` | 待实施：`DEF-021` ~ `DEF-030` 修复、文档对齐与 `1.4.0` 版本锁步 |
 
 ---
 
 ## 5. 全量验证实证（Verification Record）
 
-- `npm.cmd run build` & `npm.cmd run typecheck`: `TBD（Wave B1/B2 实施后实测回填）`
-- `npm.cmd test`: `TBD`
-- `npm.cmd run check:limits` / `check:guard` / `check:commits`: `建档阶段 check:guard 与 check:limits 预检见执行回报；全量门禁待 Wave B1/B2 完工回填`
-- `node benchmarks/run-sla-benchmarks.mjs --self-test`: `TBD`
-- `integrations/cataloging-workbench` `pytest`: `TBD`
-- 远端 CI（`ubuntu-latest` × `windows-latest` + `benchmark-gate`）: `TBD`
+- `npm.cmd run build` & `npm.cmd run typecheck`: `Wave B1 PASS (0 errors)`
+- `npm.cmd test`: `Wave B1: B1 205/205 PASS; affected curator/palace-fs/gatekeeper/mcp-server 92/92 (final curator re-run 33/33) PASS; index-engine/integration 35/35 PASS (3 env skips); hook latency e2e re-run 4/4 PASS`
+- `npm.cmd run check:limits` / `check:guard` / `check:commits`: `limits 0 warnings / 0 blocks; guard OK (441 files checked, mode=public-repo); commits check run post-commit`
+- `node benchmarks/run-sla-benchmarks.mjs --self-test`: `Wave B1 PASS (7/7 SLAs: SLA-1 277.1ms, SLA-2 P95=3.04ms, SLA-3 P95=16.004ms, SLA-4 P95=6.649ms, SLA-5 642t, SLA-6 P95=451.7ms, SLA-7 P95=42.655ms)`
+- `integrations/cataloging-workbench` `pytest`: `Wave B1 PASS (9/9 in 6.27s)`
+- 独立红队复审（`turn-reviewer` Mode A）: `PASS（首轮检出 1 CRITICAL / 2 HIGH / 3 MEDIUM / 2 LOW，全部 8 项整改复核闭环）`
+- 远端 CI（`ubuntu-latest` × `windows-latest` + `benchmark-gate`）: `TBD（未推送远端）`
 
 ---
 

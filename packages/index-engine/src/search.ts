@@ -7,6 +7,7 @@ import {
   STATUS_WEIGHT,
   appendScopeSql,
   buildCoverageUnits,
+  foldGlobalRing3Cases,
   getEffectiveExtFilter,
   getScopedEffectiveWeight,
   loadL0GuaranteedEntries,
@@ -22,6 +23,7 @@ export interface SearchOptions extends SearchInput {
   readonly lazySyncMs?: number;
   readonly visibility?: Visibility;
   readonly activeMountIds?: readonly string[];
+  readonly preferredRepoId?: string;
   readonly federatedProvider?: FederatedSearchProvider;
   readonly toolSources?: readonly ToolRecommendationSource[];
 }
@@ -283,19 +285,25 @@ export function executeSearch(db: PalaceDb, opts: SearchOptions): SearchOutput {
     ranked = scoreCandidates(db, nq, query, limit, opts, activeMountSet);
   }
 
-  const filtered = ranked.filter((item) => passesFilters(item.doc, opts, activeMountSet)).slice(0, limit);
+  const passed = ranked.filter((item) => passesFilters(item.doc, opts, activeMountSet));
+  const { candidates: folded, casesByPrinciple } = foldGlobalRing3Cases(db, passed, opts, limit);
+  const filtered = folded.slice(0, limit);
   const terms = nq ? [...nq.rawTerms, ...nq.lexiconExpansions, ...expandCjkBigramTokens(query)] : [];
-  const projected = filtered.map(({ doc, score }) => ({
-    doc_key: doc.doc_key,
-    ring: doc.effective_ring,
-    type: doc.type,
-    status: doc.status,
-    title: doc.title,
-    score,
-    ...(opts.level === 'L1'
-      ? { rel_path: doc.rel_path, summary: doc.summary, tags: JSON.parse(doc.tags_json), snippet: makeSnippet(doc.body, doc.summary, terms) }
-      : {}),
-  }));
+  const projected = filtered.map(({ doc, score }) => {
+    const cases = casesByPrinciple.get(doc.doc_key);
+    return {
+      doc_key: doc.doc_key,
+      ring: doc.effective_ring,
+      type: doc.type,
+      status: doc.status,
+      title: doc.title,
+      score,
+      ...(opts.level === 'L1'
+        ? { rel_path: doc.rel_path, summary: doc.summary, tags: JSON.parse(doc.tags_json), snippet: makeSnippet(doc.body, doc.summary, terms) }
+        : {}),
+      ...(cases && cases.length > 0 ? { peers: { cases } } : {}),
+    };
+  });
 
   const hitHints = filtered.slice(0, 5).map(({ doc }) => `${doc.title} ${doc.doc_id} ${doc.tags_text}`);
   const recommended =

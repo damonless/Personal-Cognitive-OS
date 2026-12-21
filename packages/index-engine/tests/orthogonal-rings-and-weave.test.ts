@@ -231,3 +231,151 @@ test('CJK bigrams, ASCII<->CJK boundary split, coverage gate, repo_id isolation,
     engine.close();
   }
 });
+
+test('DEF-020: global L1 search folds linked ring-3 cases into peers.cases, preserves unlinked ring-3, and soft-boosts preferredRepoId', async (t) => {
+  const palaceDir = mkPalaceFixture(t);
+  fs.mkdirSync(path.join(palaceDir, '00-Personal', '90-Capabilities', 'rules'), { recursive: true });
+  fs.writeFileSync(
+    path.join(palaceDir, '00-Personal', '90-Capabilities', 'rules', 'guard-rule.md'),
+    [
+      '---',
+      'id: guard-rule',
+      'type: rule',
+      'title: Guard Principle Rule',
+      'status: active',
+      'updated: 2026-12-20',
+      'summary: Guard principle rule for overload guard protection.',
+      '---',
+      'Guard principle rule covering overload guard behavior.',
+      '',
+    ].join('\n'),
+    'utf8'
+  );
+  fs.writeFileSync(
+    path.join(palaceDir, '20-Packs', 'work-pack', 'domains', '主控模式原理.md'),
+    [
+      '---',
+      'id: mode-principle',
+      'type: domain',
+      'title: 转换器过载 Guard 原理',
+      'status: active',
+      'updated: 2026-12-20',
+      'summary: Overload guard protection principle.',
+      '---',
+      '转换器过载保护原理 overload guard。',
+      '',
+    ].join('\n'),
+    'utf8'
+  );
+  fs.writeFileSync(
+    path.join(palaceDir, '20-Packs', 'work-pack', 'projects', 'repo-alpha', 'memories', 'alpha-bug.md'),
+    [
+      '---',
+      'id: alpha-bug',
+      'type: memory',
+      'title: Alpha 转换器过载修复',
+      'status: active',
+      'updated: 2026-12-20',
+      'summary: Repo alpha overload fix linked to principle.',
+      'code_anchors:',
+      '  - repo_id: repo-alpha',
+      '    file: src/overload.c',
+      '    symbol: CheckOverload',
+      '---',
+      '参考 [[主控模式原理]] 进行转换器过载修复。',
+      '',
+    ].join('\n'),
+    'utf8'
+  );
+  fs.writeFileSync(
+    path.join(palaceDir, '20-Packs', 'work-pack', 'projects', 'repo-alpha', 'memories', 'alpha-unlinked.md'),
+    [
+      '---',
+      'id: alpha-unlinked',
+      'type: memory',
+      'title: Overload Guard Alpha Fix',
+      'status: active',
+      'updated: 2026-12-20',
+      'summary: Unlinked overload guard fix in repo alpha.',
+      'code_anchors:',
+      '  - repo_id: repo-alpha',
+      '    file: src/guard.c',
+      '    symbol: AlphaGuard',
+      '---',
+      'Overload guard alpha standalone fix.',
+      '',
+    ].join('\n'),
+    'utf8'
+  );
+  fs.writeFileSync(
+    path.join(palaceDir, '20-Packs', 'work-pack', 'projects', 'repo-beta', 'memories', 'beta-bug.md'),
+    [
+      '---',
+      'id: beta-bug',
+      'type: memory',
+      'title: Beta 转换器过载修复',
+      'status: active',
+      'updated: 2026-12-20',
+      'summary: Unlinked beta overload guard fix.',
+      'code_anchors:',
+      '  - repo_id: repo-beta',
+      '    file: src/beta.c',
+      '    symbol: CheckBeta',
+      '---',
+      'Overload guard beta standalone fix.',
+      '',
+    ].join('\n'),
+    'utf8'
+  );
+
+  const engine = IndexEngine.open(palaceDir, { enableWatcher: false });
+  try {
+    await engine.sync({ fullScan: true });
+    resolveAllEdges(engine.db);
+
+    // 1. Global L1 query folds linked alpha-bug into mode-principle.peers.cases and keeps unlinked beta-bug
+    const foldedOut = await engine.search({ level: 'L1', query: '转换器过载', statuses: ['active'], limit: 10 });
+    const foldedKeys = foldedOut.results.map((r) => String(r['doc_key']));
+    assert.ok(foldedKeys.includes('work-pack:mode-principle'));
+    assert.equal(foldedKeys.includes('work-pack:alpha-bug'), false);
+    assert.ok(foldedKeys.includes('work-pack:beta-bug'));
+    const principleHit = foldedOut.results.find((r) => r['doc_key'] === 'work-pack:mode-principle') as Record<string, unknown>;
+    assert.deepEqual(principleHit['peers'], { cases: ['work-pack:alpha-bug'] });
+
+    // 2. Standalone bug-only query still returns unlinked ring-3 card
+    const bugOnly = await engine.search({ level: 'L1', query: 'Beta 转换器过载修复', statuses: ['active'], limit: 10 });
+    assert.ok(bugOnly.results.some((r) => r['doc_key'] === 'work-pack:beta-bug'));
+
+    // 3. preferredRepoId soft-boosts repo-alpha without blocking repo-beta, staying below ring-1/2
+    const preferred = await engine.search({
+      level: 'L1',
+      query: 'overload guard',
+      statuses: ['active'],
+      preferredRepoId: 'repo-alpha',
+      limit: 10,
+    });
+    const prefKeys = preferred.results.map((r) => String(r['doc_key']));
+    assert.ok(prefKeys.includes('ring0:guard-rule'));
+    assert.ok(prefKeys.includes('work-pack:alpha-unlinked'));
+    assert.ok(prefKeys.includes('work-pack:beta-bug'));
+    const idxRule = prefKeys.indexOf('ring0:guard-rule');
+    const idxAlpha = prefKeys.indexOf('work-pack:alpha-unlinked');
+    const idxBeta = prefKeys.indexOf('work-pack:beta-bug');
+    assert.ok(idxRule < idxAlpha, `expected ring-1 rule before preferred ring-3: ${JSON.stringify(prefKeys)}`);
+    assert.ok(idxAlpha < idxBeta, `expected preferred repo-alpha before repo-beta: ${JSON.stringify(prefKeys)}`);
+
+    // 4. Explicit repo_id still hard-isolates foreign ring-3 memories
+    const hardScoped = await engine.search({
+      level: 'L1',
+      query: 'overload guard',
+      statuses: ['active'],
+      repo_id: 'repo-alpha',
+      limit: 10,
+    });
+    const hardKeys = hardScoped.results.map((r) => String(r['doc_key']));
+    assert.ok(hardKeys.includes('work-pack:alpha-unlinked'));
+    assert.equal(hardKeys.includes('work-pack:beta-bug'), false);
+  } finally {
+    engine.close();
+  }
+});

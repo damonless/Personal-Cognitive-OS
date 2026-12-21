@@ -509,4 +509,73 @@ describe('@pcos/mcp-server 5-tool Meta-MCP', () => {
       fs.rmSync(path.dirname(root), { recursive: true, force: true });
     }
   });
+
+  it('soft-prefers active defaultRepoRoot without blocking cross-repo memories unless repo_id is explicit (DEF-020)', async () => {
+    const { root, repoRoot } = makeTempPalace();
+    try {
+      const repoAlphaDir = path.join(path.dirname(repoRoot), 'repo-alpha');
+      const repoBetaDir = path.join(path.dirname(repoRoot), 'repo-beta');
+      fs.mkdirSync(repoAlphaDir, { recursive: true });
+      fs.mkdirSync(repoBetaDir, { recursive: true });
+
+      writeCard(
+        root,
+        '70-Projects/repo-alpha/memories/alpha-thermal.md',
+        {
+          id: 'alpha-thermal',
+          type: 'memory',
+          title: 'Thermal Guard Threshold',
+          status: 'active',
+          updated: '2026-12-20',
+          summary: 'Thermal guard threshold in repo-alpha.',
+          code_anchors: [{ repo_id: 'repo-alpha', file: 'src/thermal.ts', symbol: 'checkThermal' }],
+        },
+        '# Thermal Guard\n\nThermal guard threshold notes.\n'
+      );
+      writeCard(
+        root,
+        '70-Projects/repo-beta/memories/beta-thermal.md',
+        {
+          id: 'beta-thermal',
+          type: 'memory',
+          title: 'Thermal Guard Threshold',
+          status: 'active',
+          updated: '2026-12-20',
+          summary: 'Thermal guard threshold in repo-beta.',
+          code_anchors: [{ repo_id: 'repo-beta', file: 'src/thermal.ts', symbol: 'checkThermal' }],
+        },
+        '# Thermal Guard\n\nThermal guard threshold notes.\n'
+      );
+
+      const server = PcosMcpServer.open({
+        palaceRoot: root,
+        curatorOptions: {
+          repoRoots: { 'repo-alpha': repoAlphaDir, 'repo-beta': repoBetaDir },
+          defaultRepoRoot: repoAlphaDir,
+        },
+      });
+      try {
+        const globalRes = await server.callTool('pcos_search', { level: 'L1', query: 'Thermal Guard Threshold' });
+        assert.equal(validateMcpToolOutput('pcos_search', globalRes).ok, true);
+        const globalKeys = globalRes.results.map((r) => String(r['doc_key']));
+        assert.ok(globalKeys.includes('ring0:alpha-thermal'));
+        assert.ok(globalKeys.includes('ring0:beta-thermal'));
+        assert.ok(globalKeys.indexOf('ring0:alpha-thermal') < globalKeys.indexOf('ring0:beta-thermal'));
+
+        const scopedRes = await server.callTool('pcos_search', {
+          level: 'L1',
+          query: 'Thermal Guard Threshold',
+          repo_id: 'repo-alpha',
+        });
+        assert.equal(validateMcpToolOutput('pcos_search', scopedRes).ok, true);
+        const scopedKeys = scopedRes.results.map((r) => String(r['doc_key']));
+        assert.ok(scopedKeys.includes('ring0:alpha-thermal'));
+        assert.equal(scopedKeys.includes('ring0:beta-thermal'), false);
+      } finally {
+        server.close();
+      }
+    } finally {
+      fs.rmSync(path.dirname(root), { recursive: true, force: true });
+    }
+  });
 });
