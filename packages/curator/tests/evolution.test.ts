@@ -449,4 +449,176 @@ describe('@pcos/curator 5-state evolution, optimistic locking, snapshots & Ring 
       curator.close();
     }
   });
+
+  it('previews explicit auto_confirm=false update/supersede with zero disk writes (DEF-016)', async () => {
+    const { root } = createEvolutionPalace();
+    const curator = CuratorEngine.open(root, { enableWatcher: false });
+    try {
+      const created = await curator.propose({
+        op: 'create',
+        source_channel: 'human_fed',
+        auto_confirm: true,
+        frontmatter: {
+          id: 'preview-doc',
+          type: 'domain',
+          title: 'Preview Target',
+          summary: 'Initial content.',
+          ext: { routing: { zone: '80-Domains' } },
+        },
+        body: 'Original body text.\n',
+      });
+      const sha = created.new_sha256!;
+
+      const updPreview = await curator.propose({
+        op: 'update',
+        source_channel: 'human_fed',
+        target_id: 'ring0:preview-doc',
+        expected_sha256: sha,
+        auto_confirm: false,
+        body: 'Proposed update text.\n',
+      });
+      assert.equal(updPreview.status, 'pending_confirmation');
+      assert.ok(updPreview.catalog_card);
+      assert.equal(curator.context.index.palace.readDocument('ring0', '80-Domains/preview-doc.md').sha256, sha);
+
+      const supPreview = await curator.propose({
+        op: 'supersede',
+        source_channel: 'human_fed',
+        target_id: 'ring0:preview-doc-v2',
+        supersedes_id: 'ring0:preview-doc',
+        expected_sha256: sha,
+        auto_confirm: false,
+        frontmatter: {
+          id: 'preview-doc-v2',
+          type: 'domain',
+          title: 'Preview Replacement',
+          summary: 'Replacement preview.',
+          ext: { routing: { zone: '80-Domains' } },
+        },
+        body: 'Replacement body preview.\n',
+      });
+      assert.equal(supPreview.status, 'pending_confirmation');
+      assert.ok(supPreview.catalog_card);
+      assert.equal(fs.existsSync(path.join(root, '80-Domains', 'preview-doc-v2.md')), false);
+      assert.equal(curator.context.index.palace.readDocument('ring0', '80-Domains/preview-doc.md').frontmatter.status, 'active');
+    } finally {
+      curator.close();
+    }
+  });
+
+  it('blocks ai_distilled update/supersede outside inbox and previews inbox updates (DEF-016)', async () => {
+    const { root } = createEvolutionPalace();
+    const curator = CuratorEngine.open(root, { enableWatcher: false });
+    try {
+      const formal = await curator.propose({
+        op: 'create',
+        source_channel: 'human_fed',
+        auto_confirm: true,
+        frontmatter: {
+          id: 'formal-card',
+          type: 'domain',
+          title: 'Formal Card',
+          summary: 'Protected outside inbox.',
+          ext: { routing: { zone: '80-Domains' } },
+        },
+        body: 'Formal body.\n',
+      });
+      const updBlock = await curator.propose({
+        op: 'update',
+        source_channel: 'ai_distilled',
+        target_id: 'ring0:formal-card',
+        expected_sha256: formal.new_sha256!,
+        body: 'AI overwrite attempt.\n',
+      });
+      assert.equal(updBlock.status, 'rejected');
+      assert.equal(updBlock.error?.code, 'PCOS_ERR_GATED_RW_DENIED');
+
+      const supBlock = await curator.propose({
+        op: 'supersede',
+        source_channel: 'ai_distilled',
+        target_id: 'ring0:ai-sup-formal',
+        supersedes_id: 'ring0:formal-card',
+        expected_sha256: formal.new_sha256!,
+        frontmatter: { id: 'ai-sup-formal', type: 'domain', title: 'AI Sup', summary: 'Blocked.' },
+        body: 'AI supersede attempt.\n',
+      });
+      assert.equal(supBlock.status, 'rejected');
+      assert.equal(supBlock.error?.code, 'PCOS_ERR_GATED_RW_DENIED');
+
+      const inboxCard = await curator.propose({
+        op: 'create',
+        source_channel: 'ai_distilled',
+        frontmatter: { id: 'ai-inbox-card', type: 'inbox', title: 'Inbox Card', summary: 'Editable in inbox.' },
+        body: 'Initial inbox text.\n',
+      });
+      const inboxPreview = await curator.propose({
+        op: 'update',
+        source_channel: 'ai_distilled',
+        target_id: 'ring0:ai-inbox-card',
+        expected_sha256: inboxCard.new_sha256!,
+        body: 'Updated inbox draft.\n',
+      });
+      assert.equal(inboxPreview.status, 'pending_confirmation');
+      assert.equal(curator.context.index.palace.readDocument('ring0', '05-Inbox/ai-inbox-card.md').sha256, inboxCard.new_sha256);
+    } finally {
+      curator.close();
+    }
+  });
+
+  it('blocks cross-mount employer -> ring0 supersede even if caller passes visibility personal (DEF-016)', async () => {
+    const { root } = createEvolutionPalace();
+    const curator = CuratorEngine.open(root, {
+      enableWatcher: false,
+      writeValidators: {
+        'field-case-v1': (ctx) => Boolean(ctx.frontmatter.ext?.['embedded_power']?.['customer']),
+      },
+    });
+    try {
+      const emp = await curator.propose({
+        op: 'create',
+        source_channel: 'human_fed',
+        auto_confirm: true,
+        target_mount: 'ext-gated',
+        frontmatter: {
+          id: 'emp-case-01',
+          type: 'domain',
+          title: 'Employer Case 01',
+          summary: 'Confidential employer case.',
+          visibility: 'employer',
+          ext: {
+            routing: { rel_path: '30-Field-Cases/emp-case-01.md' },
+            embedded_power: { customer: 'acme-corp' },
+          },
+        },
+        body: 'Internal thermal profile.\n',
+      });
+      assert.equal(emp.status, 'applied');
+
+      const leak = await curator.propose({
+        op: 'supersede',
+        source_channel: 'human_fed',
+        auto_confirm: true,
+        target_mount: 'ring0',
+        target_id: 'ring0:leaked-case-01',
+        supersedes_id: 'ext-gated:emp-case-01',
+        expected_sha256: emp.new_sha256!,
+        frontmatter: {
+          id: 'leaked-case-01',
+          type: 'domain',
+          title: 'Leaked Case',
+          summary: 'Attempt downgrade to ring0.',
+          visibility: 'personal',
+          ext: { routing: { zone: '80-Domains' } },
+        },
+        body: 'Should not land in ring0.\n',
+      });
+      assert.equal(leak.status, 'rejected');
+      assert.equal(leak.error?.code, 'PCOS_ERR_CONFIDENTIALITY_BLOCK');
+      assert.equal(fs.existsSync(path.join(root, '80-Domains', 'leaked-case-01.md')), false);
+      const stillActive = curator.context.index.palace.readDocument('ext-gated', '30-Field-Cases/emp-case-01.md');
+      assert.equal(stillActive.frontmatter.status, 'active');
+    } finally {
+      curator.close();
+    }
+  });
 });

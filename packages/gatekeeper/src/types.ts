@@ -50,6 +50,7 @@ export interface GateExecutionContext extends GateContext {
   readonly fact_ledger?: FactLedgerCheck;
   readonly batch_combined_body?: string;
   readonly existing_domain_card_count?: number;
+  readonly peer_resolver?: (rawRef: string) => string | null;
 }
 
 export interface GateMiddlewareOutput extends GateMiddlewareResult {

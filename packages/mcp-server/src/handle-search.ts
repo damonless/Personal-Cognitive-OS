@@ -101,6 +101,28 @@ function buildToolSources(ctx: McpRuntimeContext): ToolRecommendationSource[] {
   }));
 }
 
+function buildSearchErrorOutput(ctx: McpRuntimeContext, level: 'L0' | 'L1', err: unknown): SearchOutput {
+  if (err instanceof PcosError && err.code === 'PCOS_ERR_CONFIDENTIALITY_BLOCK') {
+    recordGateEvent(ctx.curator.context.telemetry, {
+      action: 'search',
+      verdict: 'block',
+      gate_name: 'federated-confidentiality',
+      reason_code: err.code,
+      detail: err.detail ?? { message: err.message },
+    });
+  }
+  return assertValid(
+    validateMcpToolOutput('pcos_search', {
+      level,
+      token_estimate: 0,
+      lazy_sync_ms: 0,
+      results: [],
+      error: toErrorEnvelope(err),
+    }),
+    'Invalid SearchOutput'
+  );
+}
+
 /**
  * Execute `pcos_search` with incremental FTS5, asset resolution, token budget, and recall telemetry.
  */
@@ -112,11 +134,12 @@ export async function handlePcosSearch(ctx: McpRuntimeContext, rawArgs: unknown)
   const input: SearchInput = validated.value;
   const started = performance.now();
   try {
-    const inferredRepoId = input.repo_id ?? inferActiveRepoId(ctx);
+    const preferredRepoId = input.repo_id === undefined ? inferActiveRepoId(ctx) : undefined;
     const rawOut = await ctx.curator.context.index.search({
       ...input,
       statuses: input.statuses && input.statuses.length > 0 ? input.statuses : ['active'],
-      ...(inferredRepoId !== undefined ? { repo_id: inferredRepoId } : {}),
+      ...(input.repo_id !== undefined ? { repo_id: input.repo_id } : {}),
+      ...(preferredRepoId !== undefined ? { preferredRepoId } : {}),
       toolSources: buildToolSources(ctx),
       activeMountIds: ctx.curator.context.index.palace.config.registry.getActiveMountIds(),
       federatedProvider: ctx.federatedProvider,
@@ -124,10 +147,7 @@ export async function handlePcosSearch(ctx: McpRuntimeContext, rawArgs: unknown)
     const out = attachAssetsWithinBudget(ctx, rawOut);
     const latencyMs = Math.max(0, Math.round(performance.now() - started));
     const hits = out.results
-      .map((item, idx) => ({
-        doc_key: typeof item['doc_key'] === 'string' ? item['doc_key'] : '',
-        rank: idx + 1,
-      }))
+      .map((item, idx) => ({ doc_key: typeof item['doc_key'] === 'string' ? item['doc_key'] : '', rank: idx + 1 }))
       .filter((h) => h.doc_key.length > 0);
     recordRecallEvent(ctx.curator.context.telemetry, {
       tool_name: 'pcos_search',
@@ -138,22 +158,6 @@ export async function handlePcosSearch(ctx: McpRuntimeContext, rawArgs: unknown)
     });
     return assertValid(validateMcpToolOutput('pcos_search', out), 'Invalid SearchOutput');
   } catch (err) {
-    if (err instanceof PcosError && err.code === 'PCOS_ERR_CONFIDENTIALITY_BLOCK') {
-      recordGateEvent(ctx.curator.context.telemetry, {
-        action: 'search',
-        verdict: 'block',
-        gate_name: 'federated-confidentiality',
-        reason_code: err.code,
-        detail: err.detail ?? { message: err.message },
-      });
-    }
-    const out: SearchOutput = {
-      level: input.level,
-      token_estimate: 0,
-      lazy_sync_ms: 0,
-      results: [],
-      error: toErrorEnvelope(err),
-    };
-    return assertValid(validateMcpToolOutput('pcos_search', out), 'Invalid SearchOutput');
+    return buildSearchErrorOutput(ctx, input.level, err);
   }
 }

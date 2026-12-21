@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { isPcosError } from '@pcos/contracts';
-import { PalaceFs } from '@pcos/palace-fs';
+import { PalaceFs, applySchemaAdapter } from '@pcos/palace-fs';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
 
@@ -349,4 +349,44 @@ test('applySchemaAdapter preserves native code_anchors, array asset_refs, links,
   assert.deepEqual(doc.frontmatter.links, ['employer-kb-example:peer-a']);
   assert.deepEqual(doc.frontmatter.caused_by, ['ring0:adr-0002']);
   assert.equal(doc.frontmatter.ext?.['custom_ns']?.['tag_val'], 'keep-me');
+});
+
+test('DEF-015: employer adapter clamps visibility, blocks gdrive://, projects asset_refs & strips invalid fields', (t) => {
+  const { packDir, palace } = setupPalaceWithPackFixture(t);
+  const readCard = (name: string, lines: string[]) => {
+    fs.writeFileSync(path.join(packDir, '30-Field-Cases', name), lines.join('\n'), 'utf8');
+    return palace.readDocument('employer-kb-example', `30-Field-Cases/${name}`);
+  };
+  const clamp = readCard('clamp-refs.md', ['---', 'id: clamp-refs', 'type: domain', 'visibility: personal', 'asset_refs: docs/guide.pdf', '---', '# C']);
+  assert.equal(clamp.frontmatter.visibility, 'employer');
+  assert.deepEqual(clamp.frontmatter.asset_refs, ['local://${ASSETS_ROOT}/docs/guide.pdf']);
+
+  const fileDoc = readCard('file-arr.md', ['---', 'id: file-arr', 'type: domain', 'asset_refs:', '  - file:///Z:/Unbound/spec.pdf', '  - docs/rel.md', '---', '# F']);
+  assert.deepEqual(fileDoc.frontmatter.asset_refs, ['local://${UNMAPPED_FILE_ROOT}/Unbound/spec.pdf', 'local://${ASSETS_ROOT}/docs/rel.md']);
+  assert.throws(() => readCard('native-gdrive.md', ['---', 'id: native-gdrive', 'type: domain', 'asset_refs:', '  - gdrive://bucket/secret.pdf', '---', '# L']), (e) => isPcosError(e) && e.code === 'PCOS_ERR_CONFIDENTIALITY_BLOCK');
+
+  const clean = readCard('clean.md', [
+    '---', 'id: clean-card', 'type: field-case', 'updated: 2026-01-01', 'synced_at: 2026-12-20T08:00:00Z', 'product:', '  nested: bad',
+    'code_anchors:', '  - repo_id: r1', '    file: a.ts', '    symbol: okFn', '    line_start: 1', '    line_end: 5',
+    '  - repo_id: r1', '    file: b.ts', '    symbol: badRange', '    line_start: 10', '    line_end: 2',
+    '  - repo_id: r1', '    file: c.ts', '    symbol: badKey', '    unknown_key: nope', '---', '# Clean',
+  ]);
+  assert.equal(clean.frontmatter.updated, '2026-12-20T08:00:00Z');
+  assert.equal(clean.frontmatter.ext?.['embedded_power']?.['product'], undefined);
+  assert.deepEqual(clean.frontmatter.code_anchors?.map((a) => a.symbol), ['okFn']);
+});
+
+test('DEF-015: custom adapter fields fall back to native fields before body/default', () => {
+  const fm = applySchemaAdapter(
+    { id: 'fb-1', type: 'domain', headline: ' ', title: 'Native Title', state: '', status: 'draft', brief: '', summary: 'Native Summary', edit_mode: '', editable: 'generated', keywords: [], tags: ['native-tag'], replaces: [], supersedes: ['old-native'], updated: '2026-01-01', synced_at: '2026-12-20T08:00:00Z' },
+    { id_field: 'id', type_field: 'type', ext_namespace: 'ext.demo', title_field: 'headline', status_field: 'state', summary_field: 'brief', editable_field: 'edit_mode', tags_field: 'keywords', supersedes_field: 'replaces', updated_fields: ['synced_at'] },
+    { mountId: 'demo', relPath: 'demo.md', body: '# H1', mtimeMs: 1700000000000, mountVisibility: 'personal' }
+  );
+  assert.equal(fm.title, 'Native Title');
+  assert.equal(fm.status, 'draft');
+  assert.equal(fm.summary, 'Native Summary');
+  assert.equal(fm.editable, 'generated');
+  assert.deepEqual(fm.tags, ['native-tag']);
+  assert.deepEqual(fm.supersedes, ['old-native']);
+  assert.equal(fm.updated, '2026-12-20T08:00:00Z');
 });

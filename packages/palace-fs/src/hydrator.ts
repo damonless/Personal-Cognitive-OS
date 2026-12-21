@@ -19,7 +19,14 @@ import {
   type Visibility,
 } from '@pcos/contracts';
 import { computeSha256 } from './atomic-io.js';
-import { extractNativeUpdated, mergeNativeAdapterFields } from './adapter-passthrough.js';
+import {
+  isFlatValue,
+  mergeNativeAdapterFields,
+  normalizeIsoDate,
+  pickNonEmptyString,
+  resolveAdapterUpdated,
+  resolveEffectiveVisibility,
+} from './adapter-passthrough.js';
 
 export interface HydrateContext {
   readonly mountId: string;
@@ -105,16 +112,6 @@ function sanitizeAdapterRef(rawRef: string, hashSeed: string): string {
   const trimmed = rawRef.trim();
   if (QUALIFIED_REF_RE.test(trimmed)) return trimmed;
   return sanitizeId(trimmed, `${hashSeed}:ref:${trimmed}`);
-}
-
-function normalizeIsoDate(value: unknown): string | undefined {
-  if (typeof value === 'string') {
-    const trimmed = value.trim();
-    if (ISO_DATE_RE.test(trimmed)) return trimmed;
-    const ms = Date.parse(trimmed);
-    if (!Number.isNaN(ms)) return new Date(ms).toISOString();
-  }
-  return undefined;
 }
 
 function toStringArray(value: unknown): string[] | undefined {
@@ -279,6 +276,46 @@ function projectAssetUri(
   return `local://\${ASSETS_ROOT}/${segs.map((s) => encodeURIComponent(s)).join('/')}`;
 }
 
+function collectAdapterAssetsAndExt(
+  raw: Record<string, unknown>,
+  adapter: SchemaAdapterConfig,
+  effectiveVisibility: Visibility,
+  rawType: string,
+  bindings?: Readonly<Record<string, string>>
+): { assetRefs: string[]; extKey: string; extBucket: Record<string, FlatYamlValue> } {
+  const assetRefs: string[] = [];
+  for (const field of adapter.asset_ref_fields ?? []) {
+    const val = raw[field];
+    if (typeof val === 'string') {
+      const projected = projectAssetUri(val, effectiveVisibility, bindings);
+      if (projected && !assetRefs.includes(projected)) assetRefs.push(projected);
+    }
+  }
+  const extKey = adapter.ext_namespace.startsWith('ext.') ? adapter.ext_namespace.slice(4) : adapter.ext_namespace;
+  const extBucket: Record<string, FlatYamlValue> = {};
+  if (adapter.preserve_raw_type_in_ext !== false && rawType) {
+    extBucket['raw_type'] = rawType;
+  }
+  for (const ef of adapter.ext_fields ?? []) {
+    const val = raw[ef];
+    if (val !== undefined && isFlatValue(val)) extBucket[ef] = val;
+  }
+  return { assetRefs, extKey, extBucket };
+}
+
+function resolveMappedEnum<T extends string>(
+  raw: Record<string, unknown>,
+  customField: string | undefined,
+  nativeField: string,
+  vmap: Map<string, string> | undefined,
+  allowed: readonly string[],
+  fallback: T
+): T {
+  const picked = pickNonEmptyString(raw, customField, nativeField) ?? '';
+  const mapped = vmap?.get(picked) ?? picked;
+  return allowed.includes(mapped) ? (mapped as T) : fallback;
+}
+
 /**
  * Pure read-time projection for external Ring 2 packs (0 bytes modified on disk).
  */
@@ -289,93 +326,32 @@ export function applySchemaAdapter(
 ): CoreFrontmatter {
   const vmaps = buildValueMap(adapter.value_maps);
   const hashSeed = `${ctx.mountId}:${ctx.relPath.replace(/\\/g, '/')}`;
-  const rawId = String(raw[adapter.id_field] ?? '');
-  const id = sanitizeId(rawId, hashSeed);
-
+  const id = sanitizeId(String(raw[adapter.id_field] ?? ''), hashSeed);
   const rawType = typeof raw[adapter.type_field] === 'string' ? (raw[adapter.type_field] as string) : '';
-  const mappedType = vmaps.get('type')?.get(rawType) ?? rawType;
-  const type: DocType = (DOC_TYPES as readonly string[]).includes(mappedType)
-    ? (mappedType as DocType)
-    : ((adapter.type_default as DocType | undefined) ?? 'domain');
-
-  const rawTitle = adapter.title_field ? raw[adapter.title_field] : raw['title'];
-  const title =
-    typeof rawTitle === 'string' && rawTitle.trim()
-      ? rawTitle.trim().slice(0, 200)
-      : adapter.title_fallback === 'id'
-        ? id
-        : extractH1OrStem(ctx.body, ctx.relPath);
-
-  const rawStatus = adapter.status_field ? raw[adapter.status_field] : raw['status'];
-  const mappedStatus = typeof rawStatus === 'string' ? (vmaps.get('status')?.get(rawStatus) ?? rawStatus) : '';
-  const status: DocStatus = (DOC_STATUSES as readonly string[]).includes(mappedStatus)
-    ? (mappedStatus as DocStatus)
-    : (adapter.status_default ?? 'active');
-
-  let updated: string | undefined = extractNativeUpdated(raw);
-  if (!updated) {
-    for (const uf of adapter.updated_fields ?? ['updated']) {
-      updated = normalizeIsoDate(raw[uf]);
-      if (updated) break;
-    }
-  }
-  updated ??= adapter.updated_fallback === 'now_iso' ? new Date().toISOString() : new Date(ctx.mtimeMs).toISOString();
-
-  const rawSummary = adapter.summary_field ? raw[adapter.summary_field] : raw['summary'];
-  const summary =
-    typeof rawSummary === 'string' && rawSummary.trim()
-      ? rawSummary.trim().slice(0, 120)
-      : adapter.summary_fallback === 'title'
-        ? title.slice(0, 120)
-        : extractFirstParagraph120(ctx.body, title);
-
-  const rawEditable = adapter.editable_field ? raw[adapter.editable_field] : raw['editable'];
-  const mappedEditable = typeof rawEditable === 'string' ? (vmaps.get('editable')?.get(rawEditable) ?? rawEditable) : '';
-  const editable: EditableMode = (EDITABLE_MODES as readonly string[]).includes(mappedEditable)
-    ? (mappedEditable as EditableMode)
-    : (adapter.editable_default ?? 'human-owned');
-
-  const tags = toStringArray(raw[adapter.tags_field ?? 'tags']);
-  const rawSupersedes = toStringArray(raw[adapter.supersedes_field ?? 'supersedes']);
+  const type = resolveMappedEnum<DocType>(raw, adapter.type_field, adapter.type_field, vmaps.get('type'), DOC_TYPES, (adapter.type_default as DocType | undefined) ?? 'domain');
+  const rawTitle = pickNonEmptyString(raw, adapter.title_field, 'title');
+  const title = rawTitle ? rawTitle.slice(0, 200) : adapter.title_fallback === 'id' ? id : extractH1OrStem(ctx.body, ctx.relPath);
+  const status = resolveMappedEnum<DocStatus>(raw, adapter.status_field, 'status', vmaps.get('status'), DOC_STATUSES, adapter.status_default ?? 'active');
+  const updated = resolveAdapterUpdated(raw, adapter.updated_fields, adapter.updated_fallback, ctx.mtimeMs);
+  const rawSummary = pickNonEmptyString(raw, adapter.summary_field, 'summary');
+  const summary = rawSummary ? rawSummary.slice(0, 120) : adapter.summary_fallback === 'title' ? title.slice(0, 120) : extractFirstParagraph120(ctx.body, title);
+  const editable = resolveMappedEnum<EditableMode>(raw, adapter.editable_field, 'editable', vmaps.get('editable'), EDITABLE_MODES, adapter.editable_default ?? 'human-owned');
+  const tags = (adapter.tags_field ? toStringArray(raw[adapter.tags_field]) : undefined) ?? toStringArray(raw['tags']);
+  const rawSupersedes = (adapter.supersedes_field ? toStringArray(raw[adapter.supersedes_field]) : undefined) ?? toStringArray(raw['supersedes']);
   const supersedes = rawSupersedes?.map((item) => sanitizeAdapterRef(item, hashSeed));
-
-  const assetRefs: string[] = [];
-  for (const field of adapter.asset_ref_fields ?? []) {
-    const val = raw[field];
-    if (typeof val === 'string') {
-      const projected = projectAssetUri(val, ctx.mountVisibility, ctx.bindings);
-      if (projected && !assetRefs.includes(projected)) assetRefs.push(projected);
-    }
-  }
-
-  const extKey = adapter.ext_namespace.startsWith('ext.') ? adapter.ext_namespace.slice(4) : adapter.ext_namespace;
-  const extBucket: Record<string, FlatYamlValue> = {};
-  if (adapter.preserve_raw_type_in_ext !== false && rawType) {
-    extBucket['raw_type'] = rawType;
-  }
-  for (const ef of adapter.ext_fields ?? []) {
-    const val = raw[ef];
-    if (val !== undefined) extBucket[ef] = val as FlatYamlValue;
-  }
-
-  const policyLevel: PolicyLevel | undefined =
-    raw['policy_level'] === 'hard-invariant' || raw['policy_level'] === 'default-preference'
-      ? raw['policy_level']
-      : undefined;
-
+  const effectiveVisibility = resolveEffectiveVisibility(raw['visibility'], ctx.mountVisibility);
+  const { assetRefs, extKey, extBucket } = collectAdapterAssetsAndExt(raw, adapter, effectiveVisibility, rawType, ctx.bindings);
+  const policyLevel: PolicyLevel | undefined = raw['policy_level'] === 'hard-invariant' || raw['policy_level'] === 'default-preference' ? raw['policy_level'] : undefined;
   const projected: Record<string, unknown> = {
-    id,
-    type,
-    title,
-    status,
-    updated,
-    summary,
-    visibility: ctx.mountVisibility,
-    editable,
+    id, type, title, status, updated, summary, visibility: effectiveVisibility, editable,
     ...(policyLevel ? { policy_level: policyLevel } : {}),
     ...(tags ? { tags } : {}),
     ...(supersedes ? { supersedes } : {}),
   };
-  mergeNativeAdapterFields(raw, projected, assetRefs, extKey, extBucket);
+  mergeNativeAdapterFields(raw, projected, assetRefs, extKey, extBucket, {
+    mountVisibility: ctx.mountVisibility,
+    ...(ctx.bindings ? { bindings: ctx.bindings } : {}),
+    projectAssetUri,
+  });
   return assertValid(validateCoreFrontmatter(projected), `SchemaAdapter projection invalid for ${ctx.relPath}`);
 }

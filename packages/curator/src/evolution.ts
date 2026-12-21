@@ -17,6 +17,7 @@ import {
   toExistingState,
   todayIsoDate,
 } from './context.js';
+import { createCuratorPeerResolver } from './propose-guards.js';
 import type { CuratorContext, EvolutionOutcome } from './types.js';
 
 export interface CreateDocParams {
@@ -86,9 +87,9 @@ export async function executeCreate(ctx: CuratorContext, params: CreateDocParams
       ...(params.humanConfirmed !== undefined ? { humanConfirmed: params.humanConfirmed } : {}),
       ...(params.ownerOverride !== undefined ? { ownerOverride: params.ownerOverride } : {}),
       ...(params.contrastiveEvidence !== undefined ? { contrastiveEvidence: params.contrastiveEvidence } : {}),
-      ...(params.factLedger !== undefined
-        ? { factLedger: params.factLedger, existingDomainCardCount: countActiveDomainCards(ctx, mount.id) }
-        : {}),
+      existingDomainCardCount: countActiveDomainCards(ctx, mount.id),
+      peerResolver: createCuratorPeerResolver(ctx, [], mount.visibility),
+      ...(params.factLedger !== undefined ? { factLedger: params.factLedger } : {}),
     })
   );
   assertGatePassed(gateRes);
@@ -134,9 +135,9 @@ export async function executeUpdate(ctx: CuratorContext, params: UpdateDocParams
       humanConfirmed: params.humanConfirmed ?? true,
       ...(params.ownerOverride !== undefined ? { ownerOverride: params.ownerOverride } : {}),
       ...(params.contrastiveEvidence !== undefined ? { contrastiveEvidence: params.contrastiveEvidence } : {}),
-      ...(params.factLedger !== undefined
-        ? { factLedger: params.factLedger, existingDomainCardCount: countActiveDomainCards(ctx, target.mount.id) }
-        : {}),
+      existingDomainCardCount: countActiveDomainCards(ctx, target.mount.id),
+      peerResolver: createCuratorPeerResolver(ctx, [], target.mount.visibility),
+      ...(params.factLedger !== undefined ? { factLedger: params.factLedger } : {}),
     })
   );
   assertGatePassed(gateRes);
@@ -198,6 +199,7 @@ export async function executeSupersede(ctx: CuratorContext, params: SupersedeDoc
       body: oldTarget.doc.body,
       expectedSha256: params.expectedSha256,
       existingDoc: toExistingState(oldTarget.doc),
+      ...(params.sourceChannel !== undefined ? { sourceChannel: params.sourceChannel } : {}),
       humanConfirmed: params.humanConfirmed ?? true,
       ...(params.ownerOverride !== undefined ? { ownerOverride: params.ownerOverride } : {}),
     })
@@ -217,9 +219,9 @@ export async function executeSupersede(ctx: CuratorContext, params: SupersedeDoc
       humanConfirmed: params.humanConfirmed ?? true,
       ...(params.ownerOverride !== undefined ? { ownerOverride: params.ownerOverride } : {}),
       ...(params.contrastiveEvidence !== undefined ? { contrastiveEvidence: params.contrastiveEvidence } : {}),
-      ...(params.factLedger !== undefined
-        ? { factLedger: params.factLedger, existingDomainCardCount: countActiveDomainCards(ctx, newMount.id) }
-        : {}),
+      existingDomainCardCount: countActiveDomainCards(ctx, newMount.id),
+      peerResolver: createCuratorPeerResolver(ctx, [], newMount.visibility),
+      ...(params.factLedger !== undefined ? { factLedger: params.factLedger } : {}),
     })
   );
   if (!newGate.verdict.passed) {

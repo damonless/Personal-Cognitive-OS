@@ -280,11 +280,12 @@ export interface GateContextBuildParams {
   readonly factLedger?: FactLedgerCheck;
   readonly batchCombinedBody?: string;
   readonly existingDomainCardCount?: number;
+  readonly peerResolver?: (rawRef: string) => string | null;
 }
 
 export function countActiveDomainCards(ctx: CuratorContext, mountId: string): number {
   const row = ctx.index.db.sqlite
-    .prepare("SELECT COUNT(*) AS c FROM documents WHERE mount_id = ? AND effective_ring = 'ring-2' AND status = 'active'")
+    .prepare("SELECT COUNT(*) AS c FROM documents WHERE mount_id = ? AND effective_ring = 'ring-2' AND type = 'domain' AND status = 'active'")
     .get(mountId) as { c: number } | undefined;
   return Number(row?.c ?? 0);
 }
@@ -324,6 +325,7 @@ export function buildGateContext(ctx: CuratorContext, params: GateContextBuildPa
     ...(params.factLedger !== undefined ? { fact_ledger: params.factLedger } : {}),
     ...(params.batchCombinedBody !== undefined ? { batch_combined_body: params.batchCombinedBody } : {}),
     ...(params.existingDomainCardCount !== undefined ? { existing_domain_card_count: params.existingDomainCardCount } : {}),
+    ...(params.peerResolver !== undefined ? { peer_resolver: params.peerResolver } : {}),
   };
 }
 
