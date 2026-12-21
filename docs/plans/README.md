@@ -3,7 +3,7 @@ id: pcos-doc-plans-index
 type: moc
 title: PCOS 内核修复与演进计划书总索引（Change Plans Registry）
 status: active
-updated: 2026-12-15
+updated: 2026-12-21
 summary: 统一登记 PCOS 历次内核修复、架构演进与资产迁移可追溯计划书，确保原因、方案、时间戳、Commit 与验证全闭环可溯源。
 tags:
   - plans
@@ -29,6 +29,7 @@ editable: human-owned
 | **`PLAN-0003`** | [`PLAN-0003-defects-hardening.md`](PLAN-0003-defects-hardening.md) | 核心引擎、PDF 零依赖提取与宿主同步缺陷加固（`DEF-001` ~ `DEF-008`） | ✅ Completed（CI `49077488915` 5/5 全绿） | `2026-12-13 14:16` → `2026-12-13 14:36` | `1b6fb67` → `3119250`, `ecd65eb`, `115a6a0` |
 | **`PLAN-0004`** | [`PLAN-0004-single-repo-multi-ring.md`](PLAN-0004-single-repo-multi-ring.md) | 单仓多环宫殿与自包含业务胶囊双模式架构演进（`v1.3.0` · [`RELEASE-v1.3.0.md`](../releases/RELEASE-v1.3.0.md)） | ✅ Completed（Phase 0–4 全闭环 · `v1.3.0`） | `2026-12-15 11:45` → `2026-12-15 16:40` | `bf33656` → `efca724` (`v1.3.0`, CI `49494801565` / `49499893704`) |
 | **`PLAN-0005`** | [`PLAN-0005-essence-palace-and-orthogonal-rings.md`](PLAN-0005-essence-palace-and-orthogonal-rings.md) | 正交四环认知模型、高信噪比检索、同级双链与双层精炼融合管道（`v1.4.0` · [`ADR-0002`](../adr/ADR-0002-orthogonal-rings-and-essence-distillation.md)） | ✅ Completed（Wave 0–3 全闭环） | `2026-12-21 10:55` → `2026-12-21 11:48` | `027ba46` → `2ccd1e1`, `8ed47c3`, `959a1bf`, `1314ea6` |
+| **`PLAN-0006`** | [`PLAN-0006-audit-remediation-and-gate-hardening.md`](PLAN-0006-audit-remediation-and-gate-hardening.md) | 正交四环与融合管道红队审计缺陷加固（`DEF-015` ~ `DEF-030` · Wave B1/B2 · `v1.4.0`） | 🔄 In Progress | `2026-12-21` → `TBD` | `fb07cd3` → `TBD` |
 | **模板** | [`0000-change-plan-template.md`](0000-change-plan-template.md) | 后续内核变更标准模板 | ✅ Active | — | — |
 
 ## 2. 强制追溯纪律（适用于所有未来内核变更）
