@@ -34,6 +34,7 @@ export interface MountEntry {
   readonly archive_dir?: string;
   readonly inbox_dir?: string;
   readonly exclude_paths?: readonly string[];
+  readonly ring_routes?: readonly string[];
   readonly schema_adapter_ref?: string;
   readonly write_whitelist?: readonly string[];
   readonly write_schema_validator?: string;
@@ -75,6 +76,7 @@ export interface PalaceManifest {
   readonly palace_id: string;
   readonly owner_ring: 'ring-0';
   readonly owner_root_rel_path?: string;
+  readonly ring_routes?: readonly string[];
   readonly asset_policy: AssetPolicy;
   readonly asset_roots?: readonly AssetRoot[];
   readonly kits?: readonly KitEntry[];

@@ -14,5 +14,6 @@
 | :--- | :--- | :--- | :--- |
 | [`0000`](0000-template.md) | ADR 标准模板（含 `caused_by` 回流协议） | `active` | 模板 |
 | [`ADR-0001`](ADR-0001-single-repo-multi-ring.md) | 确立单仓多环宫殿与自包含业务胶囊双模式架构 | `active` | `contracts`, `palace`, `index`, `gate`, `curation`, `exec`, `mcp`, `host`, `cli` |
+| [`ADR-0002`](ADR-0002-orthogonal-rings-and-essence-distillation.md) | 确立正交四环认知模型与双层精华提炼架构 | `active` | `contracts`, `palace`, `index`, `gatekeeper`, `curator`, `exec`, `host-sync`, `mcp`, `kits`, `tooling`, `docs` |
 
 *注：[`../01-PRD.md`](../01-PRD.md)（v1.3）已冻结；首批正式 ADR（如微内核分包、物理分库、Visible Layout、受限 YAML 嵌套边界与 `legacy-kb` Adapter）将于 Phase 1 S2 随 [`../02-ARCHITECTURE.md`](../02-ARCHITECTURE.md) 展开同步落盘编号。*

@@ -329,3 +329,83 @@ test('validatePalaceManifest enforces oneOf[rel_path, local_binding_key] and new
     true
   );
 });
+
+test('ADR-0002 contract extensions validate ring_routes, repo_id, peers, batch ops, and fact_ledger', () => {
+  const manifest = validatePalaceManifest({
+    schema_version: 1,
+    palace_id: 'ortho-palace',
+    owner_ring: 'ring-0',
+    owner_root_rel_path: '00-Personal',
+    ring_routes: ['10-Self=ring-0', '90-Capabilities=ring-1', '80-Domains=ring-2', '70-Projects=ring-3'],
+    asset_policy: {
+      employer_allowed_schemes: ['local', 'feishu'],
+      personal_allowed_schemes: ['local', 'feishu', 'gdrive'],
+      max_git_file_bytes: 2097152,
+    },
+    mounts: [
+      {
+        id: 'pack-alpha',
+        ring: 'ring-2',
+        mode: 'gated-rw',
+        enabled: true,
+        rel_path: '20-Packs/pack-alpha',
+        visibility: 'employer',
+        ring_routes: ['domains=ring-2', 'capabilities=ring-2', 'projects=ring-3'],
+        write_whitelist: ['**'],
+        write_schema_validator: 'core-frontmatter',
+      },
+    ],
+    indexing: {
+      auto_hydrate_human_notes: true,
+      strict_validate_agent_writes: true,
+      trash_retention_days: 30,
+    },
+  });
+  assert.equal(manifest.ok, true, JSON.stringify(manifest));
+
+  const badRoute = validatePalaceManifest({
+    schema_version: 1,
+    palace_id: 'bad-route',
+    owner_ring: 'ring-0',
+    ring_routes: ['10-Self=ring-9'],
+    asset_policy: {
+      employer_allowed_schemes: ['local'],
+      personal_allowed_schemes: ['local'],
+      max_git_file_bytes: 2097152,
+    },
+    mounts: [],
+    indexing: {
+      auto_hydrate_human_notes: true,
+      strict_validate_agent_writes: true,
+      trash_retention_days: 30,
+    },
+  });
+  assert.equal(badRoute.ok, false);
+
+  assert.equal(
+    validateMcpToolInput('pcos_search', {
+      level: 'L1',
+      query: 'power loop',
+      repo_id: 'demo-repo',
+      ext_filter: { domain: 'control' },
+    }).ok,
+    true
+  );
+
+  assert.equal(
+    validateMcpToolInput('pcos_propose', {
+      op: 'create',
+      source_channel: 'human_fed',
+      target_mount: 'pack-alpha',
+      operations: [
+        { op: 'create', target_rel_path: 'domains/a.md', body: 'A' },
+        { op: 'update', target_id: 'pack-alpha:peer-b', expected_sha256: VALID_SHA, body: 'B' },
+      ],
+      fact_ledger: {
+        asset_id: 'asset-001',
+        items: [{ token: 'limit_w', comparator: '<=', value: '60', unit: 'W', required: true }],
+      },
+    }).ok,
+    true
+  );
+});

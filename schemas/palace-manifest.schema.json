@@ -19,6 +19,11 @@
       "type": "string",
       "pattern": "^(?:|(?!/)(?!.*\\.\\.)(?![A-Za-z]:).+)$"
     },
+    "ring_routes": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "$ref": "#/$defs/RingRouteEntry" }
+    },
     "asset_policy": { "$ref": "#/$defs/AssetPolicy" },
     "asset_roots": {
       "type": "array",
@@ -40,6 +45,12 @@
     "indexing": { "$ref": "#/$defs/IndexingPolicy" }
   },
   "$defs": {
+    "RingRouteEntry": {
+      "type": "string",
+      "minLength": 8,
+      "maxLength": 160,
+      "pattern": "^[^=\\s]+=(ring-0|ring-1|ring-2|ring-3)$"
+    },
     "AssetPolicy": {
       "type": "object",
       "additionalProperties": false,
@@ -143,6 +154,11 @@
             "minLength": 1,
             "pattern": "^(?!/)(?!.*\\.\\.)(?![A-Za-z]:).+$"
           }
+        },
+        "ring_routes": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/RingRouteEntry" }
         },
         "schema_adapter_ref": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{1,63}$" },
         "write_whitelist": {
