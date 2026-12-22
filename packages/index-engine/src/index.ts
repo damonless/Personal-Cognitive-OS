@@ -216,8 +216,12 @@ export {
   type IndexedSectionRow,
 } from './graph.js';
 export {
+  computeDocAliases,
   computePeerGraph,
+  ensureAliasIndexReady,
+  normalizeTargetRef,
   resolveAllEdges,
+  resolveIncrementalEdges,
 } from './edge-resolver.js';
 export {
   projectEnabledKitsIntoDb,

@@ -4,7 +4,13 @@ import { isPcosError, type HydratedDocument } from '@pcos/contracts';
 import { deriveEffectiveRing, type PalaceFs, type ResolvedMount } from '@pcos/palace-fs';
 import type { PalaceDb } from './db.js';
 import { buildCjkIndexAugmentation } from './cjk-tokenizer.js';
-import { resolveAllEdges } from './edge-resolver.js';
+import {
+  computeDocAliases,
+  ensureAliasIndexReady,
+  normalizeTargetRef,
+  resolveAllEdges,
+  resolveIncrementalEdges,
+} from './edge-resolver.js';
 import { buildSearchableTagsText, extractDocumentEdges, extractMarkdownSections } from './markdown-extract.js';
 
 export interface SyncSkippedError {
@@ -63,7 +69,11 @@ function prepareUpsertStatements(db: PalaceDb) {
     delSections: db.sqlite.prepare('DELETE FROM sections WHERE doc_key = ?'),
     insertSection: db.sqlite.prepare('INSERT INTO sections (doc_key, heading, level, line_start, line_end) VALUES (?, ?, ?, ?, ?)'),
     delEdges: db.sqlite.prepare('DELETE FROM edges WHERE src_doc_key = ?'),
-    insertEdge: db.sqlite.prepare('INSERT OR IGNORE INTO edges (src_doc_key, edge_type, target_ref) VALUES (?, ?, ?)'),
+    insertEdge: db.sqlite.prepare(
+      'INSERT OR IGNORE INTO edges (src_doc_key, edge_type, target_ref, target_key) VALUES (?, ?, ?, ?)'
+    ),
+    delAliases: db.sqlite.prepare('DELETE FROM doc_aliases WHERE doc_key = ?'),
+    insertAlias: db.sqlite.prepare('INSERT OR IGNORE INTO doc_aliases (alias_key, doc_key) VALUES (?, ?)'),
     insertFtsU61: db.sqlite.prepare('INSERT INTO docs_fts_u61 (rowid, doc_key, title, summary, tags_text, body) VALUES (?, ?, ?, ?, ?, ?)'),
     insertFtsTri: db.sqlite.prepare('INSERT INTO docs_fts_tri (rowid, doc_key, title, summary, body) VALUES (?, ?, ?, ?, ?)'),
   };
@@ -120,9 +130,17 @@ function upsertHydratedDocument(
     stmts.insertSection.run(doc.doc_key, s.heading, s.level, s.line_start, s.line_end);
   }
 
+  if (shouldCleanPrior) stmts.delAliases.run(doc.doc_key);
+  for (const aliasKey of computeDocAliases({
+    doc_key: doc.doc_key, mount_id: doc.mount_id, doc_id: doc.frontmatter.id,
+    rel_path: doc.rel_path, title: doc.frontmatter.title,
+  })) {
+    stmts.insertAlias.run(aliasKey, doc.doc_key);
+  }
+
   if (shouldCleanPrior) stmts.delEdges.run(doc.doc_key);
   for (const e of extractDocumentEdges(doc)) {
-    stmts.insertEdge.run(doc.doc_key, e.edge_type, e.target_ref);
+    stmts.insertEdge.run(doc.doc_key, e.edge_type, e.target_ref, normalizeTargetRef(e.target_ref));
   }
 
   const tagsText = buildSearchableTagsText(doc);
@@ -165,6 +183,36 @@ function hydrateIntoBatch(
   }
 }
 
+function captureIncrementalScope(
+  db: PalaceDb,
+  mountId: string,
+  toDelete: readonly ExistingDocMeta[],
+  hydratedDocs: readonly HydratedDocument[]
+): { touchedDocKeys: Set<string>; affectedAliases: Set<string> } {
+  ensureAliasIndexReady(db);
+  const touchedDocKeys = new Set<string>();
+  const affectedAliases = new Set<string>();
+  const selAliases = db.sqlite.prepare('SELECT alias_key FROM doc_aliases WHERE doc_key = ?');
+  const selAtPath = db.sqlite.prepare('SELECT doc_key FROM documents WHERE mount_id = ? AND rel_path = ?');
+  const collectOld = (docKey: string): void => {
+    touchedDocKeys.add(docKey);
+    for (const r of selAliases.all(docKey) as { alias_key: string }[]) affectedAliases.add(r.alias_key);
+  };
+  for (const del of toDelete) collectOld(del.doc_key);
+  for (const doc of hydratedDocs) {
+    collectOld(doc.doc_key);
+    const prev = selAtPath.get(mountId, doc.rel_path) as { doc_key: string } | undefined;
+    if (prev && prev.doc_key !== doc.doc_key) collectOld(prev.doc_key);
+    for (const k of computeDocAliases({
+      doc_key: doc.doc_key, mount_id: doc.mount_id, doc_id: doc.frontmatter.id,
+      rel_path: doc.rel_path, title: doc.frontmatter.title,
+    })) {
+      affectedAliases.add(k);
+    }
+  }
+  return { touchedDocKeys, affectedAliases };
+}
+
 export async function commitMountPlan(
   db: PalaceDb,
   palace: PalaceFs,
@@ -205,6 +253,12 @@ export async function commitMountPlan(
       hydrateIntoBatch(palace, mount.id, relPath, strictConfidentiality, hydratedDocs, skipped);
     }
   }
+
+  const totalMutated = hydratedDocs.length + plan.toDelete.length;
+  const incScope =
+    !plan.isFreshMount && totalMutated > 0 && totalMutated <= 64
+      ? captureIncrementalScope(db, mount.id, plan.toDelete, hydratedDocs)
+      : null;
 
   let upsertedCount = 0;
   const nowMs = Date.now();
@@ -265,7 +319,10 @@ export async function commitMountPlan(
     if (useFastFreshSync) db.sqlite.exec('PRAGMA synchronous = NORMAL');
   }
 
-  if (upsertedCount > 0 || plan.toDelete.length > 0) resolveAllEdges(db);
+  if (upsertedCount > 0 || plan.toDelete.length > 0) {
+    if (incScope) resolveIncrementalEdges(db, incScope.touchedDocKeys, incScope.affectedAliases);
+    else resolveAllEdges(db);
+  }
   return { upserted: upsertedCount, deleted: plan.toDelete.length, hashNoop: plan.mtimeOnly.length };
 }
 
