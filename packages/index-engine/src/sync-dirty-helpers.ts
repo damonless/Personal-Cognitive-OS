@@ -90,8 +90,9 @@ export function loadExistingDocsForDirs(
     for (const dir of dirtyDirs) {
       const clean = dir.replace(/\/+$/, '');
       if (!clean) return loadExistingDocs(db, mountId);
-      clauses.push('rel_path LIKE ?');
-      params.push(`${clean}/%`);
+      const escaped = clean.replace(/[\\%_]/g, '\\$&');
+      clauses.push("rel_path LIKE ? ESCAPE '\\'");
+      params.push(`${escaped}/%`);
     }
     if (dirtyFiles.size > 0) {
       clauses.push(`rel_path IN (${[...dirtyFiles].map(() => '?').join(',')})`);

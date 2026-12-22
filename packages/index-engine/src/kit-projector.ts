@@ -4,6 +4,7 @@ import type { HydratedDocument, KitEntry } from '@pcos/contracts';
 import { computeSha256, hydrateCoreFrontmatter, parsePcosYaml, resolveContainedPath, splitFrontmatter } from '@pcos/palace-fs';
 import type { PalaceDb } from './db.js';
 import { buildCjkIndexAugmentation } from './cjk-tokenizer.js';
+import { computeDocAliases, normalizeTargetRef } from './edge-resolver.js';
 import { buildSearchableTagsText, extractDocumentEdges, extractMarkdownSections } from './markdown-extract.js';
 
 export interface KitProjectionSpec {
@@ -97,7 +98,10 @@ function prepareKitStatements(db: PalaceDb) {
       'INSERT INTO sections (doc_key, heading, level, line_start, line_end) VALUES (?, ?, ?, ?, ?)'
     ),
     insEdge: db.sqlite.prepare(
-      'INSERT OR IGNORE INTO edges (src_doc_key, edge_type, target_ref) VALUES (?, ?, ?)'
+      'INSERT OR IGNORE INTO edges (src_doc_key, edge_type, target_ref, target_key) VALUES (?, ?, ?, ?)'
+    ),
+    insAlias: db.sqlite.prepare(
+      'INSERT OR IGNORE INTO doc_aliases (alias_key, doc_key) VALUES (?, ?)'
     ),
     insU61: db.sqlite.prepare(
       'INSERT INTO docs_fts_u61 (rowid, doc_key, title, summary, tags_text, body) VALUES (?, ?, ?, ?, ?, ?)'
@@ -124,8 +128,14 @@ function insertKitDocuments(db: PalaceDb, mountId: string, kitDir: string, relFi
     for (const s of extractMarkdownSections(doc.body)) {
       stmts.insSec.run(doc.doc_key, s.heading, s.level, s.line_start, s.line_end);
     }
+    for (const aliasKey of computeDocAliases({
+      doc_key: doc.doc_key, mount_id: doc.mount_id, doc_id: doc.frontmatter.id,
+      rel_path: doc.rel_path, title: doc.frontmatter.title,
+    })) {
+      stmts.insAlias.run(aliasKey, doc.doc_key);
+    }
     for (const e of extractDocumentEdges(doc)) {
-      stmts.insEdge.run(doc.doc_key, e.edge_type, e.target_ref);
+      stmts.insEdge.run(doc.doc_key, e.edge_type, e.target_ref, normalizeTargetRef(e.target_ref));
     }
     const tagsText = buildSearchableTagsText(doc);
     const titleAug = buildCjkIndexAugmentation(doc.frontmatter.title);

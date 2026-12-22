@@ -72,9 +72,16 @@ CREATE TABLE IF NOT EXISTS edges (
   src_doc_key TEXT NOT NULL REFERENCES documents(doc_key) ON DELETE CASCADE,
   edge_type TEXT NOT NULL CHECK(edge_type IN ('links','caused_by','supersedes')),
   target_ref TEXT NOT NULL,
+  target_key TEXT NOT NULL DEFAULT '',
   resolved_doc_key TEXT,
   PRIMARY KEY (src_doc_key, edge_type, target_ref)
 );
+
+CREATE TABLE IF NOT EXISTS doc_aliases (
+  alias_key TEXT NOT NULL,
+  doc_key TEXT NOT NULL REFERENCES documents(doc_key) ON DELETE CASCADE,
+  PRIMARY KEY (alias_key, doc_key)
+) WITHOUT ROWID;
 
 CREATE VIRTUAL TABLE IF NOT EXISTS docs_fts_u61 USING fts5(
   doc_key UNINDEXED,
@@ -139,11 +146,22 @@ export class PalaceDb {
     if (!edgeCols.some((c) => c.name === 'resolved_doc_key')) {
       sqlite.exec('ALTER TABLE edges ADD COLUMN resolved_doc_key TEXT');
     }
+    if (!edgeCols.some((c) => c.name === 'target_key')) {
+      sqlite.exec("ALTER TABLE edges ADD COLUMN target_key TEXT NOT NULL DEFAULT ''");
+    }
     sqlite.exec('CREATE INDEX IF NOT EXISTS idx_docs_eff_ring ON documents(effective_ring, status)');
     sqlite.exec('CREATE INDEX IF NOT EXISTS idx_edges_resolved ON edges(resolved_doc_key)');
+    sqlite.exec('CREATE INDEX IF NOT EXISTS idx_edges_target_key ON edges(target_key)');
+    sqlite.exec('CREATE INDEX IF NOT EXISTS idx_doc_aliases_doc ON doc_aliases(doc_key)');
+    const docCount = (sqlite.prepare('SELECT COUNT(*) AS c FROM documents').get() as { c: number }).c;
+    if (docCount === 0) {
+      sqlite
+        .prepare('INSERT INTO meta(key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value')
+        .run('alias_index_ready', '1');
+    }
     sqlite
       .prepare('INSERT INTO meta(key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value')
-      .run('schema_version', '2');
+      .run('schema_version', '3');
     return new PalaceDb(dbPath, sqlite);
   }
 
@@ -170,9 +188,12 @@ export class PalaceDb {
         DELETE FROM docs_fts_tri;
         DELETE FROM sections;
         DELETE FROM edges;
+        DELETE FROM doc_aliases;
         DELETE FROM documents;
         DELETE FROM mount_dirs;
         DELETE FROM mounts;
+        INSERT INTO meta(key, value) VALUES ('alias_index_ready', '1')
+          ON CONFLICT(key) DO UPDATE SET value = '1';
       `);
     });
   }
