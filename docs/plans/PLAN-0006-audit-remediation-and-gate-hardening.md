@@ -3,7 +3,7 @@ id: pcos-plan-0006-audit-remediation-and-gate-hardening
 type: plan
 title: "PCOS 推进计划书 · PLAN-0006：正交四环与融合管道红队审计缺陷加固"
 status: completed
-updated: 2026-12-21
+updated: 2026-12-22
 summary: 针对 PLAN-0005 落地后的红队审计结果，分 Wave B1/B2 修复 DEF-015~DEF-030 共 16 项安全、门禁、检索、宿主同步与契约缺陷，并完成 v1.4.0 锁步。
 tags:
   - plan
@@ -18,7 +18,7 @@ editable: human-owned
 
 # PCOS 推进计划书 · PLAN-0006：正交四环与融合管道红队审计缺陷加固（Target: `v1.4.0`）
 
-> **计划编号**：`PLAN-0006` · **文件命名**：`docs/plans/PLAN-0006-audit-remediation-and-gate-hardening.md` · **目标版本**：`v1.4.0` · **状态**：`completed`
+> **计划编号**：`PLAN-0006` · **文件命名**：`docs/plans/PLAN-0006-audit-remediation-and-gate-hardening.md` · **目标版本**：`v1.4.0` · **状态**：`completed`（`v1.4.0` 已发布 · 见 [`RELEASE-v1.4.0.md`](../releases/RELEASE-v1.4.0.md)）
 > **基线 Commit**：`fb07cd3` · **立项时间**：`2026-12-21 15:16 +08:00` · **动工时间**：`2026-12-21` · **完工时间**：`2026-12-21 17:25 +08:00`
 
 ---
@@ -114,7 +114,7 @@ editable: human-owned
 - `node benchmarks/run-sla-benchmarks.mjs --self-test`: `Wave B1 PASS (7/7); Wave B2 PASS (7/7 SLAs: SLA-1 337.701ms, SLA-2 P95=3.453ms, SLA-3 P95=17.546ms, SLA-4 P95=6.898ms, SLA-5 642t, SLA-6 P95=334.957ms, SLA-7 P95=54.915ms)`
 - `integrations/cataloging-workbench` `pytest`: `Wave B1 PASS (9/9 in 6.27s); Wave B2 PASS (13/13 in 6.41s)`
 - 独立红队复审（`turn-reviewer` Mode A）: `Wave B1 PASS（8/8 整改闭环）; Wave B2 PASS（首轮检出 2 HIGH / 2 MEDIUM / 4 LOW，7 项修复复核闭环 + 1 项 schema 向后兼容豁免）`
-- 远端 CI（`ubuntu-latest` × `windows-latest` + `benchmark-gate`）: `TBD（未推送远端）`
+- 远端 CI（`ubuntu-latest` × `windows-latest` + `benchmark-gate`）: `Run 50992009118（基线 a71a0b0）4/5 PASS（检出 SLA-3 P95=175.991ms），由 PLAN-0007（9433dd3）修复后 Run 50997076244 达 5/5 PASS`
 
 ---
 

@@ -2,7 +2,7 @@
 id: pcos-plan-0007-incremental-edge-resolution-sla
 type: plan
 title: "PCOS 推进计划书 · PLAN-0007：万级语料增量边解析 SLA-3 修复与索引边界加固"
-status: in-progress
+status: completed
 updated: 2026-12-22
 summary: 修复远端 CI 10,000 篇基准 SLA-3 单文件增量更新超标问题，通过 doc_aliases 与 edges.target_key 落地增量边解析，并一并闭环 DEF-031 与 DEF-032。
 tags:
@@ -18,8 +18,8 @@ editable: human-owned
 
 # PCOS 推进计划书 · PLAN-0007：万级语料增量边解析 SLA-3 修复与索引边界加固（Target: `v1.4.0`）
 
-> **计划编号**：`PLAN-0007` · **文件命名**：`docs/plans/PLAN-0007-incremental-edge-resolution-sla.md` · **目标版本**：`v1.4.0` · **状态**：`in-progress`
-> **基线 Commit**：`a71a0b0`（`v1.4.0` 预发布基线） · **立项时间**：`2026-12-22 14:46 +08:00` · **动工时间**：`2026-12-22 14:46 +08:00` · **完工时间**：`TBD`
+> **计划编号**：`PLAN-0007` · **文件命名**：`docs/plans/PLAN-0007-incremental-edge-resolution-sla.md` · **目标版本**：`v1.4.0` · **状态**：`completed`（`v1.4.0` 已发布 · 见 [`RELEASE-v1.4.0.md`](../releases/RELEASE-v1.4.0.md)）
+> **基线 Commit**：`a71a0b0`（`v1.4.0` 预发布基线） · **立项时间**：`2026-12-22 14:46 +08:00` · **动工时间**：`2026-12-22 14:46 +08:00` · **完工时间**：`2026-12-22 15:11 +08:00`
 
 ---
 
@@ -61,7 +61,7 @@ editable: human-owned
 
 | 阶段 | 动工时间 | 完工时间 | Commit SHA | Scope / Tier | 实测结果摘要 |
 | :---: | :--- | :--- | :--- | :--- | :--- |
-| Step 1 | `2026-12-22 14:46` | `2026-12-22 15:08` | `TBD` | `multi` (`index`, `docs`, Tier 2) | 实现 `DEF-031`..`DEF-033`、补充 3 项回归单测并通过本地 10,000 篇全量 SLA 压测（`SLA-3 P95=13.438 ms`） |
+| Step 1 | `2026-12-22 14:46` | `2026-12-22 15:08` | `9433dd3` | `multi` (`index`, `docs`, Tier 2) | 实现 `DEF-031`..`DEF-033`、补充 3 项回归单测、通过本地 10,000 篇全量 SLA 压测（`SLA-3 P95=13.438 ms`），并获远端 CI Run `50997076244` `5/5 PASS` |
 
 ---
 
@@ -70,8 +70,8 @@ editable: human-owned
 - `npm.cmd run build` & `npm.cmd run typecheck`: `PASS (0 errors)`
 - `npm.cmd test`: `PASS (Batch 1 213/213, Batch 2 63/66 + new suite 3/3 = 279/282, 0 fail, 3 env skips)`
 - `npm.cmd run bench`（10,000 篇全量 North Star SLA）: `PASS (7/7 SLAs met: SLA-1 12162.302ms, SLA-2 P95=4.068ms, SLA-3 P50=5.44ms/P95=13.438ms/Max=22.212ms, SLA-4 P95=76.794ms, SLA-5 647t, SLA-6 P95=374.076ms, SLA-7 P95=39.811ms)`
-- `npm.cmd run check:limits` / `check:guard` / `check:commits`: `limits 0 warnings / 0 blocks; guard OK (446 files checked, mode=public-repo); commits lint run post-commit`
-- 远端 CI（`ubuntu-latest` × `windows-latest` + `benchmark-gate`）: `TBD（待推送触发）`
+- `npm.cmd run check:limits` / `check:guard` / `check:commits`: `limits 0 warnings / 0 blocks; guard OK (446 files checked, mode=public-repo); check:commits PASS (128 commits checked)`
+- 远端 CI（`ubuntu-latest` × `windows-latest` + `benchmark-gate`）: `5/5 PASS（Run 50997076244：governance-gate, typecheck, windows-latest, ubuntu-latest, benchmark-gate；SLA-1 6129.23ms, SLA-2 P95=0.428ms, SLA-3 P50=1.457ms/P95=1.963ms/Max=5.441ms, SLA-4 P95=52.033ms, SLA-5 645t, SLA-6 P95=64.535ms, SLA-7 P95=7.43ms CLI=28.111ms）`
 
 ---
 

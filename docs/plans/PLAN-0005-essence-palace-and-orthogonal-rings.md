@@ -3,7 +3,7 @@ id: pcos-plan-0005-essence-palace-and-orthogonal-rings
 type: plan
 title: PCOS 推进计划书 · PLAN-0005：正交四环、高信噪比检索与双层精炼融合管道
 status: completed
-updated: 2026-12-21
+updated: 2026-12-22
 summary: 基于 ADR-0002 分三波修复 12 项内核/集成缺陷，落地正交四环派生、CJK 二元分词检索、同级双链巡航、微工具直通与无损 IR 多对多融合管道。
 tags:
   - plan
@@ -18,7 +18,7 @@ editable: human-owned
 
 # PCOS 推进计划书 · PLAN-0005：正交四环、高信噪比检索与双层精炼融合管道（Target: `v1.4.0`）
 
-> **计划编号**：`PLAN-0005` · **文件命名**：`docs/plans/PLAN-0005-essence-palace-and-orthogonal-rings.md` · **目标版本**：`v1.4.0` · **状态**：`completed`
+> **计划编号**：`PLAN-0005` · **文件命名**：`docs/plans/PLAN-0005-essence-palace-and-orthogonal-rings.md` · **目标版本**：`v1.4.0` · **状态**：`completed`（`v1.4.0` 已发布 · 见 [`RELEASE-v1.4.0.md`](../releases/RELEASE-v1.4.0.md)）
 > **基线 Commit**：`027ba46`（`v1.3.0`） · **立项时间**：`2026-12-21 10:55 +08:00` · **动工时间**：`2026-12-21 10:55 +08:00` · **完工时间**：`2026-12-21 11:48 +08:00`
 
 ---
