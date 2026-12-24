@@ -84,6 +84,63 @@ export function sliceMarkdownSection(
   return { content: sliced, startLine: start, endLine: end };
 }
 
+function stripInlineCodeSpans(line: string): string {
+  if (!line.includes('`')) return line;
+  const runs: { start: number; len: number; escaped: boolean }[] = [];
+  const byLen = new Map<number, number[]>();
+  let bs = 0;
+  for (let i = 0; i < line.length; ) {
+    const ch = line.charCodeAt(i);
+    if (ch === 92) {
+      bs += 1;
+      i += 1;
+      continue;
+    }
+    if (ch !== 96) {
+      bs = 0;
+      i += 1;
+      continue;
+    }
+    const escaped = bs % 2 === 1;
+    bs = 0;
+    let end = i + 1;
+    while (end < line.length && line.charCodeAt(end) === 96) end += 1;
+    const len = end - i;
+    const idx = runs.length;
+    runs.push({ start: i, len, escaped });
+    const list = byLen.get(len);
+    if (list) list.push(idx);
+    else byLen.set(len, [idx]);
+    i = end;
+  }
+
+  const cursor = new Map<number, number>();
+  let out = '';
+  let emitFrom = 0;
+  for (let r = 0; r < runs.length; ) {
+    const open = runs[r]!;
+    if (open.escaped && open.len === 1) {
+      r += 1;
+      continue;
+    }
+    const list = byLen.get(open.len)!;
+    let c = cursor.get(open.len) ?? 0;
+    while (c < list.length && list[c]! <= r) c += 1;
+    cursor.set(open.len, c);
+    if (c >= list.length) {
+      r += 1;
+      continue;
+    }
+    const closeIdx = list[c]!;
+    const close = runs[closeIdx]!;
+    cursor.set(open.len, c + 1);
+    out += `${line.slice(emitFrom, open.start)} `;
+    emitFrom = close.start + close.len;
+    r = closeIdx + 1;
+  }
+  return emitFrom === 0 ? line : `${out}${line.slice(emitFrom)}`;
+}
+
 function collectWikiLinks(body: string): string[] {
   const out: string[] = [];
   let inFence = false;
@@ -94,7 +151,7 @@ function collectWikiLinks(body: string): string[] {
     }
     if (inFence) continue;
     WIKI_LINK_RE.lastIndex = 0;
-    for (const m of line.matchAll(WIKI_LINK_RE)) {
+    for (const m of stripInlineCodeSpans(line).matchAll(WIKI_LINK_RE)) {
       const target = m[1]?.trim();
       if (target) out.push(target);
     }

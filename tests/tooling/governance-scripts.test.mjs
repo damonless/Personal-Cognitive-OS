@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { renderBrief } from '../../scripts/git-context-render.mjs';
 import { computeKnowledgeState } from '../../scripts/git-context.mjs';
+import { validateFiles } from '../../scripts/pre-push-guard.mjs';
 import { validateCommitMessage } from '../../scripts/validate-commit-msg.mjs';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../..');
@@ -138,4 +140,35 @@ test('all workspace package.json, kit.yaml, and MCP serverVersion stay aligned w
   const mcpCtx = fs.readFileSync(path.join(REPO_ROOT, 'packages', 'mcp-server', 'src', 'context.ts'), 'utf8');
   const verMatch = /serverVersion:\s*options\.serverVersion\s*\?\?\s*'([^']+)'/.exec(mcpCtx);
   assert.equal(verMatch?.[1], expected, `mcp-server default serverVersion must match root ${expected}`);
+});
+
+test('pre-push-guard detects GitHub and API sk token variants aligned with gatekeeper', () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pcos-guard-secrets-'));
+  try {
+    const file = path.join(tmpDir, 'sample.txt');
+    const tail = 'a1b2c3d4e5_f6g7h8i9j0';
+    for (const ch of ['p', 'o', 'u', 's', 'r']) {
+      const tok = `${'gh'}${ch}_${tail}`;
+      fs.writeFileSync(file, `token=${tok}\n`, 'utf8');
+      const errs = validateFiles([{ rel: 'docs/sample.txt', abs: file }]);
+      assert.equal(errs.some((e) => e.includes('GitHub token')), true, `Expected block for gh${ch}_ token`);
+    }
+    const apiTail = 'a1b2c3d4e5_f6g7h8-i9j0';
+    for (const variant of ['', 'proj-', 'ant-', 'svcacct-']) {
+      const tok = `${'sk'}-${variant}${apiTail}`;
+      fs.writeFileSync(file, `key=${tok}\n`, 'utf8');
+      const errs = validateFiles([{ rel: 'docs/sample.txt', abs: file }]);
+      assert.equal(errs.some((e) => e.includes('OpenAI/API sk token')), true, `Expected block for sk-${variant} token`);
+    }
+    const benign = [
+      `prefix=my${'gh'}p_${tail}`,
+      `other=${'gh'}x_${tail}`,
+      `word=disk-${'proj'}-${apiTail}`,
+      `short=${'sk'}-1234567890`,
+    ].join('\n');
+    fs.writeFileSync(file, `${benign}\n`, 'utf8');
+    assert.deepEqual(validateFiles([{ rel: 'docs/sample.txt', abs: file }]), []);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
 });

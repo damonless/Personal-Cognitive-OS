@@ -153,4 +153,60 @@ describe('@pcos/gatekeeper security-secrets-gate & redos-gate', () => {
     );
     assert.equal(safe.verdict.passed, true);
   });
+
+  it('avoids false positives in prose, multi-backtick spans, inline formulas, comments, division, and non-JS fences', async () => {
+    const passBodies = [
+      'Permissions: read / write (rw) / exec and ratio A / B(C / D in normal prose.',
+      '``foo`` and A / B(C / D and `bar`',
+      '`unmatched and ``foo`` and A / B(C / D',
+      'Formula `V_bus / (R1 + R2) / k`, expr `A / B(C / D`, and path `/etc/foo-bar/`.',
+      '```c\n/* (a+)+ */\n/* comment */\nint r = a / b(c / d;\n```',
+      '```js\n/* (a+)+ */\n/* comment */\nconst x = (a / b) + (c / d);\nconst r = total / (a+b)*c / scale;\n```',
+      '```js\nconst badLit = /a(b/;\n```',
+      '```python\nlabel = "read / write (rw) / exec"\n```',
+      '```text\nA / B(C / D and (a+)+ /\n```',
+      '```markdown\nUse ``foo`` and A / B(C / D\n```',
+      'Unmatched ```` — never run rm -rf / — see ```safe```',
+      '```bash\necho "A / B(C / D"\n```',
+    ];
+    for (const body of passBodies) {
+      const res = await pipeline.run(makeContext({ body }));
+      assert.equal(res.verdict.passed, true, `Expected pass for body: ${body} (got ${res.reason_code})`);
+    }
+  });
+
+  it('still blocks ReDoS and invalid explicit regexes across languages, JS literals, and inline code spans', async () => {
+    const blockCases: Array<{ label: string; overrides: Partial<GateExecutionContext> }> = [
+      { label: 'python re.compile ReDoS', overrides: { body: '```python\nre.compile(r"(a+)+")\n```' } },
+      { label: 'c fence new RegExp ReDoS', overrides: { body: '```c\nnew RegExp("(a+)+")\n```' } },
+      { label: 'inline new RegExp ReDoS', overrides: { body: 'Use `new RegExp("(a+)+")` carefully.' } },
+      { label: 'inline re.compile ReDoS', overrides: { body: 'Use `re.compile("(a+)+")` carefully.' } },
+      { label: 'JS fenced const literal', overrides: { body: '```js\nconst re = /(a+)+/g;\n```' } },
+      { label: 'TS fenced return literal', overrides: { body: '```ts\nreturn /(a|aa)+/;\n```' } },
+      { label: 'untagged fenced match literal', overrides: { body: '```\nstr.match(/([a-z]+)*/)\n```' } },
+      { label: 'JS literal after division stmt', overrides: { body: '```js\nconst r = a / b; const re = /(a+)+/g;\n```' } },
+      { label: 'inline regex literal', overrides: { body: 'Pattern `/(a+)+/g` is dangerous.' } },
+      { label: 'ES2022 d-flag regex literal', overrides: { body: '```js\nconst re = /(a+)+/d;\n```' } },
+      { label: '4-backtick single-line regex literal', overrides: { body: 'Inline ````/(a+)+/g```` should still block.' } },
+      { label: 'unmatched 4-tick before 3-tick regex literal', overrides: { body: 'Unmatched ```` and ```/(a+)+/g```' } },
+      { label: 'double-backtick after unmatched tick', overrides: { body: '`unmatched and ``/(a+)+/g`` and A / B(C / D' } },
+      { label: 'escaped tick before real inline span', overrides: { body: '\\`not code and `/(a+)+/g`' } },
+      { label: 'invalid ctx.regex_patterns', overrides: { regex_patterns: ['[unclosed'] } },
+      { label: 'invalid new RegExp syntax', overrides: { body: '```ts\nconst re = new RegExp("[unclosed");\n```' } },
+      { label: 'invalid re.compile syntax', overrides: { body: '```python\nre.compile("[unclosed")\n```' } },
+    ];
+    for (const tc of blockCases) {
+      const res = await pipeline.run(makeContext(tc.overrides));
+      assert.equal(res.verdict.passed, false, `Expected block for: ${tc.label}`);
+      assert.equal(res.reason_code, 'PCOS_ERR_REDOS_REJECTED', `Wrong code for: ${tc.label}`);
+    }
+
+    // litRe & inlineRe must remain linear-time on pathological runs
+    const t0 = performance.now();
+    const evil = await pipeline.run(makeContext({ body: `\`\`\`js\nconst x = /[${'\\'.repeat(80)}\n\`\`\`` }));
+    assert.equal(evil.verdict.passed, true);
+    const evilTicks = await pipeline.run(makeContext({ body: `x ${'`'.repeat(5000)}${'a'.repeat(5000)}` }));
+    assert.equal(evilTicks.verdict.passed, true);
+    assert.ok(performance.now() - t0 < 200, 'litRe and inlineRe must not backtrack quadratically/exponentially');
+  });
 });

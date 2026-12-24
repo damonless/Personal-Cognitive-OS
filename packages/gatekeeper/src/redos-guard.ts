@@ -1,4 +1,4 @@
-import { extractAndStripFencedCodeBlocks } from './security-patterns.js';
+import { extractFencedBlocksWithLang, extractInlineCodeSpans } from './security-patterns.js';
 import type { GateExecutionContext } from './types.js';
 
 const NON_ASCII_SENTINEL = 128;
@@ -323,8 +323,12 @@ export function hasUnsafeRegex(pattern: string): boolean {
 
 export const hasUnsafeHookRegex = hasUnsafeRegex;
 
-function collectRegexFromCode(code: string, out: ExtractedRegexCandidate[]): void {
-  const ctorRe = /\bnew\s+RegExp\(\s*(['"`])((?:\\.|(?!\1)[^\\\r\n])+)\1(?:\s*,\s*['"]([gimsuvy]*)['"])?\s*\)/g;
+const REGEX_LITERAL_LANGS = new Set([
+  '', 'js', 'javascript', 'ts', 'typescript', 'jsx', 'tsx', 'mjs', 'cjs', 'mts', 'cts', 'regex', 'regexp',
+]);
+
+function collectRegexFromCode(code: string, out: ExtractedRegexCandidate[], includeLiterals = true): void {
+  const ctorRe = /\bnew\s+RegExp\(\s*(['"`])((?:\\.|(?!\1)[^\\\r\n])+)\1(?:\s*,\s*['"]([dgimsuvy]*)['"])?\s*\)/g;
   for (const m of code.matchAll(ctorRe)) {
     if (m[2]) out.push({ pattern: m[2], ...(m[3] ? { flags: m[3] } : {}), source: 'new RegExp' });
   }
@@ -332,10 +336,12 @@ function collectRegexFromCode(code: string, out: ExtractedRegexCandidate[]): voi
   for (const m of code.matchAll(pyRe)) {
     if (m[2]) out.push({ pattern: m[2], source: 're.compile' });
   }
-  const litRe = /(?:^|[=(:,[!&|?;\s])\/((?:\\.|\[(?:\\.|[^\]\r\n])*\]|[^/\\\r\n])+)\/([gimsuvy]*)(?=$|[\s.,;)}\]])/gm;
+  if (!includeLiterals) return;
+  const litRe =
+    /(?:^|[=(:,[!&|?;{}]|=>|\b(?:return|case|throw|typeof|yield|await))[ \t]*\/((?:\\.|\[(?:\\.|[^\]\\\r\n])*\]|[^/\\[\r\n])+)\/([dgimsuvy]*)(?=$|[\s.,;)}\]])/gm;
   for (const m of code.matchAll(litRe)) {
     const body = m[1];
-    if (!body || body.startsWith('/') || body.includes('://')) continue;
+    if (!body || body.startsWith('/') || body.startsWith('*') || body.includes('://')) continue;
     if (/^\s*[A-Za-z0-9_.]+\s*$/.test(body)) continue;
     out.push({ pattern: body, ...(m[2] ? { flags: m[2] } : {}), source: 'literal' });
   }
@@ -357,10 +363,14 @@ export function extractCandidateRegexes(ctx: GateExecutionContext): ExtractedReg
       }
     }
   }
-  const { fencedBlocks } = extractAndStripFencedCodeBlocks(ctx.body);
-  if (fencedBlocks) collectRegexFromCode(fencedBlocks, out);
-  for (const m of ctx.body.matchAll(/`([^`\r\n]+)`/g)) {
-    if (m[1]) collectRegexFromCode(m[1], out);
+  const { blocks, proseWithoutFences } = extractFencedBlocksWithLang(ctx.body);
+  for (const block of blocks) {
+    collectRegexFromCode(block.code, out, REGEX_LITERAL_LANGS.has(block.lang));
+  }
+  for (const line of proseWithoutFences.split(/\r?\n/)) {
+    for (const span of extractInlineCodeSpans(line)) {
+      collectRegexFromCode(span, out, true);
+    }
   }
   return out;
 }
