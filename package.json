@@ -1,7 +1,7 @@
 {
   "name": "personal-cognitive-os",
   "private": true,
-  "version": "1.4.0",
+  "version": "1.4.1",
   "description": "Local-first, plain-text Personal Cognitive OS combining an Obsidian memory palace, a zero-dependency 11-package cognitive microkernel, a heterogeneous cataloging workbench, and an immutable cold assets vault.",
   "license": "MIT",
   "repository": {
