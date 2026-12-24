@@ -10,6 +10,7 @@ import { CuratorEngine } from '../../packages/curator/dist/index.js';
 import { composeHookInjection, loadL0PalaceOverview, probePalaceLazy } from '../../packages/host-sync/dist/index.js';
 import { IndexEngine } from '../../packages/index-engine/dist/index.js';
 import { generateSyntheticGitRepo, generateSyntheticPalace } from './corpus-generator.mjs';
+import { runRecallAccuracyBenchmark } from './recall-accuracy.mjs';
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const GIT_CONTEXT_SCRIPT = path.join(REPO_ROOT, 'scripts', 'git-context.mjs');
@@ -335,12 +336,14 @@ export async function runAllSlaBenchmarks(opts = {}) {
     const { search: sla4, tokens: sla5 } = await measureSearchAndTokens(palaceInfo.palaceRoot, warmup, iterations);
     const sla6 = measureGitContextBrief(gitRepoDir, warmup, Math.min(iterations, 25));
     const sla7 = await measureUndoPref(palaceInfo, warmup, iterations);
+    const accuracy = await runRecallAccuracyBenchmark();
 
     const results = [sla1, sla2, sla3, sla4, sla5, sla6, sla7];
     return {
-      ok: results.every((r) => r.pass),
+      ok: results.every((r) => r.pass) && accuracy.pass,
       config: { docCount, seed, warmup, iterations, gitCommits: gitInfo.commits, gitTags: gitInfo.tags, generation_ms: genMs },
       results,
+      accuracy,
     };
   } finally {
     fs.rmSync(tmpRoot, { recursive: true, force: true });

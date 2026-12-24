@@ -9,11 +9,23 @@
 ```powershell
 npm.cmd run build
 npm.cmd run bench                                   # 10,000 篇全量压测（seed=20261202，每项热身 3 轮 + 50 次采样）
-node benchmarks/run-sla-benchmarks.mjs --self-test  # 200 篇快速自检
-node benchmarks/run-sla-benchmarks.mjs --json       # 输出 JSON 报告
+node benchmarks/run-sla-benchmarks.mjs --self-test      # 300 篇快速自检（含召回准确度）
+node benchmarks/run-sla-benchmarks.mjs --accuracy-only  # 仅运行零 LLM 双语召回准确度基准（< 2.5 s）
+node benchmarks/run-sla-benchmarks.mjs --json           # 输出 JSON 报告
 ```
 
 - 全部合成宫殿与 305-commit 测试 Git 仓均在 `os.tmpdir()` 动态生成并在 `finally` 清理，零污染引擎仓。
+
+## 双语召回准确度基线（`EXT-003`，零 LLM Judge）
+
+`benchmarks/lib/recall-accuracy.mjs` 与 `benchmarks/lib/recall-accuracy-corpus.mjs` 构建多环脱敏合成宫殿（`ring-0` / `ring-2` / `ring-3`、难负例与 2,000-token 预算压力簇），在每次基准运行时强制执行 `assertZeroLexiconOverlap` 反作弊门禁：
+
+| 评估桶 | 最小样本量 | 核心指标与回归阈值 |
+| :--- | :---: | :--- |
+| `in_lexicon` | 10（含预算压力） | `Hit@1 >= 0.85`、`Hit@5 = 1.0`、`MRR@5 >= 0.90`、`NDCG@5 >= 0.90`、`Hit@Budget = 1.0` |
+| `oov_holdout` | 12（含短 CJK/标识符/错误码/预算压力） | 零词典重叠门禁通过 + `Hit@1 >= 0.85`、`Hit@5 = 1.0`、`MRR@5 >= 0.90`、`NDCG@5 >= 0.90`、`Hit@Budget = 1.0` |
+| `unanswerable` | 8（全缺 + 部分噪声） | `false_positive_rate = 0` |
+| `dual_path_superseded` | 5（含 `ring-3` 折叠至 `peers.cases`） | `pass_rate = 1.0`（Path A 默认屏蔽 `superseded`；Path B `active > superseded` 且显式可查 `superseded`） |
 
 ## 目标性能基线（已对齐 PRD 第 8.2 节，锁定为 CI 回归阈值）
 
