@@ -31,3 +31,17 @@ export {
   type RecordPrefChangeInput,
   type UndoPrefResult,
 } from './pref-history.js';
+export {
+  aggregateRecallBlindspots,
+  getBatchDocRecallStats,
+  summarizeGateEvents,
+  type BatchDocRecallStats,
+  type GateEventSummary,
+  type GateEventSummaryOptions,
+  type GateFindingAggregate,
+  type HighExposureDocStat,
+  type HighExposureQueryStat,
+  type RecallBlindspotOptions,
+  type RecallBlindspotSummary,
+  type ZeroHitQueryStat,
+} from './recall-analytics.js';

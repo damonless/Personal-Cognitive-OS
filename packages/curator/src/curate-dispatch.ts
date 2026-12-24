@@ -15,6 +15,7 @@ import { triageInboxBatch } from './inbox-triage.js';
 import { executeMove, executeRestoreFromTrash, executeRetire } from './lifecycle-moves.js';
 import { resolvePreferenceConflict } from './pref-conflict.js';
 import { undoPreferenceWithSync } from './preferences.js';
+import { runReflectBrief } from './reflect-brief.js';
 import type { CuratorContext } from './types.js';
 
 async function runCurateAction(ctx: CuratorContext, input: CurateInput, dryRun: boolean): Promise<CurateOutput> {
@@ -65,7 +66,11 @@ async function runCurateAction(ctx: CuratorContext, input: CurateInput, dryRun: 
       };
     }
     case 'decay_audit': {
-      const findings = await runDecayAudit(ctx);
+      const findings = await runDecayAudit(ctx, {
+        ...(input.decay_mode !== undefined ? { decay_mode: input.decay_mode } : {}),
+        ...(input.grace_days !== undefined ? { grace_days: input.grace_days } : {}),
+        ...(input.target_mount !== undefined ? { target_mount: input.target_mount } : {}),
+      });
       return {
         action: 'decay_audit',
         dry_run: true,
@@ -73,6 +78,13 @@ async function runCurateAction(ctx: CuratorContext, input: CurateInput, dryRun: 
         affected_keys: findings.map((f) => f.doc_key),
         findings: findings.map((f) => ({ ...f })),
       };
+    }
+    case 'reflect_brief': {
+      return runReflectBrief(ctx, {
+        ...(input.target_mount !== undefined ? { target_mount: input.target_mount } : {}),
+        ...(input.grace_days !== undefined ? { grace_days: input.grace_days } : {}),
+        ...(input.owner_override !== undefined ? { owner_override: input.owner_override } : {}),
+      });
     }
     case 'dedup_scan': {
       const findings = await runDedupScan(ctx);

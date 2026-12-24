@@ -31,6 +31,9 @@ workflows:
   - id: distill-and-weave
     path: workflows/distill-and-weave.md
     summary: Lossless raw-asset staging, Fact Ledger fidelity verification, and atomic peer-card weaving.
+  - id: weekly-reflect-and-weave
+    path: workflows/weekly-reflect-and-weave.md
+    summary: Consume the reflection brief to weave Ring 3 clusters into Ring 2, audit grounding, and resolve drift.
 templates:
   - id: exploration-hypothesis-tree
     path: templates/exploration-hypothesis-tree.md
@@ -41,6 +44,9 @@ templates:
   - id: feynman-concept-card
     path: templates/feynman-concept-card.md
     summary: Feynman concept card template with plain-language essence, analogies, and boundary tests.
+  - id: weekly-reflection-agenda
+    path: templates/weekly-reflection-agenda.md
+    summary: Agenda template for weekly reflection briefs, cross-ring weaving, grounding gaps, drift, and decay decisions.
 extractors:
   - id: document-extractor
     entrypoint: tools/document-extractor.mjs

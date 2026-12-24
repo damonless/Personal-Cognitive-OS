@@ -205,10 +205,12 @@ export type CurateAction =
   | 'health_score'
   | 'resolve_pref_conflict'
   | 'undo_pref'
-  | 'restore';
+  | 'restore'
+  | 'reflect_brief';
 
 export type RetireMode = 'archive' | 'trash';
 export type ConflictChoice = 'overwrite' | 'keep_old' | 'coexist_scoped';
+export type DecayMode = 'activity' | 'recall_only';
 
 export interface CurateInput {
   readonly action: CurateAction;
@@ -216,6 +218,9 @@ export interface CurateInput {
   readonly expected_sha256?: Sha256;
   readonly destination_zone?: string;
   readonly destination_mount?: string;
+  readonly target_mount?: string;
+  readonly decay_mode?: DecayMode;
+  readonly grace_days?: number;
   readonly retire_mode?: RetireMode;
   readonly conflict_choice?: ConflictChoice;
   readonly undo_id?: string;

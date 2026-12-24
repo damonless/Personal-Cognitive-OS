@@ -1,38 +1,21 @@
 import { verifyCardFreshnessAsync, type BranchMismatchInfo } from '@pcos/anchor-ast';
-import type { CodeAnchor, DocStatus } from '@pcos/contracts';
+import type { CodeAnchor, DecayMode, DocStatus } from '@pcos/contracts';
 import { computeSha256 } from '@pcos/palace-fs';
-import { getDocRecallStats } from '@pcos/telemetry';
+import { getBatchDocRecallStats, type BatchDocRecallStats } from '@pcos/telemetry';
 import { evaluateSemanticOverlap, tokenizeSemantic } from './dedup-scoring.js';
 import { findBrokenLinksWithIndex, findCrossRingDependencies } from './link-index.js';
 import type {
-  AnchorAuditFinding,
-  CuratorContext,
-  DecayAuditFinding,
-  DecayAuditOptions,
-  DedupClusterFinding,
-  DedupScanOptions,
-  HealthScoreReport,
-  MountHealthStats,
-  ReadonlyMountHealthStats,
+  AnchorAuditFinding, CuratorContext, DecayAuditFinding, DecayAuditOptions,
+  DedupClusterFinding, DedupScanOptions, HealthScoreReport, MountHealthStats, ReadonlyMountHealthStats,
 } from './types.js';
 
 const MS_PER_DAY = 86_400_000;
 
 interface DocScanRow {
-  readonly doc_key: string;
-  readonly mount_id: string;
-  readonly doc_id: string;
-  readonly rel_path: string;
-  readonly zone: string;
-  readonly type: string;
-  readonly title: string;
-  readonly status: string;
-  readonly policy_level: string;
-  readonly summary: string;
-  readonly sha256: string;
-  readonly updated_at: string;
-  readonly has_code_anchors: number;
-  readonly code_anchors_json: string;
+  readonly doc_key: string; readonly mount_id: string; readonly doc_id: string; readonly rel_path: string;
+  readonly zone: string; readonly type: string; readonly title: string; readonly status: string;
+  readonly policy_level: string; readonly summary: string; readonly sha256: string;
+  readonly updated_at: string; readonly has_code_anchors: number; readonly code_anchors_json: string;
 }
 
 function partitionMountIds(ctx: CuratorContext): { writable: Set<string>; readonly: Set<string> } {
@@ -50,25 +33,44 @@ function filterRowsByMounts(rows: readonly DocScanRow[], allowedMounts: Readonly
   return rows.filter((r) => allowedMounts.has(r.mount_id));
 }
 
-function scanDecayRows(ctx: CuratorContext, rows: readonly DocScanRow[], decayDays: number, nowMs: number): DecayAuditFinding[] {
+function evaluateDecayIdleDays(
+  row: DocScanRow, recall: BatchDocRecallStats, decayDays: number, nowMs: number, mode: DecayMode, graceDays: number
+): number | null {
+  const updatedMs = Date.parse(row.updated_at);
+  const rawRec = recall.last_recalled_at ? Date.parse(recall.last_recalled_at) : 0;
+  const recalledMs = Number.isFinite(rawRec) && rawRec > 0 ? rawRec : 0;
+  if (mode !== 'recall_only') {
+    const lastActiveMs = Math.max(Number.isFinite(updatedMs) ? updatedMs : 0, recalledMs);
+    const daysIdle = Math.floor((nowMs - lastActiveMs) / MS_PER_DAY);
+    return daysIdle > decayDays && (recall.hit_count === 0 || (nowMs - recalledMs) / MS_PER_DAY > decayDays) ? daysIdle : null;
+  }
+  if (recall.hit_count > 0 && recalledMs > 0) {
+    return (nowMs - recalledMs) / MS_PER_DAY > decayDays ? Math.floor((nowMs - recalledMs) / MS_PER_DAY) : null;
+  }
+  const rawSnap = recall.first_snapshot_at ? Date.parse(recall.first_snapshot_at) : 0;
+  const firstSnapMs = Number.isFinite(rawSnap) && rawSnap > 0 ? rawSnap : 0;
+  const validUpdMs = Number.isFinite(updatedMs) && updatedMs > 0 ? updatedMs : 0;
+  const docOriginMs = firstSnapMs > 0 ? (validUpdMs > 0 && firstSnapMs - validUpdMs >= MS_PER_DAY ? validUpdMs : firstSnapMs) : validUpdMs;
+  const observedSinceMs = docOriginMs > 0 ? (recalledMs > 0 ? Math.min(docOriginMs, recalledMs) : docOriginMs) : recalledMs;
+  if (graceDays > 0 && observedSinceMs > 0 && nowMs - observedSinceMs < graceDays * MS_PER_DAY) return null;
+  return observedSinceMs > 0 ? Math.max(0, Math.floor((nowMs - observedSinceMs) / MS_PER_DAY)) : decayDays + 1;
+}
+
+function scanDecayRows(
+  ctx: CuratorContext, rows: readonly DocScanRow[], decayDays: number, nowMs: number, mode: DecayMode = 'activity', graceDays = 14
+): DecayAuditFinding[] {
+  const statsMap = getBatchDocRecallStats(ctx.telemetry, rows.map((r) => r.doc_key));
   const findings: DecayAuditFinding[] = [];
   for (const row of rows) {
-    const recall = getDocRecallStats(ctx.telemetry, row.doc_key);
-    const updatedMs = Date.parse(row.updated_at);
-    const recalledMs = recall.last_recalled_at ? Date.parse(recall.last_recalled_at) : 0;
-    const lastActiveMs = Math.max(Number.isFinite(updatedMs) ? updatedMs : 0, Number.isFinite(recalledMs) ? recalledMs : 0);
-    const daysIdle = Math.floor((nowMs - lastActiveMs) / MS_PER_DAY);
-    if (daysIdle > decayDays && (recall.hit_count === 0 || (nowMs - recalledMs) / MS_PER_DAY > decayDays)) {
+    const recall = statsMap.get(row.doc_key) ?? {
+      doc_key: row.doc_key, hit_count: 0, search_hit_count: 0, inspect_hit_count: 0, last_recalled_at: null, first_snapshot_at: null,
+    };
+    const daysIdle = evaluateDecayIdleDays(row, recall, decayDays, nowMs, mode, graceDays);
+    if (daysIdle !== null) {
       findings.push({
-        doc_key: row.doc_key,
-        rel_path: row.rel_path,
-        title: row.title,
-        status: row.status as DocStatus,
-        policy_level: row.policy_level as 'default-preference' | 'hard-invariant',
-        updated_at: row.updated_at,
-        last_recalled_at: recall.last_recalled_at,
-        hit_count: recall.hit_count,
-        days_idle: daysIdle,
+        doc_key: row.doc_key, rel_path: row.rel_path, title: row.title, status: row.status as DocStatus,
+        policy_level: row.policy_level as 'default-preference' | 'hard-invariant', updated_at: row.updated_at,
+        last_recalled_at: recall.last_recalled_at, hit_count: recall.hit_count, days_idle: daysIdle,
         recommended_actions: ['keep', 'retire', 'demote'],
       });
     }
@@ -79,13 +81,14 @@ function scanDecayRows(ctx: CuratorContext, rows: readonly DocScanRow[], decayDa
 
 /**
  * Scan active (and optional draft) non-invariant cards idle beyond `decay_days` (default 180d).
- * Excludes read-only (`mode: ro`) mounts by default unless `options.include_ro` is true.
+ * Excludes read-only (`mode: ro`) mounts by default unless `options.include_ro` is true or `target_mount` is set.
  */
 export async function runDecayAudit(
   ctx: CuratorContext,
   options: DecayAuditOptions = {}
 ): Promise<DecayAuditFinding[]> {
   await ctx.index.sync();
+  if (options.target_mount !== undefined) ctx.index.palace.config.registry.get(options.target_mount);
   const decayDays = options.decay_days ?? ctx.index.palace.config.manifest.indexing.decay_audit_days ?? 180;
   const nowMs = ctx.now().getTime();
   const statuses = options.include_drafts ? "('active', 'draft')" : "('active')";
@@ -94,9 +97,13 @@ export async function runDecayAudit(
       `SELECT doc_key, mount_id, doc_id, rel_path, zone, type, title, status, policy_level, summary, sha256, updated_at, has_code_anchors, code_anchors_json FROM documents WHERE policy_level != 'hard-invariant' AND status IN ${statuses}`
     )
     .all() as unknown as DocScanRow[];
-  const { writable } = partitionMountIds(ctx);
-  const rows = options.include_ro ? allRows : filterRowsByMounts(allRows, writable);
-  return scanDecayRows(ctx, rows, decayDays, nowMs);
+  const rows =
+    options.target_mount !== undefined
+      ? filterRowsByMounts(allRows, new Set([options.target_mount]))
+      : options.include_ro
+        ? allRows
+        : filterRowsByMounts(allRows, partitionMountIds(ctx).writable);
+  return scanDecayRows(ctx, rows, decayDays, nowMs, options.decay_mode ?? 'activity', options.grace_days ?? 14);
 }
 
 function scanDedupRows(ctx: CuratorContext, rows: readonly DocScanRow[]): DedupClusterFinding[] {
@@ -294,7 +301,7 @@ function buildPerMountStats(
       total_docs: allDocs.filter((d) => d.mount_id === m.id).length,
       broken_links: allBroken.filter((b) => b.src_mount_id === m.id).length,
       duplicate_pairs: scanDedupRows(ctx, filterRowsByMounts(dedupRows, mountSet)).length,
-      decay_candidates: scanDecayRows(ctx, filterRowsByMounts(decayRows, mountSet), decayDays, nowMs).length,
+      decay_candidates: scanDecayRows(ctx, filterRowsByMounts(decayRows, mountSet), decayDays, nowMs, options.decay_mode ?? 'activity', options.grace_days ?? 14).length,
     };
     mountStats[m.id] = entry;
     if (readonlyIds.has(m.id)) {

@@ -26,6 +26,7 @@ import {
   undoPreferenceWithSync,
 } from './preferences.js';
 import { dispatchPropose } from './propose-dispatch.js';
+import { runReflectBrief } from './reflect-brief.js';
 import type {
   AnchorAuditFinding,
   CuratorContext,
@@ -42,6 +43,7 @@ import type {
   IngestProbeResult,
   MoveDocumentInput,
   PreferenceConflictCandidate,
+  ReflectBriefOptions,
   ResolvePrefConflictInput,
   ResolvePrefConflictResult,
   RetireDocumentInput,
@@ -150,5 +152,9 @@ export class CuratorEngine {
 
   runHealthScore(options?: DecayAuditOptions): Promise<HealthScoreReport> {
     return runHealthScore(this.context, options);
+  }
+
+  runReflectBrief(options?: ReflectBriefOptions): Promise<CurateOutput> {
+    return runReflectBrief(this.context, options);
   }
 }

@@ -1,31 +1,16 @@
 import type { BranchMismatchInfo } from '@pcos/anchor-ast';
 import type {
-  CatalogCard4Line,
-  CodeAnchor,
-  ConflictChoice,
-  CoreFrontmatter,
-  CurateOutput,
-  DocStatus,
-  DocType,
-  EditableMode,
-  HostId,
-  HostTarget,
-  HydratedDocument,
-  MountMode,
-  PolicyLevel,
-  ProposeOutput,
-  QualifiedId,
-  RetireMode,
-  Ring,
-  Sha256,
-  SourceChannel,
-  Visibility,
+  CatalogCard4Line, CodeAnchor, ConflictChoice, CoreFrontmatter, CurateOutput, DecayMode,
+  DocStatus, DocType, EditableMode, HostId, HostTarget, HydratedDocument, MountMode,
+  PolicyLevel, ProposeOutput, QualifiedId, RetireMode, Ring, Sha256, SourceChannel, Visibility,
 } from '@pcos/contracts';
 import type { GatePipeline, WriteSchemaValidator } from '@pcos/gatekeeper';
 import type { HostAdapterRegistry } from '@pcos/host-sync';
 import type { IndexEngine } from '@pcos/index-engine';
 import type { ResolvedMount } from '@pcos/palace-fs';
-import type { TelemetryDb } from '@pcos/telemetry';
+import type {
+  GateFindingAggregate, HighExposureDocStat, HighExposureQueryStat, TelemetryDb, ZeroHitQueryStat,
+} from '@pcos/telemetry';
 
 export interface CuratorEngineOptions {
   readonly localOverrideJson?: string;
@@ -188,6 +173,9 @@ export interface DecayAuditOptions {
   readonly decay_days?: number;
   readonly include_drafts?: boolean;
   readonly include_ro?: boolean;
+  readonly decay_mode?: DecayMode;
+  readonly grace_days?: number;
+  readonly target_mount?: string;
 }
 
 export interface DedupScanOptions {
@@ -322,3 +310,47 @@ export interface NormalizedDraftCard {
 
 export type CuratorProposeResult = ProposeOutput;
 export type CuratorCurateResult = CurateOutput;
+
+export interface ReflectBriefOptions {
+  readonly target_mount?: string;
+  readonly grace_days?: number;
+  readonly decay_days?: number;
+  readonly owner_override?: boolean;
+}
+
+export interface UnwovenRing3Cluster {
+  readonly cluster_key: string; readonly theme: string; readonly doc_count: number;
+  readonly doc_keys: readonly QualifiedId[]; readonly suggested_ring2_keys: readonly QualifiedId[];
+}
+
+export interface ReflectBriefReport {
+  readonly scoped_mount_ids: readonly string[];
+  readonly sub_mount_view: boolean;
+  readonly truncated: boolean;
+  readonly token_estimate: number;
+  readonly unwoven_ring3_clusters: {
+    readonly total_unwoven_ring3_docs: number; readonly total_clusters: number; readonly clusters: readonly UnwovenRing3Cluster[];
+  };
+  readonly ring2_grounding_coverage: {
+    readonly total_ring2_docs: number; readonly with_cases: number; readonly with_asset_refs: number;
+    readonly with_code_anchors: number; readonly ungrounded: number; readonly grounded_ratio: number;
+    readonly ungrounded_doc_keys: readonly QualifiedId[];
+  };
+  readonly drift_and_supersede_candidates: {
+    readonly total_drifted_anchors: number;
+    readonly drifted_anchors: readonly { readonly doc_key: QualifiedId; readonly overall_status: string }[];
+    readonly total_supersede_pairs: number;
+    readonly supersede_pairs: readonly {
+      readonly primary_key: QualifiedId; readonly duplicate_key: QualifiedId;
+      readonly match_kind: 'exact_sha256' | 'title_match' | 'semantic_overlap'; readonly similarity: number;
+    }[];
+  };
+  readonly telemetry_blindspots: {
+    readonly zero_hit_event_count: number; readonly zero_hit_query_count: number;
+    readonly zero_hit_queries_redacted: boolean; readonly zero_hit_queries: readonly ZeroHitQueryStat[];
+    readonly high_exposure_zero_inspect_docs: readonly HighExposureDocStat[];
+    readonly high_exposure_zero_inspect_queries: readonly HighExposureQueryStat[];
+    readonly gate_summary: { readonly warn_count: number; readonly block_count: number; readonly top_findings: readonly GateFindingAggregate[] };
+    readonly dormant_recall_only_count: number; readonly dormant_doc_keys: readonly QualifiedId[];
+  };
+}

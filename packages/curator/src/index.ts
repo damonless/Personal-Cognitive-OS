@@ -42,5 +42,13 @@ export type { WritePreferenceParams } from './preferences.js';
 export { detectPreferenceConflicts, resolvePreferenceConflict } from './pref-conflict.js';
 export { findBrokenLinksWithIndex, findCrossRingDependencies } from './link-index.js';
 export { runAnchorAudit, runDecayAudit, runDedupScan, runHealthScore, verifyCodeAnchors } from './audits.js';
+export { buildReflectBriefReport, runReflectBrief } from './reflect-brief.js';
+export {
+  appendRing2WeaveHints,
+  suggestRing2Candidates,
+  type Ring2WeaveCandidate,
+  type Ring2WeaveHintParams,
+  type Ring2WeaveQueryParams,
+} from './ring2-suggester.js';
 export { listInboxTriageCandidates, triageInboxBatch } from './inbox-triage.js';
 export type * from './types.js';

@@ -427,13 +427,17 @@
             "health_score",
             "resolve_pref_conflict",
             "undo_pref",
-            "restore"
+            "restore",
+            "reflect_brief"
           ]
         },
         "target_id": { "$ref": "#/$defs/QualifiedId" },
         "expected_sha256": { "$ref": "#/$defs/Sha256" },
         "destination_zone": { "type": "string" },
         "destination_mount": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{1,63}$" },
+        "target_mount": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{1,63}$" },
+        "decay_mode": { "type": "string", "enum": ["activity", "recall_only"], "default": "activity" },
+        "grace_days": { "type": "integer", "minimum": 0, "maximum": 365, "default": 14 },
         "retire_mode": { "type": "string", "enum": ["archive", "trash"] },
         "conflict_choice": { "type": "string", "enum": ["overwrite", "keep_old", "coexist_scoped"] },
         "undo_id": { "type": "string" },

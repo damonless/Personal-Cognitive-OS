@@ -21,7 +21,7 @@ const TOOL_DESCRIPTIONS: Readonly<Record<McpToolName, string>> = {
   pcos_propose:
     'Propose create, update, or supersede mutations through @pcos/curator with Gatekeeper checks, 4-line catalog cards, expected_sha256 locking, and preference sync.',
   pcos_curate:
-    'Run anti-entropy curation actions (move, retire, inbox_triage, decay_audit, dedup_scan, anchor_audit, health_score, resolve_pref_conflict, undo_pref, restore).',
+    'Run anti-entropy curation actions (move, retire, inbox_triage, decay_audit, dedup_scan, anchor_audit, health_score, resolve_pref_conflict, undo_pref, restore, reflect_brief).',
 };
 
 const TOOL_INPUT_DEF_KEYS: Readonly<Record<McpToolName, string>> = {

@@ -14,6 +14,7 @@ import { detectPreferenceConflicts } from './pref-conflict.js';
 import { syncPreferencesToHosts, writePreferenceCard } from './preferences.js';
 import { proposeBatch } from './propose-batch.js';
 import { assertAiDistilledTargetInInbox, createCuratorPeerResolver, readExtString } from './propose-guards.js';
+import { appendRing2WeaveHints } from './ring2-suggester.js';
 import type { CuratorContext, ResolvedDocumentTarget } from './types.js';
 
 function rejectedPropose(err: PcosError, warnings: readonly string[] = []): ProposeOutput {
@@ -257,6 +258,7 @@ async function proposeCreate(ctx: CuratorContext, input: ProposeInput): Promise<
   });
 
   if (input.auto_confirm === false) {
+    await ctx.index.sync();
     const dryGate = await ctx.gatePipeline.run(buildGateContext(ctx, {
       action: 'create', mount, relPath: route.target_rel_path, frontmatter, rawFrontmatter: rawMap, body,
       sourceChannel: input.source_channel, humanConfirmed: false, skipSnapshot: true,
@@ -268,7 +270,9 @@ async function proposeCreate(ctx: CuratorContext, input: ProposeInput): Promise<
     assertGatePassed(dryGate);
     const catalogCard = (input.source_channel === 'human_fed' || input.source_channel === 'ai_distilled')
       ? await buildPreviewCatalog(ctx, frontmatter, body, route.target_rel_path) : undefined;
-    return { status: 'pending_confirmation', doc_key: `${route.target_mount}:${frontmatter.id}`, ...(catalogCard !== undefined ? { catalog_card: catalogCard } : {}), gate_verdict: dryGate.verdict };
+    const previewKey = `${route.target_mount}:${frontmatter.id}`;
+    const warnings = appendRing2WeaveHints(ctx, { sourceChannel: input.source_channel, frontmatter, body, mountVisibility: mount.visibility, docKey: previewKey, existingWarnings: dryGate.verdict.warnings });
+    return { status: 'pending_confirmation', doc_key: previewKey, ...(catalogCard !== undefined ? { catalog_card: catalogCard } : {}), gate_verdict: { ...dryGate.verdict, warnings } };
   }
   if (input.source_channel === 'explicit_preference') {
     const conflicts = detectPreferenceConflicts(ctx, frontmatter, body);
@@ -347,13 +351,12 @@ async function proposeCreate(ctx: CuratorContext, input: ProposeInput): Promise<
     ...(input.fact_ledger !== undefined ? { factLedger: input.fact_ledger } : {}),
   });
 
+  const warnings = appendRing2WeaveHints(ctx, { sourceChannel: input.source_channel, frontmatter, body, mountVisibility: mount.visibility, docKey: out.doc_key, existingWarnings: out.warnings });
   return {
     status: route.quarantined_inbox ? 'quarantined_inbox' : 'applied',
-    doc_key: out.doc_key,
-    new_sha256: out.new_sha256,
-    snapshot_id: out.snapshot_id,
+    doc_key: out.doc_key, new_sha256: out.new_sha256, snapshot_id: out.snapshot_id,
     ...(catalogCard !== undefined ? { catalog_card: catalogCard } : {}),
-    gate_verdict: { passed: true, blocked_by: [], warnings: out.warnings },
+    gate_verdict: { passed: true, blocked_by: [], warnings },
   };
 }
 
