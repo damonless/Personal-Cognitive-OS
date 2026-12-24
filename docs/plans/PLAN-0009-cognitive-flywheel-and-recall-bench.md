@@ -19,7 +19,7 @@ editable: human-owned
 
 # PCOS 推进计划书 · PLAN-0009：认知飞轮、召回质量基准与热路径演进（Target: `v1.5.0`）
 
-> **计划编号**：`PLAN-0009` · **文件命名**：`docs/plans/PLAN-0009-cognitive-flywheel-and-recall-bench.md` · **目标版本**：`v1.5.0` · **状态**：`in-progress`（Wave 1 已完成，待新会话推进 Wave 2）
+> **计划编号**：`PLAN-0009` · **文件命名**：`docs/plans/PLAN-0009-cognitive-flywheel-and-recall-bench.md` · **目标版本**：`v1.5.0` · **状态**：`in-progress`（Wave 1–2 已完成，待新会话推进 Wave 3）
 > **基线 Commit**：`d8adc94`（`v1.4.1`） · **立项时间**：`2026-12-24 17:17 +08:00` · **动工时间**：`2026-12-24 17:18 +08:00` · **完工时间**：`TBD`
 
 ---
@@ -94,7 +94,7 @@ editable: human-owned
 | :---: | :--- | :--- | :---: | :---: |
 | **Session 1 · `GATE-0`** | `PLAN-0009` 立项建档与 `docs/plans/README.md` 索引注册 | 100% 脱敏，通过 `check:guard` | `2026-12-24 17:17 → 17:39` | 随本计划提交 |
 | **Session 1 · `GATE-1` (Wave 1)** | `EXT-003` 防过拟合中英召回准确率基准（仅 `benchmarks/` + `tests/`，零生产源码改动） | `build` + `typecheck` + 全量 `test`（`290/293 pass, 0 fail`）+ `bench --self-test`（`7/7` SLAs + `4/4` 桶）+ `OOV` 零重合断言 + `check:limits/guard` + **独立 `turn-reviewer` (Mode A) 两轮复审 `PASS`** → 独立提交 + 保存 `/project-handoff` 停下 | `2026-12-24 17:18 → 17:39` | `dd1b514` |
-| **Session 2 · `GATE-2` (Wave 2)** | `EXT-005`（`reflect_brief` + `ring-2` 挂接提示 + 周回顾工作流/模板）+ `EXT-006`（遥测盲区聚合 + `decay_audit` 去致盲） | 全量单测/集成 + `< 1,500t` 与跨密级隔离断言 + 全文件 `<= 400L` + **独立 `turn-reviewer` (Mode A) `PASS`** → 独立提交 + 保存 `/project-handoff` 停下 | `Pending` | `Pending` |
+| **Session 2 · `GATE-2` (Wave 2)** | `EXT-005`（`reflect_brief` + `ring-2` 挂接提示 + 周回顾工作流/模板）+ `EXT-006`（遥测盲区聚合 + `decay_audit` 去致盲） | 全量单测/集成（`309/312 pass, 0 fail`）+ `< 1,500t` 与跨密级隔离断言 + 全文件 `<= 400L`（`0/0`）+ **独立 `turn-reviewer` (Mode A) 两轮复审 `PASS`** → 独立提交 + 保存 `/project-handoff` 停下 | `2026-12-24 17:50 → 18:55` | `1e6f92d` |
 | **Session 3 · `GATE-3/4` (Wave 3 & Release)** | `EXT-004` + `EXT-007` + `SBX-P3` + 18 处 `1.5.0` 版本锁步 + `RELEASE-v1.5.0.md` | `EXT-003` **零精度回退** + 双端密钥 1:1 等价 + **10,000 篇 `npm.cmd run bench` 7/7 `PASS`** + 全量门禁 + **独立 `turn-reviewer` (Mode A) `PASS`** → 待人工放行推送 | `Pending` | `Pending` |
 
 ---
@@ -107,7 +107,12 @@ editable: human-owned
   - `node benchmarks/run-sla-benchmarks.mjs --self-test`: `PASS (7/7 SLAs + Recall Accuracy 4/4 buckets met: in_lexicon Hit@1=0.90 / Hit@5=1.0 / MRR@5=0.95 / NDCG@5=0.9659 / Hit@Budget=1.0 [trim=1/1, maxT=1939]; oov_holdout OOV=0 overlap, Hit@1=1.0 / Hit@5=1.0 / MRR@5=1.0 / NDCG@5=1.0 / Hit@Budget=1.0 [trim=1/1, maxT=1986]; unanswerable FPR=0 [0/8]; dual_path_superseded pass_rate=1.0 [5/5])`
   - `npm.cmd run check:limits` & `check:guard` & `check:commits`: `limits OK (0 warnings, 0 blocks); pre-push-guard OK (454 files checked, mode=public-repo); check:commits PASS`
   - 独立只读 `turn-reviewer` (Mode A) 终审: **`PASS`**（首轮检出 1 项 `[MEDIUM]` 反作弊 `snake_case`/`patternExpansions`/单字 CJK 盲区与 2 项 `[LOW]` `MRR@5`/预算下界及 CLI 参数明细对齐，二轮复审 3/3 闭环签字 `PASS`）
-- **Wave 2（`EXT-005` + `EXT-006` · Session 2）**：`Pending Session 2`
+- **Wave 2（`EXT-005` + `EXT-006` · Session 2 · `1e6f92d`）**：
+  - `npm.cmd run build` & `npm.cmd run typecheck`: `PASS (0 errors, 11 packages + all test tsconfigs)`
+  - `npm.cmd test`: `PASS (Batch 1 234/234, Batch 2 75/78 = 309/312 pass, 0 fail, 3 env skips)`
+  - `node benchmarks/run-sla-benchmarks.mjs --self-test`: `PASS (7/7 SLAs + Recall Accuracy 4/4 buckets zero regression: in_lexicon H1=0.90/H5=1/MRR=0.95/NDCG=0.9659/HB=1; oov_holdout OOV=0 & 1/1/1/1/1; unanswerable FPR=0; dual_path_superseded 5/5)`
+  - `npm.cmd run check:limits` & `check:guard` & `check:commits`: `limits OK (0 warnings, 0 blocks; recall-analytics.ts 196L, ring2-suggester.ts 118L, reflect-brief.ts 253L, audits.ts 375L, propose-dispatch.ts 396L); pre-push-guard OK (464 files checked, mode=public-repo); check:commits PASS (136 commits)`
+  - 独立只读 `turn-reviewer` (Mode A) 终审: **`PASS`**（首轮检出 `mount_ids` 零命中词脱敏与 `since_ts` 钻取窗口同步、存量卡首次非 `create` 快照防致盲与 `runHealthScore` 透传、`reflect_brief` 跨密级实证覆盖率/未回织可见性校验与 `ro` 盲区收口、预览 `docKey` 与跨密级同 `doc_id` 裸双链防遮蔽共 4 项，补齐反例回归单测后二轮复审 4/4 闭环签字 `PASS`）
 - **Wave 3 & Release（`EXT-004` + `EXT-007` + `SBX-P3` + `v1.5.0` · Session 3）**：`Pending Session 3`
 - **远端 CI（`ubuntu-latest` × `windows-latest` + `benchmark-gate`）**：`Pending user push sign-off after Wave 3`
 
