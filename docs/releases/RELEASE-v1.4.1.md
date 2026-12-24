@@ -61,6 +61,7 @@ editable: human-owned
 | **Build & Typecheck** | 11 `@pcos/*` packages + all package & root test tsconfigs | **PASS** (`0` errors) | `npm.cmd run build && typecheck` |
 | **Full Test Suite** | Batch 1 `216/216`, Batch 2 `71/74` (`3` env-gated live KB skips) = **`287/290` pass** | **PASS** (`0` failures) | `npm.cmd test` |
 | **Local Windows 10,000-Doc North Star SLA** | 10,000 docs / 44,950 edges (`SLA-1 11690.126 ms`, `SLA-2 P95=4.254 ms`, `SLA-3 P50=5.277 ms / P95=15.108 ms / Max=16.201 ms`, `SLA-4 P50=5.496 ms / P95=53.75 ms`, `SLA-5 647t`, `SLA-6 P95=357.606 ms / 7960 chars`, `SLA-7 P95=42.982 ms / CLI=714.882 ms`) | **7/7 PASS** | `npm.cmd run bench` |
-| **Governance & Privacy Guards** | `check:limits` (`0 warnings, 0 blocks`), `pre-push-guard` (`450 files OK`, `18/18` self-test), `check:commits` (`131 commits OK`) | **PASS** | `check:limits`, `check:guard`, `check:commits` |
+| **Governance & Privacy Guards** | `check:limits` (`0 warnings, 0 blocks`), `pre-push-guard` (`450 files OK`, `18/18` self-test), `check:commits` (`132 commits OK`) | **PASS** | `check:limits`, `check:guard`, `check:commits` |
 | **Independent Red-Team Audit** | Read-only `turn-reviewer` Mode A across all 7 checklist domains (3 review findings closed & re-verified) | **PASS** (`7/7`) | [`PLAN-0008`](../plans/PLAN-0008-sync-and-gate-hardening.md) §5 |
-| **Remote CI Matrix** | `governance-gate`, `typecheck`, `windows-latest`, `ubuntu-latest`, `benchmark-gate` | Pending push | — |
+| **Remote CI Matrix** | `governance-gate`, `typecheck`, `test-matrix (ubuntu-latest)`, `test-matrix (windows-latest)`, `benchmark-gate` | **5/5 PASS** | Run `51540000563` |
+| **Remote CI 10,000-Doc North Star SLA** | 10,000 docs / 44,950 edges (`SLA-1 5261.423 ms`, `SLA-2 P95=0.311 ms`, `SLA-3 P50=1.204 ms / P95=1.613 ms`, `SLA-4 P95=39.275 ms`, `SLA-5 645t`, `SLA-6 P95=52.316 ms / 7960 chars`, `SLA-7 P95=8.184 ms / CLI=39.292 ms`) | **7/7 PASS** | Run `51540000563` |

@@ -2,7 +2,7 @@
 id: pcos-plan-0008-sync-and-gate-hardening
 type: plan
 title: "PCOS 推进计划书 · PLAN-0008：索引同步、门禁精度与出口密钥加固"
-status: verified
+status: completed
 updated: 2026-12-24
 summary: 修复 watcher 非 Markdown 重命名 ENOTDIR 锁死、出口密钥正则漂移、空目标回填事务空转、redos-gate 误拦、computePeerGraph 全表扫描与行内反引号双链误提取，发布 v1.4.1。
 tags:
@@ -18,8 +18,8 @@ editable: human-owned
 
 # PCOS 推进计划书 · PLAN-0008：索引同步、门禁精度与出口密钥加固（Target: `v1.4.1`）
 
-> **计划编号**：`PLAN-0008` · **文件命名**：`docs/plans/PLAN-0008-sync-and-gate-hardening.md` · **目标版本**：`v1.4.1` · **状态**：`verified`（本地全门禁与独立红队审查 `PASS`，待放行推送与远端 CI 5/5 后切 `completed`）
-> **基线 Commit**：`f16548a`（`v1.4.0`） · **立项时间**：`2026-12-24 15:20 +08:00` · **动工时间**：`2026-12-24 15:22 +08:00` · **本地验证完工时间**：`2026-12-24 15:48 +08:00`
+> **计划编号**：`PLAN-0008` · **文件命名**：`docs/plans/PLAN-0008-sync-and-gate-hardening.md` · **目标版本**：`v1.4.1` · **状态**：`completed`（`v1.4.1` 已发布 · 远端 CI Run `51540000563` 5/5 全绿 · 见 [`RELEASE-v1.4.1.md`](../releases/RELEASE-v1.4.1.md)）
+> **基线 Commit**：`f16548a`（`v1.4.0`） · **立项时间**：`2026-12-24 15:20 +08:00` · **动工时间**：`2026-12-24 15:22 +08:00` · **完工时间**：`2026-12-24 15:57 +08:00`
 
 ---
 
@@ -72,7 +72,7 @@ editable: human-owned
 | Stage 2 | `multi` + `docs` | 18 处 `[monorepo-version-lockstep]` 升至 `1.4.1`，产出 `RELEASE-v1.4.1.md` 与文档索引 | `2026-12-24 15:27 → 15:48` | `3d509ae` |
 | Stage 3 | QA 全量门禁 | `build`、`typecheck`、全量 `test`（`287/290`，`0` fail）、**10,000 篇 `bench`（7/7 SLA）**、`check:limits`、`check:guard`、`check:commits` | `2026-12-24 15:28 → 15:47` | `019f1a2` / `3d509ae` |
 | Stage 4 | 独立红队审查 | 独立只读 `turn-reviewer`（Mode A）两轮复核并闭环 3 项检出后签字 **`PASS`**（7/7 项全绿） | `2026-12-24 15:35 → 15:45` | `019f1a2` |
-| Stage 5 | 放行交付 | 待用户显式放行后 `git push` + Annotated Tag `v1.4.1` + 远端 CI 5/5 + GitHub Web Release（`v1.4.0` + `v1.4.1`）+ 私有宫殿台账闭环 | `Pending` | `Pending` |
+| Stage 5 | 放行交付 | 推送 `origin/main` 获远端 CI Run `51540000563` `5/5 PASS`、打并推送 Annotated Tag `v1.4.1`、发布 GitHub Web Release（`v1.4.0` + `v1.4.1`） | `2026-12-24 15:52 → 15:57` | `47b6063` (`v1.4.1`) |
 
 ---
 
@@ -81,9 +81,9 @@ editable: human-owned
 - `npm.cmd run build` & `npm.cmd run typecheck`: `PASS (0 errors, 11 workspace packages + all test tsconfigs)`
 - `npm.cmd test`: `PASS (Batch 1 216/216, Batch 2 71/74 = 287/290 pass, 0 fail, 3 env skips)`
 - `npm.cmd run bench`（10,000 篇全量 North Star SLA）: `PASS (7/7 SLAs met: SLA-1 11690.126 ms, SLA-2 P95=4.254 ms, SLA-3 P50=5.277 ms / P95=15.108 ms / Max=16.201 ms, SLA-4 P50=5.496 ms / P95=53.75 ms, SLA-5 647t, SLA-6 P95=357.606 ms / 7960 chars, SLA-7 P95=42.982 ms / CLI=714.882 ms)`
-- `npm.cmd run check:limits` / `check:guard` / `check:commits` / `node scripts/pre-push-guard.mjs --self-test`: `limits OK (0 warnings, 0 blocks); pre-push-guard OK (450 files checked, mode=public-repo; 18/18 self-test vectors); check:commits PASS (131 commits checked)`
+- `npm.cmd run check:limits` / `check:guard` / `check:commits` / `node scripts/pre-push-guard.mjs --self-test`: `limits OK (0 warnings, 0 blocks); pre-push-guard OK (450 files checked, mode=public-repo; 18/18 self-test vectors); check:commits PASS (132 commits checked)`
 - 独立 `turn-reviewer` Mode A 终审: **`PASS`**（首轮检出 `litRe` 字符类回溯与 `markdown-extract` 转义反引号 2 项 P1，二轮检出 `inlineRe` 最大游程边界 1 项 P1，全部修复复测并补齐 `evilTicks` 前缀微调后终审 7/7 `PASS`）
-- 远端 CI（`ubuntu-latest` × `windows-latest` + `benchmark-gate`）: `Pending push authorization`
+- 远端 CI（`ubuntu-latest` × `windows-latest` + `benchmark-gate`）: **`5/5 PASS`**（Run `51540000563`：`governance-gate`, `typecheck`, `test-matrix (ubuntu-latest)`, `test-matrix (windows-latest)`, `benchmark-gate`；10,000 篇 `SLA-1 5261.423 ms`, `SLA-2 P95=0.311 ms`, `SLA-3 P50=1.204 ms / P95=1.613 ms`, `SLA-4 P95=39.275 ms`, `SLA-5 645t`, `SLA-6 P95=52.316 ms / 7960 chars`, `SLA-7 P95=8.184 ms / CLI=39.292 ms`）
 
 ---
 
