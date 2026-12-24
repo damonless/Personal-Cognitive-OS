@@ -34,9 +34,9 @@ const FORBIDDEN_OBSIDIAN_FILES = new Set([
 
 // Build secret regexes dynamically so this script does not self-match literal prefixes.
 const SECRET_PATTERNS = [
-  { label: 'GitHub OAuth token', re: new RegExp(`gho${'_'}[A-Za-z0-9]{20,}`) },
+  { label: 'GitHub token', re: new RegExp(`\\bgh${'[pousr]'}_[A-Za-z0-9_]{20,}`) },
   { label: 'GitHub PAT', re: new RegExp(`github${'_pat_'}[A-Za-z0-9_]{20,}`) },
-  { label: 'OpenAI/API sk token', re: new RegExp(`\\bsk${'-'}[A-Za-z0-9]{24,}\\b`) },
+  { label: 'OpenAI/API sk token', re: new RegExp(`\\bsk${'-'}(?:proj-|ant-|svcacct-)?[A-Za-z0-9_-]{20,}`) },
   { label: 'AWS Access Key', re: new RegExp(`\\bAKIA${''}[0-9A-Z]{16}\\b`) },
   { label: 'Private key block', re: new RegExp(`-----BEGIN [A-Z ]*PRIVATE${' '}KEY-----`) },
   { label: 'Feishu App Secret', re: new RegExp(`app_?secret\\s*[:=]\\s*['"]?[A-Za-z0-9]{16,}`, 'i') },

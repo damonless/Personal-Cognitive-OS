@@ -10,6 +10,7 @@ export function createRedosGate(): GateMiddlewarePlugin {
         try {
           new RegExp(cand.pattern, cand.flags ?? '');
         } catch (err) {
+          if (cand.source === 'literal' && err instanceof SyntaxError) continue;
           return {
             gate_name: 'redos-gate',
             decision: 'block',

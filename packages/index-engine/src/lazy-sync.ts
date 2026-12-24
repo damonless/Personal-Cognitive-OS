@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import path from 'node:path';
 import { performance } from 'node:perf_hooks';
 import type { PalaceFs, ResolvedMount } from '@pcos/palace-fs';
 import {
@@ -74,7 +75,11 @@ export function attachMountWatcher(mount: ResolvedMount, extraExcluded: readonly
       if (rel.toLowerCase().endsWith('.md')) {
         state.dirtyFiles.add(rel);
       } else if (evt === 'rename') {
-        state.dirtyDirs.add(rel);
+        try {
+          if (fs.statSync(path.join(mount.root_path, rel)).isDirectory()) state.dirtyDirs.add(rel);
+        } catch {
+          state.dirtyDirs.add(rel);
+        }
       }
     });
     watcher.unref();

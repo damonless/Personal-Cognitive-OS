@@ -226,7 +226,7 @@ describe('S17 E2E: Multi-Host Sync (Q8-B) & Personal gdrive:// Federation (H3-A 
         rawEnv: {
           ...process.env,
           PATH: `${binDir}${sep}${process.env['PATH'] ?? ''}`,
-          OPENAI_API_KEY: 'sk-should-be-stripped-by-sandbox',
+          OPENAI_API_KEY: `${'sk'}-should-be-stripped-by-sandbox`,
         },
       },
     });

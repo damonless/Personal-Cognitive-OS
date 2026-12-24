@@ -175,16 +175,22 @@ export const TOOL_NETWORK_PATTERNS: readonly SecurityRule[] = [
   },
 ];
 
-export function extractAndStripFencedCodeBlocks(text: string): {
-  fencedBlocks: string;
+export interface FencedCodeBlock {
+  readonly lang: string;
+  readonly code: string;
+}
+
+export function extractFencedBlocksWithLang(text: string): {
+  blocks: FencedCodeBlock[];
   proseWithoutFences: string;
 } {
   const lines = String(text || '').split(/\r?\n/);
-  const fencedChunks: string[] = [];
+  const blocks: FencedCodeBlock[] = [];
   const proseLines: string[] = [];
   let inFence = false;
   let fenceChar = '';
   let fenceLen = 0;
+  let currentLang = '';
   let currentFence: string[] = [];
 
   for (const line of lines) {
@@ -194,25 +200,77 @@ export function extractAndStripFencedCodeBlocks(text: string): {
         inFence = true;
         fenceChar = openMatch[1][0] ?? '`';
         fenceLen = openMatch[1].length;
+        currentLang = (openMatch[2] ?? '').trim().split(/[\s{]/)[0]?.toLowerCase() ?? '';
         currentFence = [];
         continue;
       }
-      const inlineRe = /```([\s\S]*?)```|~~~([\s\S]*?)~~~/g;
-      for (const m of line.matchAll(inlineRe)) fencedChunks.push(m[1] ?? m[2] ?? '');
+      const inlineRe = /(?<!`)(`{3,})(?!`)([^\r\n]*?)(?<!`)\1(?!`)|(?<!~)(~{3,})(?!~)([^\r\n]*?)(?<!~)\3(?!~)/g;
+      for (const m of line.matchAll(inlineRe)) blocks.push({ lang: '', code: m[2] ?? m[4] ?? '' });
       proseLines.push(line.replace(inlineRe, ' '));
     } else {
       const closeMatch = line.match(/^\s{0,3}(`{3,}|~{3,})\s*$/);
       if (closeMatch && closeMatch[1]?.[0] === fenceChar && closeMatch[1].length >= fenceLen) {
-        fencedChunks.push(currentFence.join('\n'));
+        blocks.push({ lang: currentLang, code: currentFence.join('\n') });
         inFence = false;
+        currentLang = '';
         currentFence = [];
       } else {
         currentFence.push(line);
       }
     }
   }
-  if (inFence && currentFence.length > 0) fencedChunks.push(currentFence.join('\n'));
-  return { fencedBlocks: fencedChunks.join('\n'), proseWithoutFences: proseLines.join('\n') };
+  if (inFence && currentFence.length > 0) blocks.push({ lang: currentLang, code: currentFence.join('\n') });
+  return { blocks, proseWithoutFences: proseLines.join('\n') };
+}
+
+export function extractAndStripFencedCodeBlocks(text: string): {
+  fencedBlocks: string;
+  proseWithoutFences: string;
+} {
+  const { blocks, proseWithoutFences } = extractFencedBlocksWithLang(text);
+  return { fencedBlocks: blocks.map((b) => b.code).join('\n'), proseWithoutFences };
+}
+
+export function extractInlineCodeSpans(text: string): string[] {
+  const runs: Array<{ start: number; end: number; len: number; escaped: boolean }> = [];
+  let bs = 0;
+  for (let i = 0; i < text.length; ) {
+    const ch = text[i];
+    if (ch === '\\') { bs++; i++; continue; }
+    if (ch !== '`') { bs = 0; i++; continue; }
+    const start = i;
+    const escaped = bs % 2 === 1;
+    bs = 0;
+    while (i < text.length && text[i] === '`') i++;
+    runs.push({ start, end: i, len: i - start, escaped });
+  }
+  if (runs.length < 2) return [];
+  const byLen = new Map<number, number[]>();
+  for (let r = 0; r < runs.length; r++) {
+    const len = runs[r]!.len;
+    const list = byLen.get(len);
+    if (list) list.push(r);
+    else byLen.set(len, [r]);
+  }
+  const cursor = new Map<number, number>();
+  const spans: string[] = [];
+  for (let r = 0; r < runs.length; ) {
+    const open = runs[r]!;
+    if (open.escaped && open.len === 1) { r++; continue; }
+    const list = byLen.get(open.len)!;
+    let c = cursor.get(open.len) ?? 0;
+    while (c < list.length && list[c]! <= r) c++;
+    cursor.set(open.len, c);
+    if (c >= list.length) { r++; continue; }
+    const closeIdx = list[c]!;
+    let content = text.slice(open.end, runs[closeIdx]!.start);
+    if (content.length >= 2 && content.startsWith(' ') && content.endsWith(' ') && /[^ ]/.test(content)) {
+      content = content.slice(1, -1);
+    }
+    spans.push(content);
+    r = closeIdx + 1;
+  }
+  return spans;
 }
 
 const CLAUSE_NEGATION_SUFFIX =

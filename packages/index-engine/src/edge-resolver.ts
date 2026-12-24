@@ -119,11 +119,10 @@ function pickTargetDocKey(
   return filtered[0]!.doc_key;
 }
 
-function backfillEdgeTargetKeys(db: PalaceDb, onlyBlank: boolean): void {
-  const sql = onlyBlank
-    ? "SELECT src_doc_key, edge_type, target_ref FROM edges WHERE target_key = '' AND target_ref != ''"
-    : 'SELECT src_doc_key, edge_type, target_ref FROM edges';
-  const rows = db.sqlite.prepare(sql).all() as { src_doc_key: string; edge_type: string; target_ref: string }[];
+function backfillEdgeTargetKeys(db: PalaceDb): void {
+  const rows = db.sqlite
+    .prepare('SELECT src_doc_key, edge_type, target_ref FROM edges')
+    .all() as { src_doc_key: string; edge_type: string; target_ref: string }[];
   if (rows.length === 0) return;
   const updKey = db.sqlite.prepare(
     'UPDATE edges SET target_key = ? WHERE src_doc_key = ? AND edge_type = ? AND target_ref = ?'
@@ -139,28 +138,20 @@ function backfillEdgeTargetKeys(db: PalaceDb, onlyBlank: boolean): void {
  */
 export function ensureAliasIndexReady(db: PalaceDb): void {
   const metaRow = db.sqlite.prepare("SELECT value FROM meta WHERE key = 'alias_index_ready'").get() as { value: string } | undefined;
-  const ready = metaRow?.value === '1';
-  const hasBlankKey = Boolean(
-    db.sqlite.prepare("SELECT 1 FROM edges WHERE target_key = '' AND target_ref != '' LIMIT 1").get()
-  );
-  if (ready && !hasBlankKey) return;
+  if (metaRow?.value === '1') return;
   db.inTransaction(() => {
-    if (!ready) {
-      db.sqlite.exec('DELETE FROM doc_aliases');
-      const docs = db.sqlite
-        .prepare('SELECT doc_key, mount_id, doc_id, rel_path, title FROM documents')
-        .all() as unknown as DocAliasInput[];
-      const insAlias = db.sqlite.prepare('INSERT OR IGNORE INTO doc_aliases (alias_key, doc_key) VALUES (?, ?)');
-      for (const d of docs) {
-        for (const key of computeDocAliases(d)) insAlias.run(key, d.doc_key);
-      }
-      backfillEdgeTargetKeys(db, false);
-      db.sqlite
-        .prepare("INSERT INTO meta (key, value) VALUES ('alias_index_ready', '1') ON CONFLICT(key) DO UPDATE SET value = '1'")
-        .run();
-    } else if (hasBlankKey) {
-      backfillEdgeTargetKeys(db, true);
+    db.sqlite.exec('DELETE FROM doc_aliases');
+    const docs = db.sqlite
+      .prepare('SELECT doc_key, mount_id, doc_id, rel_path, title FROM documents')
+      .all() as unknown as DocAliasInput[];
+    const insAlias = db.sqlite.prepare('INSERT OR IGNORE INTO doc_aliases (alias_key, doc_key) VALUES (?, ?)');
+    for (const d of docs) {
+      for (const key of computeDocAliases(d)) insAlias.run(key, d.doc_key);
     }
+    backfillEdgeTargetKeys(db);
+    db.sqlite
+      .prepare("INSERT INTO meta (key, value) VALUES ('alias_index_ready', '1') ON CONFLICT(key) DO UPDATE SET value = '1'")
+      .run();
   });
 }
 
@@ -324,25 +315,35 @@ export function computePeerGraph(
   docKey: string,
   tools: readonly string[] = []
 ): PeerGraph {
-  const docs = db.sqlite
-    .prepare('SELECT doc_key, rel_path, type, status, effective_ring FROM documents')
-    .all() as unknown as PeerDocMeta[];
-  const meta = new Map(docs.map((d) => [d.doc_key, d]));
+  const outKeys = (
+    db.sqlite
+      .prepare('SELECT DISTINCT resolved_doc_key FROM edges WHERE src_doc_key = ? AND resolved_doc_key IS NOT NULL ORDER BY resolved_doc_key ASC')
+      .all(docKey) as { resolved_doc_key: string }[]
+  ).map((r) => r.resolved_doc_key);
+  const inKeys = (
+    db.sqlite
+      .prepare('SELECT DISTINCT src_doc_key FROM edges WHERE resolved_doc_key = ? ORDER BY src_doc_key ASC')
+      .all(docKey) as { src_doc_key: string }[]
+  ).map((r) => r.src_doc_key);
 
-  const outRows = db.sqlite
-    .prepare('SELECT DISTINCT resolved_doc_key FROM edges WHERE src_doc_key = ? AND resolved_doc_key IS NOT NULL ORDER BY resolved_doc_key ASC')
-    .all(docKey) as { resolved_doc_key: string }[];
-  const inRows = db.sqlite
-    .prepare('SELECT DISTINCT src_doc_key FROM edges WHERE resolved_doc_key = ? ORDER BY src_doc_key ASC')
-    .all(docKey) as { src_doc_key: string }[];
+  const neighborKeys = [...new Set([...outKeys, ...inKeys].filter((k) => k !== docKey))];
+  if (neighborKeys.length === 0) {
+    return { outbound: [], inbound: [], cases: [], tools: [...tools].slice(0, 3) };
+  }
+  const docs = queryRowsByChunkedIn(neighborKeys, (chunk, ph) =>
+    db.sqlite
+      .prepare(`SELECT doc_key, rel_path, type, status, effective_ring FROM documents WHERE doc_key IN (${ph})`)
+      .all(...chunk) as unknown as PeerDocMeta[]
+  );
+  const meta = new Map(docs.map((d) => [d.doc_key, d]));
 
   const outbound: QualifiedId[] = [];
   const inbound: QualifiedId[] = [];
   const cases: QualifiedId[] = [];
   const caseSet = new Set<string>();
 
-  collectNeighbors(outRows.map((r) => r.resolved_doc_key), meta, docKey, outbound, cases, caseSet);
-  collectNeighbors(inRows.map((r) => r.src_doc_key), meta, docKey, inbound, cases, caseSet);
+  collectNeighbors(outKeys, meta, docKey, outbound, cases, caseSet);
+  collectNeighbors(inKeys, meta, docKey, inbound, cases, caseSet);
   return {
     outbound,
     inbound,

@@ -53,12 +53,23 @@ export function walkMount(
   if (cleanBase && isExcludedPath(cleanBase, hasAdapter, extraExcluded)) return { files, dirs };
   const startAbs = cleanBase ? path.join(rootPath, cleanBase) : rootPath;
   const visit = (absDir: string, relDir: string): void => {
+    let dirStat: fs.Stats;
     try {
-      dirs.set(relDir, Math.trunc(fs.statSync(absDir).mtimeMs));
+      dirStat = fs.statSync(absDir);
     } catch {
       return;
     }
-    for (const ent of fs.readdirSync(absDir, { withFileTypes: true })) {
+    if (!dirStat.isDirectory()) return;
+    let entries: fs.Dirent[];
+    try {
+      entries = fs.readdirSync(absDir, { withFileTypes: true });
+    } catch (err) {
+      const code = (err as NodeJS.ErrnoException).code;
+      if (code === 'ENOTDIR' || code === 'ENOENT') return;
+      throw err;
+    }
+    dirs.set(relDir, Math.trunc(dirStat.mtimeMs));
+    for (const ent of entries) {
       const rel = relDir ? `${relDir}/${ent.name}` : ent.name;
       if (isExcludedPath(rel, hasAdapter, extraExcluded)) continue;
       const full = path.join(absDir, ent.name);
@@ -154,6 +165,16 @@ export function buildVerifiedColdDiffPlan(
   return plan;
 }
 
+function isTrackedDir(dirRel: string, existingDirs?: ReadonlySet<string>): boolean {
+  if (!dirRel) return false;
+  if (!existingDirs || existingDirs.has(dirRel)) return true;
+  const prefix = `${dirRel}/`;
+  for (const prev of existingDirs) {
+    if (prev.startsWith(prefix)) return true;
+  }
+  return false;
+}
+
 export function buildDirtyDiffPlan(
   mount: ResolvedMount,
   existingDocs: Map<string, ExistingDocMeta>,
@@ -176,22 +197,42 @@ export function buildDirtyDiffPlan(
     }
   };
   const hasAdapter = Boolean(mount.schema_adapter);
+  const markMissingDir = (dirRel: string): void => {
+    if (isTrackedDir(dirRel, existingDirs)) deletedDirSet.add(dirRel);
+    const prefix = dirRel ? `${dirRel}/` : '';
+    for (const [rel, meta] of existingDocs.entries()) {
+      if (!prefix || rel.startsWith(prefix)) pushDelete(meta);
+    }
+  };
 
   for (const dirRel of dirtyDirs) {
     if (dirRel && isExcludedPath(dirRel, hasAdapter, extraExcluded)) continue;
     const absDir = dirRel ? path.join(mount.root_path, dirRel) : mount.root_path;
-    if (!fs.existsSync(absDir)) {
-      if (dirRel) deletedDirSet.add(dirRel);
-      const prefix = dirRel ? `${dirRel}/` : '';
-      for (const [rel, meta] of existingDocs.entries()) {
-        if (!prefix || rel.startsWith(prefix)) pushDelete(meta);
-      }
+    let dirStat: fs.Stats | null = null;
+    try {
+      dirStat = fs.statSync(absDir);
+    } catch {
+      dirStat = null;
+    }
+    if (!dirStat || !dirStat.isDirectory()) {
+      markMissingDir(dirRel);
       continue;
     }
-    plan.dirs.set(dirRel, Math.trunc(fs.statSync(absDir).mtimeMs));
+    let entries: fs.Dirent[];
+    try {
+      entries = fs.readdirSync(absDir, { withFileTypes: true });
+    } catch (err) {
+      const code = (err as NodeJS.ErrnoException).code;
+      if (code === 'ENOTDIR' || code === 'ENOENT') {
+        markMissingDir(dirRel);
+        continue;
+      }
+      throw err;
+    }
+    plan.dirs.set(dirRel, Math.trunc(dirStat.mtimeMs));
     const seenFilesInDir = new Set<string>();
     const seenDirsInDir = new Set<string>([dirRel]);
-    for (const ent of fs.readdirSync(absDir, { withFileTypes: true })) {
+    for (const ent of entries) {
       const rel = dirRel ? `${dirRel}/${ent.name}` : ent.name;
       if (isExcludedPath(rel, hasAdapter, extraExcluded)) continue;
       if (ent.isFile() && ent.name.toLowerCase().endsWith('.md')) {
