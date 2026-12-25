@@ -3,7 +3,7 @@ id: pcos-plan-0009-cognitive-flywheel-and-recall-bench
 type: plan
 title: "PCOS 推进计划书 · PLAN-0009：认知飞轮、召回质量基准与热路径演进"
 status: active
-updated: 2026-12-24
+updated: 2026-12-25
 summary: 分三波跨会话落地防过拟合中英召回准确率基准、双脑异步反思飞轮与衰变去致盲、分层强前缀密钥/公开出口 PII 及 L1 热路径降延，目标发布 v1.5.0。
 tags:
   - plan
@@ -19,8 +19,8 @@ editable: human-owned
 
 # PCOS 推进计划书 · PLAN-0009：认知飞轮、召回质量基准与热路径演进（Target: `v1.5.0`）
 
-> **计划编号**：`PLAN-0009` · **文件命名**：`docs/plans/PLAN-0009-cognitive-flywheel-and-recall-bench.md` · **目标版本**：`v1.5.0` · **状态**：`in-progress`（Wave 1–2 已完成，待新会话推进 Wave 3）
-> **基线 Commit**：`d8adc94`（`v1.4.1`） · **立项时间**：`2026-12-24 17:17 +08:00` · **动工时间**：`2026-12-24 17:18 +08:00` · **完工时间**：`TBD`
+> **计划编号**：`PLAN-0009` · **文件命名**：`docs/plans/PLAN-0009-cognitive-flywheel-and-recall-bench.md` · **目标版本**：`v1.5.0` · **状态**：`completed`（Wave 1–3 本地全闭环，待推送与打 Tag `v1.5.0`）
+> **基线 Commit**：`d8adc94`（`v1.4.1`） · **立项时间**：`2026-12-24 17:17 +08:00` · **动工时间**：`2026-12-24 17:18 +08:00` · **完工时间**：`2026-12-25 11:16 +08:00`
 
 ---
 
@@ -82,8 +82,8 @@ editable: human-owned
 | 项 | 目标文件 | 改动摘要 | 风险与兼容性评估 |
 | :---: | :--- | :--- | :--- |
 | `W3-1` | `packages/gatekeeper/src/secret-pii-rules.ts`（新增，`<= 180L`）<br>`packages/gatekeeper/src/security-patterns.ts`<br>`packages/gatekeeper/src/gates/confidentiality-gate.ts`<br>`scripts/guard-patterns.mjs`（新增，`<= 160L`）<br>`scripts/pre-push-guard.mjs` | ① 写入期与出口共享 ~18 类强前缀零误报密钥（全量通过 `hasUnsafeRegex()`）；② 邮箱、手机号、RFC1918 内网 IP 等 PII 规则仅在 `visibility === 'public'` 写入门禁及 `pre-push-guard.mjs` `public-repo` 模式启用；③ 抽离纯 Node ESM `scripts/guard-patterns.mjs` 使 `pre-push-guard.mjs` 降至 `~315L <= 400L`，并在 `governance-scripts.test.mjs` 建立双端 1:1 规则 ID 与测试向量等价断言 | 零构建直接 `node` 运行；`personal`/`employer` 笔记零 PII 误拦；两主文件均远低于 `400L` |
-| `W3-2` | `packages/index-engine/src/tool-recommender.ts`<br>`packages/index-engine/src/search.ts` | ① `tool-recommender.ts` 引入目录 `mtimeMs` + 短 TTL 缓存消除每次搜索同步 `readdirSync`/`statSync`；② `search.ts` 收紧短 CJK 扫表触发顺序并对高置信命中后的低相对分尾卡实施断崖截断 | **硬门禁**：必须 100% 通过 Wave 1 `EXT-003` 精度基准（零退化）与 10,000 篇 `SLA-1..7` |
-| `W3-3` | `packages/runtime-exec/src/sandbox.ts` | `PCOS_ERR_NOT_FOUND` 错误消息附带最多 3 个最相近已注册 `tool_id` 提示 | `sandbox.ts` 控制在 `<= 380L`；错误码保持 `PCOS_ERR_NOT_FOUND` 不变 |
+| `W3-2` | `packages/index-engine/src/tool-recommender.ts`<br>`packages/index-engine/src/search-cutoff.ts`（新增，`123L`）<br>`packages/index-engine/src/search.ts`<br>`packages/index-engine/src/search-scoring.ts`<br>`packages/index-engine/src/lexicon.ts` | ① `tool-recommender.ts` 引入 256 项有界目录 `mtimeMs` + 短 TTL + 文件签名缓存与 >64 KB 限长前缀读；② `search-cutoff.ts`/`search.ts` 收紧 2 字 CJK 全表扫触发并对高置信命中实施基于 `base` 的分数断崖截断（保留跨语言强同义词与 `superseded`/`ring-3`）；③ 同步闭环 `DEF-039`（单复合标识词边界多子词共现 + 单字符前后缀精确门控） | **硬门禁**：100% 通过 Wave 1 `EXT-003` 四桶精度基准（零退化）与 10,000 篇 `SLA-1..7`（`SLA-4 P95=6.405 ms`） |
+| `W3-3` | `packages/runtime-exec/src/tool-suggestions.ts`（新增，`120L`）<br>`packages/runtime-exec/src/sandbox.ts`（`357L`） | `PCOS_ERR_NOT_FOUND` 错误消息附带最多 3 个裸名 Damerau-Levenshtein 与严格分层前缀/子串最相近已注册 `tool_id` 提示 | `sandbox.ts` 保持 `<= 380L`；错误码严格保持 `PCOS_ERR_NOT_FOUND` 不变 |
 | `W3-4` | 18 处版本锁步文件、`docs/releases/RELEASE-v1.5.0.md`、`README.md`、`docs/plans/README.md` | 执行 `[monorepo-version-lockstep]` 统一升至 `1.5.0`，产出 100% 脱敏 `RELEASE-v1.5.0.md` 并收口计划台账 | 严守公开仓脱敏与提交消息禁哈希规范 |
 
 ---
@@ -95,7 +95,7 @@ editable: human-owned
 | **Session 1 · `GATE-0`** | `PLAN-0009` 立项建档与 `docs/plans/README.md` 索引注册 | 100% 脱敏，通过 `check:guard` | `2026-12-24 17:17 → 17:39` | 随本计划提交 |
 | **Session 1 · `GATE-1` (Wave 1)** | `EXT-003` 防过拟合中英召回准确率基准（仅 `benchmarks/` + `tests/`，零生产源码改动） | `build` + `typecheck` + 全量 `test`（`290/293 pass, 0 fail`）+ `bench --self-test`（`7/7` SLAs + `4/4` 桶）+ `OOV` 零重合断言 + `check:limits/guard` + **独立 `turn-reviewer` (Mode A) 两轮复审 `PASS`** → 独立提交 + 保存 `/project-handoff` 停下 | `2026-12-24 17:18 → 17:39` | `dd1b514` |
 | **Session 2 · `GATE-2` (Wave 2)** | `EXT-005`（`reflect_brief` + `ring-2` 挂接提示 + 周回顾工作流/模板）+ `EXT-006`（遥测盲区聚合 + `decay_audit` 去致盲） | 全量单测/集成（`309/312 pass, 0 fail`）+ `< 1,500t` 与跨密级隔离断言 + 全文件 `<= 400L`（`0/0`）+ **独立 `turn-reviewer` (Mode A) 两轮复审 `PASS`** → 独立提交 + 保存 `/project-handoff` 停下 | `2026-12-24 17:50 → 18:55` | `1e6f92d` |
-| **Session 3 · `GATE-3/4` (Wave 3 & Release)** | `EXT-004` + `EXT-007` + `SBX-P3` + 18 处 `1.5.0` 版本锁步 + `RELEASE-v1.5.0.md` | `EXT-003` **零精度回退** + 双端密钥 1:1 等价 + **10,000 篇 `npm.cmd run bench` 7/7 `PASS`** + 全量门禁 + **独立 `turn-reviewer` (Mode A) `PASS`** → 待人工放行推送 | `Pending` | `Pending` |
+| **Session 3 · `GATE-3/4` (Wave 3 & Release)** | `EXT-004` + `EXT-007` + `DEF-039` + `SBX-P3` + 18 处 `1.5.0` 版本锁步 + `RELEASE-v1.5.0.md` | `EXT-003` **零精度回退** + 双端密钥/PII 1:1 等价 + **10,000 篇 `npm.cmd run bench` 7/7 `PASS`** + 全量单测（`324/327 pass, 0 fail`）+ 全文件 `<= 400L`（`0/0`）+ **独立 `turn-reviewer` (Mode A) 二轮复审 `PASS`** → 待人工放行推送 | `2026-12-25 09:44 → 11:16` | `23cdaf8`, `f7a6f4f` |
 
 ---
 
@@ -113,8 +113,13 @@ editable: human-owned
   - `node benchmarks/run-sla-benchmarks.mjs --self-test`: `PASS (7/7 SLAs + Recall Accuracy 4/4 buckets zero regression: in_lexicon H1=0.90/H5=1/MRR=0.95/NDCG=0.9659/HB=1; oov_holdout OOV=0 & 1/1/1/1/1; unanswerable FPR=0; dual_path_superseded 5/5)`
   - `npm.cmd run check:limits` & `check:guard` & `check:commits`: `limits OK (0 warnings, 0 blocks; recall-analytics.ts 196L, ring2-suggester.ts 118L, reflect-brief.ts 253L, audits.ts 375L, propose-dispatch.ts 396L); pre-push-guard OK (464 files checked, mode=public-repo); check:commits PASS (136 commits)`
   - 独立只读 `turn-reviewer` (Mode A) 终审: **`PASS`**（首轮检出 `mount_ids` 零命中词脱敏与 `since_ts` 钻取窗口同步、存量卡首次非 `create` 快照防致盲与 `runHealthScore` 透传、`reflect_brief` 跨密级实证覆盖率/未回织可见性校验与 `ro` 盲区收口、预览 `docKey` 与跨密级同 `doc_id` 裸双链防遮蔽共 4 项，补齐反例回归单测后二轮复审 4/4 闭环签字 `PASS`）
-- **Wave 3 & Release（`EXT-004` + `EXT-007` + `SBX-P3` + `v1.5.0` · Session 3）**：`Pending Session 3`
-- **远端 CI（`ubuntu-latest` × `windows-latest` + `benchmark-gate`）**：`Pending user push sign-off after Wave 3`
+- **Wave 3 & Release（`EXT-004` + `EXT-007` + `DEF-039` + `SBX-P3` + `v1.5.0` · Session 3 · `23cdaf8` / `f7a6f4f`）**：
+  - `npm.cmd run build` & `npm.cmd run typecheck`: `PASS (0 errors, 11 packages + all test tsconfigs @ 1.5.0)`
+  - `npm.cmd test`: `PASS (Batch 1 244/244, Batch 2 80/83 = 324/327 pass, 0 fail, 3 env skips)`
+  - `npm.cmd run bench`（10,000 篇 / 44,950 边全量压测）: `PASS (7/7 SLAs + 4/4 Recall Accuracy met: SLA-1 11837.5 ms; SLA-2 P95=3.822 ms [watch=0.078, cold=3.822, hook=3.236]; SLA-3 P50=5.251 ms / P95=12.353 ms / Max=22.001 ms; SLA-4 P50=4.269 ms / P95=6.405 ms / Max=7.994 ms; SLA-5 L0=488t+L1=159t=647t; SLA-6 P95=325.85 ms / 7960 chars; SLA-7 P50=30.344 ms / P95=47.765 ms [CLI=583.924 ms]; EXT-003 in_lexicon H1=0.90/H5=1/MRR=0.95/NDCG=0.9659/HB=1, oov_holdout 1/1/1/1/1 [OOV checked=12], unanswerable FPR=0, dual_path_superseded 5/5)`
+  - `npm.cmd run check:limits` & `check:guard` & `check:commits`: `limits OK (0 warnings, 0 blocks; secret-pii-rules.ts 108L, guard-patterns.mjs 85L, pre-push-guard.mjs 297L, tool-recommender.ts 265L, search-cutoff.ts 123L, search.ts 377L, search-scoring.ts 386L, sandbox.ts 357L, tool-suggestions.ts 120L); pre-push-guard --self-test passed (48 vectors) & repo check OK; check:commits PASS`
+  - 独立只读 `turn-reviewer` (Mode A) 终审: **`PASS`**（首轮检出 2 `[HIGH]` + 2 `[MEDIUM]` + 5 `[LOW]`：`pruneHighConfidenceTail` 跨语言 `sLex ∈ [0.85, 1.0)` 豁免下界修正、`DEF-039` ASCII 短子词词边界与单字符前后缀精确门控、句末 RFC1918 IPv4 与 JSON 引号键 `app_secret` 及末位 `-` Google Key 双端对齐、`confidentiality-gate` 补扫 `id`/`tags`/`asset_refs`/`code_anchors`、删 `search-cutoff.ts` 不可达分支、`tool-recommender.ts` >64 KB 限长前缀读与回退 400 token 上限、`tool-suggestions.ts` 严格分层带距；全部补齐反例单测后二轮复审 9/9 闭环签字 `PASS`）
+- **远端 CI（`ubuntu-latest` × `windows-latest` + `benchmark-gate`）**：`Pending user push & Tag v1.5.0 sign-off`
 
 ---
 
