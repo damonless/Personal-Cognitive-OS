@@ -6,8 +6,27 @@ import path from 'node:path';
 import test from 'node:test';
 import { renderBrief } from '../../scripts/git-context-render.mjs';
 import { computeKnowledgeState } from '../../scripts/git-context.mjs';
+import {
+  PLACEHOLDER_EMAIL_DOMAIN_RE as GUARD_PLACEHOLDER_EMAIL_RE,
+  PUBLIC_PII_PATTERNS as GUARD_PII_RULES,
+  SECRET_PATTERNS as GUARD_SECRET_RULES,
+  findPublicPiiMatch as guardFindPublicPiiMatch,
+  isReservedPublicEmail as guardIsReservedPublicEmail,
+  isValidCnResidentId as guardIsValidCnResidentId,
+} from '../../scripts/guard-patterns.mjs';
 import { validateFiles } from '../../scripts/pre-push-guard.mjs';
 import { validateCommitMessage } from '../../scripts/validate-commit-msg.mjs';
+import {
+  PLACEHOLDER_EMAIL_DOMAIN_RE as GK_PLACEHOLDER_EMAIL_RE,
+  PUBLIC_PII_RULES as GK_PII_RULES,
+  STRONG_PREFIX_SECRET_RULES as GK_SECRET_RULES,
+  createConfidentialityGate,
+  findPublicPiiMatch as gkFindPublicPiiMatch,
+  hasUnsafeRegex,
+  isReservedPublicEmail as gkIsReservedPublicEmail,
+  isValidCnResidentId as gkIsValidCnResidentId,
+  scanSecurityViolations,
+} from '../../packages/gatekeeper/dist/index.js';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../..');
 
@@ -168,6 +187,129 @@ test('pre-push-guard detects GitHub and API sk token variants aligned with gatek
     ].join('\n');
     fs.writeFileSync(file, `${benign}\n`, 'utf8');
     assert.deepEqual(validateFiles([{ rel: 'docs/sample.txt', abs: file }]), []);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('gatekeeper and scripts/guard-patterns maintain 1:1 rule ID, regex, ReDoS safety, and vector equivalence', () => {
+  assert.equal(GK_SECRET_RULES.length, 18);
+  assert.equal(GK_PII_RULES.length, 4);
+  assert.deepEqual(
+    GUARD_SECRET_RULES.map((r) => ({ id: r.id, label: r.label, reason: r.reason, source: r.re.source, flags: r.re.flags })),
+    GK_SECRET_RULES.map((r) => ({ id: r.id, label: r.label, reason: r.reason, source: r.pattern.source, flags: r.pattern.flags }))
+  );
+  assert.deepEqual(
+    GUARD_PII_RULES.map((r) => ({ id: r.id, label: r.label, reason: r.reason, source: r.re.source, flags: r.re.flags })),
+    GK_PII_RULES.map((r) => ({ id: r.id, label: r.label, reason: r.reason, source: r.pattern.source, flags: r.pattern.flags }))
+  );
+  assert.equal(GUARD_PLACEHOLDER_EMAIL_RE.source, GK_PLACEHOLDER_EMAIL_RE.source);
+  assert.equal(GUARD_PLACEHOLDER_EMAIL_RE.flags, GK_PLACEHOLDER_EMAIL_RE.flags);
+
+  for (const rule of [...GUARD_SECRET_RULES, ...GUARD_PII_RULES]) {
+    assert.equal(hasUnsafeRegex(rule.re.source), false, `Unsafe regex in guard-patterns rule ${rule.id}`);
+  }
+  for (const rule of [...GK_SECRET_RULES, ...GK_PII_RULES]) {
+    assert.equal(hasUnsafeRegex(rule.pattern.source), false, `Unsafe regex in gatekeeper rule ${rule.id}`);
+  }
+
+  const secretVectors = [
+    { id: 'secret-private-key-block', pos: `-----BEGIN RSA PRIVATE${' '}KEY-----`, neg: `-----BEGIN PUBLIC${' '}KEY-----` },
+    { id: 'secret-openai-api-sk', pos: `${'sk'}-ant-api03-abcdefghijklmnopqrstuv`, neg: 'disk-proj-abcdefghijklmnopqrstuv' },
+    { id: 'secret-github-token', pos: `${'ghp'}_1234567890abcdefghij1234`, neg: `${'ghx'}_1234567890abcdefghij1234` },
+    { id: 'secret-github-pat', pos: `${'github'}_pat_1234567890abcdefghij1234`, neg: `my_${'github'}_pat_short` },
+    { id: 'secret-aws-access-key', pos: `${'AS' + 'IA'}1234567890ABCDEF`, neg: `${'AK' + 'IA'}1234567890ABCDE` },
+    { id: 'secret-feishu-app-secret', pos: `${'app_sec' + 'ret'}: "AbCdEfGh1234567890"`, neg: `${'app_sec' + 'ret'}: "short"` },
+    { id: 'secret-feishu-cli-secret', pos: `${'cli'}_123456abcdef: "AbCdEfGhIj1234567890"`, neg: `${'cli'}_short: "abc"` },
+    { id: 'secret-google-api-key', pos: `${'AI' + 'za'}SyA1234567890abcdefghijklmnopqrstuv`, neg: `${'AI' + 'za'}short_key` },
+    { id: 'secret-slack-token', pos: `${'xox' + 'b'}-1234567890-1234567890-abcdefgh`, neg: `${'xox' + 'b'}-short` },
+    { id: 'secret-slack-webhook', pos: `https://hooks.slack.com/ser${'vices'}/T12345678/B12345678/abcdefghijklmnopqrstuv`, neg: `https://hooks.slack.com/ser${'vices'}/T12/B34/short` },
+    { id: 'secret-feishu-webhook', pos: `https://open.feishu.cn/open-apis/bot/v2/ho${'ok'}/11111111-2222-3333-4444-555555555555`, neg: `https://open.feishu.cn/open-apis/bot/v2/ho${'ok'}/short` },
+    { id: 'secret-gitlab-pat', pos: `${'gl' + 'pat-'}1234567890abcdefghij`, neg: `${'gl' + 'pat-'}short` },
+    { id: 'secret-huggingface-token', pos: `${'h' + 'f_'}${'aB12'.repeat(9)}`, neg: `${'h' + 'f_'}snake_case_identifier_name_here` },
+    { id: 'secret-npm-token', pos: `${'np' + 'm_'}${'A1b2C3d4E5'.repeat(3)}`, neg: `${'np' + 'm_'}config_short_value` },
+    { id: 'secret-pypi-token', pos: `${'pyp' + 'i-AgE'}IcHlwaS5vcmc1234567890abcdefghij`, neg: `${'pyp' + 'i-'}not-a-token` },
+    { id: 'secret-stripe-live-key', pos: `${'rk_li' + 've_'}1234567890abcdefghij`, neg: `${'sk_te' + 'st_'}1234567890abcdefghij` },
+    { id: 'secret-sendgrid-key', pos: `${'S' + 'G.'}${'a'.repeat(22)}.${'b'.repeat(43)}`, neg: `${'S' + 'G.'}short.value` },
+    { id: 'secret-digitalocean-token', pos: `${'dop' + '_v1_'}${'a1b2c3d4'.repeat(8)}`, neg: `${'dop' + '_v1_'}short` },
+  ];
+  assert.deepEqual(secretVectors.map((v) => v.id), GK_SECRET_RULES.map((r) => r.id));
+
+  const cnId0 = `${'110105'}${'19900101'}${'0010'}`;
+  const cnIdX = `${'110105'}${'19491231'}${'002x'}`;
+  const cnIdBadChk = `${'110105'}${'19900101'}${'0011'}`;
+  const cnIdBadDate = `${'110105'}${'19900230'}${'0010'}`;
+  const piiVectors = [
+    { id: 'pii-email', text: `contact: ${'alice'}@${'acme-corp'}.${'io'}` },
+    { id: 'pii-email', text: `dev@example.com then ${'bob'}@myexample.com` },
+    { id: 'pii-cn-mobile', text: `mobile: ${'138'}${'0013'}${'8000'}` },
+    { id: 'pii-cn-mobile', text: `tel: +86-${'139'}${'1234'}${'5678'}` },
+    { id: 'pii-rfc1918-ipv4', text: `ip: ${'10'}.${'0'}.${'1'}.${'5'}` },
+    { id: 'pii-rfc1918-ipv4', text: `ip: ${'172'}.${'16'}.${'0'}.${'1'}` },
+    { id: 'pii-rfc1918-ipv4', text: `ip: ${'192'}.${'168'}.${'1'}.${'42'}` },
+    { id: 'pii-cn-id-18', text: `id: ${cnId0}` },
+    { id: 'pii-cn-id-18', text: `id: ${cnIdX}` },
+    { id: null, text: `dev@example.com ops@example.org a@example.net u@foo.invalid b@sub.localhost t@unit.test bench@pcos.local 123+u@users.noreply.github.com 1735000000000 127.0.0.1 8.8.8.8 172.15.0.1 172.32.0.1 ${cnIdBadChk} ${cnIdBadDate} ${'a'.repeat(64)}` },
+  ];
+  assert.deepEqual(
+    [...new Set(piiVectors.filter((v) => v.id !== null).map((v) => v.id))],
+    GK_PII_RULES.map((r) => r.id)
+  );
+  for (const addr of ['dev@example.com', '123+u@users.noreply.github.com', `${'alice'}@${'acme-corp'}.${'io'}`]) {
+    assert.equal(guardIsReservedPublicEmail(addr), gkIsReservedPublicEmail(addr));
+  }
+  for (const cid of [cnId0, cnIdX, cnIdBadChk, cnIdBadDate]) {
+    assert.equal(guardIsValidCnResidentId(cid), gkIsValidCnResidentId(cid));
+  }
+
+  const confGate = createConfidentialityGate();
+  const makeGateCtx = (vis, body) => ({
+    doc_key: `ring0:parity-${vis}`,
+    mount_id: vis === 'employer' ? 'employer-docs' : 'ring0',
+    ring: vis === 'employer' ? 'ring-2' : 'ring-0',
+    rel_path: vis === 'employer' ? '30-Playbooks/parity.md' : '90-Capabilities/rules/parity.md',
+    target_zone: vis === 'employer' ? '30-Playbooks' : '90-Capabilities',
+    visibility: vis,
+    body,
+    frontmatter: {
+      id: `parity-${vis}`,
+      type: 'rule',
+      title: 'Parity Check',
+      status: 'active',
+      updated: '2026-12-25',
+      summary: 'Clean parity check summary.',
+      visibility: vis,
+    },
+  });
+
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pcos-parity-'));
+  try {
+    const sample = path.join(tmpDir, 'sample.md');
+    for (const v of secretVectors) {
+      for (const [text, expected] of [[v.pos, true], [v.neg, false]]) {
+        fs.writeFileSync(sample, `${text}\n`, 'utf8');
+        const gkHit = Boolean(scanSecurityViolations({ frontmatterText: '', body: text }));
+        const guardPub = validateFiles([{ rel: 'docs/sample.md', abs: sample }], { publicRepo: true }).some((e) => e.includes('Potential secret'));
+        const guardPriv = validateFiles([{ rel: 'docs/sample.md', abs: sample }], { publicRepo: false }).some((e) => e.includes('Potential secret'));
+        assert.equal(gkHit, expected, `gatekeeper secret mismatch (${v.id}): ${text}`);
+        assert.equal(guardPub, expected, `guard public secret mismatch (${v.id}): ${text}`);
+        assert.equal(guardPriv, expected, `guard private secret mismatch (${v.id}): ${text}`);
+      }
+    }
+    for (const v of piiVectors) {
+      fs.writeFileSync(sample, `${v.text}\n`, 'utf8');
+      const gkHit = gkFindPublicPiiMatch(v.text);
+      const guardHit = guardFindPublicPiiMatch(v.text);
+      assert.deepEqual(guardHit, gkHit, `findPublicPiiMatch parity mismatch: ${v.text}`);
+      assert.equal(gkHit?.id ?? null, v.id, `Unexpected PII rule id for: ${v.text}`);
+      const guardPub = validateFiles([{ rel: 'docs/sample.md', abs: sample }], { publicRepo: true }).some((e) => e.includes('Public PII'));
+      const guardPriv = validateFiles([{ rel: 'docs/sample.md', abs: sample }], { publicRepo: false }).length > 0;
+      assert.equal(guardPub, v.id !== null, `guard public PII mismatch: ${v.text}`);
+      assert.equal(guardPriv, false, `guard private must not block PII: ${v.text}`);
+      assert.equal(confGate.run(makeGateCtx('public', v.text)).decision, v.id !== null ? 'block' : 'pass');
+      assert.equal(confGate.run(makeGateCtx('personal', v.text)).decision, 'pass');
+      assert.equal(confGate.run(makeGateCtx('employer', v.text)).decision, 'pass');
+    }
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }

@@ -27,6 +27,7 @@ import {
   validateRunRequest,
   type SelfTestVerificationResult,
 } from './tool-registry.js';
+import { formatToolSuggestionHint } from './tool-suggestions.js';
 import {
   DEFAULT_TOOL_TIMEOUT_MS,
   EXTRACTOR_TIMEOUT_MS,
@@ -242,10 +243,14 @@ export class ToolSandbox {
     }
     const spec = this.tools.get(toolId);
     if (!spec) {
+      const hint = formatToolSuggestionHint(toolId, this.tools.keys());
       return {
         ok: false,
         exitCode: 127,
-        error: { code: 'PCOS_ERR_NOT_FOUND', message: `Tool "${toolId}" is not registered in sandbox whitelist` },
+        error: {
+          code: 'PCOS_ERR_NOT_FOUND',
+          message: `Tool "${toolId}" is not registered in sandbox whitelist${hint}`,
+        },
       };
     }
     try {
@@ -263,7 +268,10 @@ export class ToolSandbox {
     if (!prep.ok) {
       const error =
         prep.error.code === 'PCOS_ERR_NOT_FOUND' && !this.tools.has(toolId)
-          ? { code: 'PCOS_ERR_NOT_FOUND' as const, message: `Unregistered tool "${toolId}"` }
+          ? {
+              code: 'PCOS_ERR_NOT_FOUND' as const,
+              message: `Unregistered tool "${toolId}"${formatToolSuggestionHint(toolId, this.tools.keys())}`,
+            }
           : prep.error;
       return { ok: false, durationMs: 0, error };
     }

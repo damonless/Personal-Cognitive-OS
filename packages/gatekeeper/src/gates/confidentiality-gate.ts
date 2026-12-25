@@ -1,5 +1,6 @@
 import { isPcosError, type AssetPolicy } from '@pcos/contracts';
 import { assertAssetAllowed } from '@pcos/palace-fs';
+import { scanPublicPiiViolations } from '../secret-pii-rules.js';
 import type { GateExecutionContext, GateMiddlewareOutput, GateMiddlewarePlugin, GatePipelineOptions } from '../types.js';
 
 const DEFAULT_ASSET_POLICY: AssetPolicy = {
@@ -39,6 +40,29 @@ function resolveEffectiveVisibility(ctx: GateExecutionContext, options: GatePipe
     return { visibility: 'employer' };
   }
   return { visibility: ctx.frontmatter.visibility ?? ctx.visibility };
+}
+
+function checkPublicPii(ctx: GateExecutionContext): GateMiddlewareOutput | null {
+  const fm = ctx.frontmatter;
+  const metaParts = [
+    fm.id,
+    fm.title,
+    fm.summary,
+    ...(fm.tags ?? []),
+    fm.asset_refs ? JSON.stringify(fm.asset_refs) : '',
+    fm.code_anchors ? JSON.stringify(fm.code_anchors) : '',
+    fm.ext ? JSON.stringify(fm.ext) : '',
+  ];
+  const frontmatterText = metaParts.filter(Boolean).join('\n');
+  const hit = scanPublicPiiViolations({ frontmatterText, body: ctx.body });
+  if (!hit) return null;
+  return {
+    gate_name: 'confidentiality-gate',
+    decision: 'block',
+    reason_code: 'PCOS_ERR_CONFIDENTIALITY_BLOCK',
+    message: `${hit.reason} (${hit.id})`,
+    detail: { category: 'public_pii', rule_id: hit.id, location: hit.location },
+  };
 }
 
 export function createConfidentialityGate(options: GatePipelineOptions = {}): GateMiddlewarePlugin {
@@ -110,6 +134,11 @@ export function createConfidentialityGate(options: GatePipelineOptions = {}): Ga
             message: 'Employer-visibility assets are strictly forbidden in Ring 0 / 10-Self/',
           };
         }
+      }
+
+      if (visibility === 'public') {
+        const piiBlock = checkPublicPii(ctx);
+        if (piiBlock) return piiBlock;
       }
 
       return { gate_name: 'confidentiality-gate', decision: 'pass' };

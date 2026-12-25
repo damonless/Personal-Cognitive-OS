@@ -170,6 +170,7 @@ export { PalaceDb, resolvePalaceDbPath } from './db.js';
 export {
   compileLexiconConfig,
   DEFAULT_LEXICON,
+  getDirectTermSynonyms,
   getTermExpansions,
   normalizeQuery,
   splitCompoundIdentifier,
@@ -240,7 +241,9 @@ export {
   type QuerySegment,
 } from './cjk-tokenizer.js';
 export {
+  clearToolRecommenderCache,
   recommendToolsForQuery,
+  type RecommendToolsOptions,
   type ToolRecommendationSource,
 } from './tool-recommender.js';
 export type { DirtyPathHint, LazySyncOptions, LazySyncResult, SyncSkippedError } from './lazy-sync.js';

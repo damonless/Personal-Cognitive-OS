@@ -7,9 +7,14 @@ import {
   expandCjkBigramTokens,
   expandQueryCjkTokens,
   extractCjkAndTokens,
-  extractQuerySegments,
-  type QuerySegment,
 } from './cjk-tokenizer.js';
+import {
+  extractScoringSegments,
+  pruneHighConfidenceTail,
+  resolveSubstringScanTerms,
+  type ScoredRankItem,
+  type ScoringSegment,
+} from './search-cutoff.js';
 import {
   STATUS_WEIGHT,
   appendScopeSql,
@@ -88,7 +93,7 @@ function queryFtsTable(
   return scores;
 }
 
-function computeUnitScore(doc: CandidateDoc, segments: readonly QuerySegment[]): number {
+function computeUnitScore(doc: CandidateDoc, segments: readonly ScoringSegment[]): number {
   if (segments.length === 0) return 0;
   const titleIdL = `${doc.title}\n${doc.doc_id}`.toLowerCase();
   const summaryL = doc.summary.toLowerCase();
@@ -257,27 +262,26 @@ function scoreCandidates(
   limit: number,
   opts: SearchOptions,
   activeMountSet: ReadonlySet<string> | null
-): { doc: CandidateDoc; score: number }[] {
+): ScoredRankItem<CandidateDoc>[] {
   const { u61Raw, triRaw, lexMerged } = queryAllFtsMaps(db, nq, query, limit, opts);
   const coverageUnits = buildCoverageUnits(query);
-  const segments = extractQuerySegments(query);
+  const segments = extractScoringSegments(query);
   const candidateKeys = new Set<string>([...u61Raw.keys(), ...triRaw.keys(), ...lexMerged.keys()]);
   const docs = loadCandidateDocs(db, [...candidateKeys]);
-  const needScan = nq.needsShortCjkFallback || candidateKeys.size === 0;
-  const scanTerms = coverageUnits.length > 0 ? coverageUnits : nq.rawTerms;
-  if (needScan) {
+  filterCandidateMaps(docs, opts, activeMountSet, [u61Raw, triRaw, lexMerged]);
+  const scanTerms = resolveSubstringScanTerms(nq, coverageUnits, docs.size, limit);
+  if (scanTerms) {
     for (const [k, v] of loadSubstringCandidates(db, scanTerms, opts)) {
-      if (!docs.has(k)) docs.set(k, v);
+      if (!docs.has(k) && passesFilters(v, opts, activeMountSet)) docs.set(k, v);
     }
   }
-  filterCandidateMaps(docs, opts, activeMountSet, [u61Raw, triRaw, lexMerged]);
 
   const u61Norm = normalizeBm25Map(u61Raw);
   const triNorm = normalizeBm25Map(triRaw);
   const lexNorm = normalizeBm25Map(lexMerged);
   const lexicon = opts.lexicon ?? DEFAULT_LEXICON;
 
-  const scored: { doc: CandidateDoc; score: number }[] = [];
+  const scored: ScoredRankItem<CandidateDoc>[] = [];
   for (const doc of docs.values()) {
     const sU61 = u61Norm.get(doc.doc_key) ?? 0;
     const sTri = triNorm.get(doc.doc_key) ?? 0;
@@ -287,7 +291,7 @@ function scoreCandidates(
     const base = Math.max(0.45 * sU61 + 0.25 * sTri + 0.25 * sUnit + 0.1 * sLex, 0.35 * sLex);
     if (!passesCoverageAndFloor(doc, base, segments, lexicon, coverageUnits.length)) continue;
     const finalScore = Number((base * STATUS_WEIGHT[doc.status] * getScopedEffectiveWeight(doc, opts, activeMountSet)).toFixed(6));
-    scored.push({ doc, score: finalScore });
+    scored.push({ doc, score: finalScore, base, lexScore: sLex });
   }
   scored.sort((a, b) => b.score - a.score || a.doc.doc_key.localeCompare(b.doc.doc_key));
   return scored;
@@ -326,7 +330,7 @@ export function executeSearch(db: PalaceDb, opts: SearchOptions): SearchOutput {
   const query = (opts.query ?? '').trim();
   const activeMountSet = opts.activeMountIds ? new Set(opts.activeMountIds) : null;
 
-  let ranked: { doc: CandidateDoc; score: number }[] = [];
+  let ranked: ScoredRankItem<CandidateDoc>[] = [];
   let nq: NormalizedQuery | null = null;
   if (activeMountSet && activeMountSet.size === 0) {
     ranked = [];
@@ -334,6 +338,8 @@ export function executeSearch(db: PalaceDb, opts: SearchOptions): SearchOutput {
     ranked = loadRecentDocs(db, opts, limit).map((doc) => ({
       doc,
       score: Number((STATUS_WEIGHT[doc.status] * getScopedEffectiveWeight(doc, opts, activeMountSet)).toFixed(6)),
+      base: 1,
+      lexScore: 0,
     }));
   } else {
     nq = normalizeQuery(query, opts.lexicon ?? DEFAULT_LEXICON);
@@ -341,7 +347,8 @@ export function executeSearch(db: PalaceDb, opts: SearchOptions): SearchOutput {
   }
 
   const passed = ranked.filter((item) => passesFilters(item.doc, opts, activeMountSet));
-  const { candidates: folded, casesByPrinciple } = foldGlobalRing3Cases(db, passed, opts, limit);
+  const pruned = query ? pruneHighConfidenceTail(passed) : passed;
+  const { candidates: folded, casesByPrinciple } = foldGlobalRing3Cases(db, pruned, opts, limit);
   const filtered = folded.slice(0, limit);
   const terms = nq ? [...nq.rawTerms, ...nq.lexiconExpansions, ...expandCjkBigramTokens(query)] : [];
   const projected = filtered.map(({ doc, score }) => {

@@ -23,6 +23,20 @@ export { createFidelityGate } from './gates/fidelity-gate.js';
 export { createSnapshotGuard } from './gates/snapshot-guard.js';
 
 export {
+  PLACEHOLDER_EMAIL_DOMAIN_RE,
+  PUBLIC_PII_RULES,
+  STRONG_PREFIX_SECRET_RULES,
+  findPublicPiiMatch,
+  isReservedPublicEmail,
+  isValidCnResidentId,
+  scanPublicPiiViolations,
+  type PublicPiiMatch,
+  type PublicPiiRule,
+  type PublicPiiViolation,
+  type StrongPrefixSecretRule,
+} from './secret-pii-rules.js';
+
+export {
   DESTRUCTIVE_SHELL_PATTERNS,
   DYNAMIC_CODE_EXEC_PATTERNS,
   GOVERNANCE_BYPASS_PATTERNS,

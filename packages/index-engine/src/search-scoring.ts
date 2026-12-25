@@ -3,9 +3,9 @@ import type { PalaceDb } from './db.js';
 import {
   computeCjkRunCharCoverage,
   extractQueryCoverageUnits,
-  type QuerySegment,
 } from './cjk-tokenizer.js';
-import { getTermExpansions, type CompiledLexicon } from './lexicon.js';
+import { getDirectTermSynonyms, splitCompoundIdentifier, type CompiledLexicon } from './lexicon.js';
+import { hasStrictCoverageToken, type ScoringSegment } from './search-cutoff.js';
 import type { SearchOptions } from './search.js';
 
 export interface CandidateDoc {
@@ -84,38 +84,55 @@ export function matchesAsciiSegment(haystack: string, token: string): boolean {
   return haystack.includes(token);
 }
 
-function scoreSegmentCredit(haystack: string, seg: QuerySegment, lexicon?: CompiledLexicon): number {
-  let credit =
-    seg.kind === 'ascii'
-      ? matchesAsciiSegment(haystack, seg.value)
-        ? 1.0
-        : 0
-      : computeCjkRunCharCoverage(haystack, seg.value);
-  if (credit < 1.0 && lexicon) {
-    for (const exp of getTermExpansions(seg.value, lexicon)) {
-      if (matchesAsciiSegment(haystack, exp)) {
-        credit = Math.max(credit, 0.8);
-        break;
-      }
+function matchesCompoundSubword(haystack: string, token: string): boolean {
+  if (/^[a-z0-9]+$/i.test(token)) {
+    const escaped = token.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return new RegExp(`(?<![a-z0-9])${escaped}(?![a-z0-9])`, 'i').test(haystack);
+  }
+  return matchesAsciiSegment(haystack, token);
+}
+
+function scoreCompoundPartsCredit(
+  haystack: string,
+  parts: readonly string[],
+  lexicon?: CompiledLexicon
+): number {
+  let matchedParts = 0;
+  for (const part of parts) {
+    if (matchesCompoundSubword(haystack, part)) matchedParts += 1;
+    else if (lexicon && getDirectTermSynonyms(part, lexicon).some((s) => matchesCompoundSubword(haystack, s))) {
+      matchedParts += 1;
     }
   }
-  return credit;
+  const requiredParts = Math.max(2, Math.ceil(parts.length * 0.5));
+  return matchedParts >= requiredParts ? 0.8 * (matchedParts / parts.length) : 0;
+}
+
+function scoreSegmentCredit(haystack: string, seg: ScoringSegment, lexicon?: CompiledLexicon): number {
+  if (seg.kind === 'cjk') {
+    const cov = computeCjkRunCharCoverage(haystack, seg.value);
+    if (cov < 1.0 && lexicon && getDirectTermSynonyms(seg.value, lexicon).some((s) => matchesAsciiSegment(haystack, s))) {
+      return Math.max(cov, 0.8);
+    }
+    return cov;
+  }
+  if (matchesAsciiSegment(haystack, seg.value)) return 1.0;
+  if (lexicon && getDirectTermSynonyms(seg.value, lexicon).some((s) => matchesAsciiSegment(haystack, s))) return 0.8;
+  const parts =
+    seg.compoundParts ?? (!HYPHENATED_DIGIT_RE.test(seg.value) ? splitCompoundIdentifier(seg.value) : []);
+  return parts.length >= 2 ? scoreCompoundPartsCredit(haystack, parts, lexicon) : 0;
 }
 
 export function computeQueryCoverage(
   doc: CandidateDoc,
-  unitsOrSegments: readonly (string | QuerySegment)[],
+  unitsOrSegments: readonly (string | ScoringSegment)[],
   lexicon?: CompiledLexicon
 ): number {
   if (unitsOrSegments.length === 0) return 1;
   const haystack = `${doc.title}\n${doc.doc_id}\n${doc.summary}\n${doc.rel_path}\n${doc.tags_text}\n${doc.body}`.toLowerCase();
   let matched = 0;
   for (const item of unitsOrSegments) {
-    if (typeof item === 'string') {
-      matched += matchesAsciiSegment(haystack, item) ? 1 : 0;
-    } else {
-      matched += scoreSegmentCredit(haystack, item, lexicon);
-    }
+    matched += typeof item === 'string' ? (matchesAsciiSegment(haystack, item) ? 1 : 0) : scoreSegmentCredit(haystack, item, lexicon);
   }
   return matched / unitsOrSegments.length;
 }
@@ -123,18 +140,13 @@ export function computeQueryCoverage(
 export function passesCoverageAndFloor(
   doc: CandidateDoc,
   baseScore: number,
-  unitsOrSegments: readonly (string | QuerySegment)[],
+  unitsOrSegments: readonly (string | ScoringSegment)[],
   lexicon?: CompiledLexicon,
   rawUnitCount = unitsOrSegments.length
 ): boolean {
   if (baseScore < MIN_BASE_RELEVANCE) return false;
-  const hasHyphenatedDigit = unitsOrSegments.some((u) => {
-    const val = typeof u === 'string' ? u : u.kind === 'ascii' ? u.value : '';
-    return HYPHENATED_DIGIT_RE.test(val);
-  });
-  if (unitsOrSegments.length >= 2 || rawUnitCount >= 2 || hasHyphenatedDigit) {
-    const cov = computeQueryCoverage(doc, unitsOrSegments, lexicon);
-    if (cov < 0.5) return false;
+  if (unitsOrSegments.length >= 2 || rawUnitCount >= 2 || hasStrictCoverageToken(unitsOrSegments)) {
+    return computeQueryCoverage(doc, unitsOrSegments, lexicon) >= 0.5;
   }
   return true;
 }
@@ -264,8 +276,8 @@ export function buildCoverageUnits(query: string): string[] {
   return extractQueryCoverageUnits(query);
 }
 
-export interface FoldedRing3Result {
-  readonly candidates: { doc: CandidateDoc; score: number }[];
+export interface FoldedRing3Result<T extends { doc: CandidateDoc; score: number } = { doc: CandidateDoc; score: number }> {
+  readonly candidates: T[];
   readonly casesByPrinciple: ReadonlyMap<string, readonly string[]>;
 }
 
@@ -315,12 +327,12 @@ function queryEdgeCasesByPrinciple(
 /**
  * Fold global L1 Ring-3 case hits into linked Ring-1/2 principles as `peers.cases` (ADR-0002 D3).
  */
-export function foldGlobalRing3Cases(
+export function foldGlobalRing3Cases<T extends { doc: CandidateDoc; score: number }>(
   db: PalaceDb,
-  candidates: { doc: CandidateDoc; score: number }[],
+  candidates: T[],
   opts: SearchOptions,
   limit: number = 10
-): FoldedRing3Result {
+): FoldedRing3Result<T> {
   if (opts.level !== 'L1' || opts.repo_id || opts.rings?.includes('ring-3') || opts.types?.includes('memory')) {
     return { candidates, casesByPrinciple: new Map() };
   }
@@ -361,7 +373,7 @@ export function foldGlobalRing3Cases(
       .filter((c) => c.doc.effective_ring === 'ring-1' || c.doc.effective_ring === 'ring-2')
       .map((c) => c.doc.doc_key)
   );
-  const kept: { doc: CandidateDoc; score: number }[] = [];
+  const kept: T[] = [];
   for (const item of candidates) {
     if (kept.length >= limit) break;
     if (item.doc.effective_ring === 'ring-3') {

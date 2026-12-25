@@ -1,3 +1,5 @@
+import { STRONG_PREFIX_SECRET_RULES } from './secret-pii-rules.js';
+
 export type SecurityViolationCategory =
   | 'secret'
   | 'portability_path'
@@ -19,43 +21,7 @@ export interface SecurityViolation {
   readonly location: 'frontmatter' | 'prose' | 'code_block';
 }
 
-export const SECRET_LEAK_PATTERNS: readonly SecurityRule[] = [
-  {
-    category: 'secret',
-    pattern: new RegExp(`-----BEGIN [A-Z ]*PRIVATE${' '}KEY-----[\\s\\S]*?-----END [A-Z ]*PRIVATE${' '}KEY-----`),
-    reason: 'Hardcoded private key block detected',
-  },
-  {
-    category: 'secret',
-    pattern: new RegExp(`\\bsk${'-'}(?:proj-|ant-|svcacct-)?[a-zA-Z0-9_-]{20,}`),
-    reason: 'Hardcoded API secret token detected',
-  },
-  {
-    category: 'secret',
-    pattern: new RegExp(`\\bgh${'[pousr]'}_[a-zA-Z0-9_]{20,}`),
-    reason: 'Hardcoded GitHub token detected',
-  },
-  {
-    category: 'secret',
-    pattern: new RegExp(`\\bgithub${'_pat_'}[a-zA-Z0-9_]{20,}`),
-    reason: 'Hardcoded GitHub PAT detected',
-  },
-  {
-    category: 'secret',
-    pattern: new RegExp(`\\bAKIA${''}[0-9A-Z]{16}\\b`),
-    reason: 'Hardcoded AWS access key detected',
-  },
-  {
-    category: 'secret',
-    pattern: new RegExp(`app_?secret\\s*[:=]\\s*['"]?[A-Za-z0-9]{16,}`, 'i'),
-    reason: 'Hardcoded Feishu app secret detected',
-  },
-  {
-    category: 'secret',
-    pattern: new RegExp(`cli${'_'}[a-z0-9]{12,}['"]?\\s*[,:]\\s*['"]?[A-Za-z0-9]{20,}`),
-    reason: 'Hardcoded Feishu CLI secret detected',
-  },
-];
+export const SECRET_LEAK_PATTERNS: readonly SecurityRule[] = STRONG_PREFIX_SECRET_RULES;
 
 export const PORTABILITY_PATH_PATTERNS: readonly SecurityRule[] = [
   {

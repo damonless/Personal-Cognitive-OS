@@ -173,6 +173,18 @@ function addSynonymsFor(term: string, lexicon: CompiledLexicon, out: Set<string>
 }
 
 /**
+ * Return direct whole-term synonyms (plus canonical root expansion) without splitting compounds.
+ */
+export function getDirectTermSynonyms(term: string, lexicon: CompiledLexicon = DEFAULT_LEXICON): string[] {
+  const lower = term.trim().toLowerCase();
+  if (!lower) return [];
+  const out = new Set<string>();
+  addSynonymsFor(lower, lexicon, out);
+  out.delete(lower);
+  return [...out];
+}
+
+/**
  * Return lexicon expansions for a single query term without splitting hyphenated-digit IDs (e.g. `ring-0`).
  */
 export function getTermExpansions(term: string, lexicon: CompiledLexicon = DEFAULT_LEXICON): string[] {
