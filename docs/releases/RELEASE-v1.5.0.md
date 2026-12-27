@@ -25,6 +25,7 @@ editable: human-owned
 - **Wave 2 Commit (`EXT-005`, `EXT-006`)**: `1e6f92d` (ledger `a58a87f`) — Dual-brain async reflection brief, Ring-2 weave hints, telemetry blindspot analytics & recall-only decay audit
 - **Wave 3 & Pre-Release Hardening Commits (`EXT-004`, `EXT-007`, `DEF-039`, `SBX-P3`)**: `23cdaf8`, `698046b` — Tiered 18-rule strong-prefix secrets & public-only PII 1:1 parity, L1 search hot-path acceleration & physical-root tool deduplication, compound-identifier false-positive elimination, `pcos curate` CLI contract parity, and sandbox `PCOS_ERR_NOT_FOUND` tool suggestions
 - **Version Lockstep Commit**: `f7a6f4f` (root `package.json`, all 11 `@pcos/*` packages, `package-lock.json`, 4 Ring 1 `kits/*/kit.yaml`, and `@pcos/mcp-server` default `serverVersion: '1.5.0'` — 18 files)
+- **Docs & Governance Lockstep Commit**: `53ecb6c` (29 living architecture, PRD, UX, standards, test matrix, package, kit, and script documents synchronized to `1.5.0`)
 - **Primary Governance Anchor**: [`PLAN-0009`](../plans/PLAN-0009-cognitive-flywheel-and-recall-bench.md)
 
 ---
@@ -73,4 +74,5 @@ editable: human-owned
 | **Recall Accuracy (`EXT-003`)** | 99-doc synthetic corpus, 12 OOV zero-overlap checks (`in_lexicon H1=0.9/H5=1/MRR=0.95/NDCG=0.9659/HB=1`, `oov_holdout 1/1/1/1/1`, `unanswerable FPR=0`, `dual_path_superseded 5/5`) | **4/4 PASS** | `npm.cmd run bench` |
 | **Governance & Privacy Guards** | `check:limits` (`0 warnings, 0 blocks`), `pre-push-guard` (`473 files OK`, `48` self-test vectors), `check:commits` (`142 commits OK`), Markdown link & anchor audit (`114` files / `362` links `0` broken) | **PASS** | `check:limits`, `check:guard`, `check:commits` |
 | **Independent Red-Team Audits** | Three separate read-only `turn-reviewer` Mode A cycles across Wave 1 (3 findings closed), Wave 2 (4 findings closed), and Wave 3 (9 findings closed & re-verified) | **3/3 PASS** | [`PLAN-0009`](../plans/PLAN-0009-cognitive-flywheel-and-recall-bench.md) §5 |
-| **Remote CI Matrix** | `governance-gate`, `typecheck`, `test-matrix (ubuntu-latest)`, `test-matrix (windows-latest)`, `benchmark-gate` | **Pending Push** | Pending user push & `v1.5.0` tag sign-off |
+| **Remote CI Matrix** | `governance-gate`, `typecheck`, `test-matrix (ubuntu-latest)`, `test-matrix (windows-latest)`, `benchmark-gate` | **5/5 PASS** | Run `52112690021` |
+| **Remote CI 10,000-Doc North Star SLA** | 10,000 docs / 44,950 edges (`SLA-1 5217.47 ms`, `SLA-2 P95=0.331 ms`, `SLA-3 P50=1.101 ms / P95=1.404 ms`, `SLA-4 P50=1.18 ms / P95=2.186 ms`, `SLA-5 649t`, `SLA-6 P95=48.331 ms / 7960 chars`, `SLA-7 P95=7.313 ms / CLI=19.739 ms`, `EXT-003 4/4 PASS`) | **7/7 + 4/4 PASS** | Run `52112690021` |

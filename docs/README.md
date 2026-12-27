@@ -36,7 +36,7 @@ flowchart LR
 | **Release** | `RELEASE` | [`releases/RELEASE-v1.3.0.md`](releases/RELEASE-v1.3.0.md) | **已发布（`v1.3.0`）** | `v1.3.0` 版本验收报告：涵盖 `PLAN-0002`、`PLAN-0003`、`ADR-0001` 与 `PLAN-0004` 单仓多环及零残留实证 |
 | **Release** | `RELEASE` | [`releases/RELEASE-v1.4.0.md`](releases/RELEASE-v1.4.0.md) | **已发布（`v1.4.0`）** | `v1.4.0` 版本验收报告：涵盖 `ADR-0002`、`PLAN-0005`–`PLAN-0007` 正交四环、精炼融合管道、红队加固与万级 `SLA-3` 增量边解析实证 |
 | **Release** | `RELEASE` | [`releases/RELEASE-v1.4.1.md`](releases/RELEASE-v1.4.1.md) | **已发布（`v1.4.1`）** | `v1.4.1` 补丁发布报告：涵盖 `PLAN-0008`（`DEF-034`–`DEF-038 Part ①` + `WIKI-01`）索引同步、门禁精度与出口密钥加固实证 |
-| **Release** | `RELEASE` | [`releases/RELEASE-v1.5.0.md`](releases/RELEASE-v1.5.0.md) | **本地已闭环（`v1.5.0` · 待推送）** | `v1.5.0` 版本验收报告：涵盖 `PLAN-0009`（`EXT-003`–`EXT-007` + `DEF-039` + `SBX-P3`）认知飞轮、召回精度基准、分层密钥/PII 与 L1 热路径降延实证 |
+| **Release** | `RELEASE` | [`releases/RELEASE-v1.5.0.md`](releases/RELEASE-v1.5.0.md) | **已发布（`v1.5.0`）** | `v1.5.0` 版本验收报告：涵盖 `PLAN-0009`（`EXT-003`–`EXT-007` + `DEF-039` + `SBX-P3`）认知飞轮、召回精度基准、分层密钥/PII 与 L1 热路径降延实证 |
 
 ---
 
