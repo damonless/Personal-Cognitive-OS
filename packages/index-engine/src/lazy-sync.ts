@@ -103,6 +103,49 @@ export function computeMountMetaFingerprint(mount: ResolvedMount, mountExcluded:
   return `${mount.ring}|${mount.mode}|${mount.visibility}|${mount.root_path}|${adapterJson}|${exclusionsJson}`;
 }
 
+function probeDarwinCoalescedMarkdownFiles(
+  db: PalaceDb,
+  mount: ResolvedMount,
+  extraExcluded: readonly string[]
+): Set<string> {
+  const dirty = new Set<string>();
+  const overCap = db.sqlite
+    .prepare('SELECT 1 FROM documents WHERE mount_id = ? LIMIT 1 OFFSET 64')
+    .get(mount.id);
+  if (overCap) return dirty;
+  const existing = loadExistingDocs(db, mount.id);
+  for (const [relPath, meta] of existing.entries()) {
+    try {
+      const st = fs.statSync(path.join(mount.root_path, relPath));
+      if (Math.trunc(st.mtimeMs) !== meta.mtime_ms || st.size !== meta.size_bytes) {
+        dirty.add(relPath);
+      }
+    } catch {
+      dirty.add(relPath);
+    }
+  }
+  const hasAdapter = Boolean(mount.schema_adapter);
+  const mountExcluded = getMountExcludedPrefixes(mount, extraExcluded);
+  const dirRows = db.sqlite
+    .prepare('SELECT rel_dir, mtime_ms FROM mount_dirs WHERE mount_id = ?')
+    .all(mount.id) as { rel_dir: string; mtime_ms: number }[];
+  for (const row of dirRows) {
+    const absDir = row.rel_dir ? path.join(mount.root_path, row.rel_dir) : mount.root_path;
+    try {
+      const dst = fs.statSync(absDir);
+      if (!dst.isDirectory() || Math.trunc(dst.mtimeMs) === row.mtime_ms) continue;
+      for (const ent of fs.readdirSync(absDir, { withFileTypes: true })) {
+        if (!ent.isFile() || !ent.name.toLowerCase().endsWith('.md')) continue;
+        const rel = row.rel_dir ? `${row.rel_dir}/${ent.name}` : ent.name;
+        if (!existing.has(rel) && !isExcludedPath(rel, hasAdapter, mountExcluded)) dirty.add(rel);
+      }
+    } catch {
+      // Directory removal is handled when tracked documents inside it fail statSync above.
+    }
+  }
+  return dirty;
+}
+
 function ensureWatcherAttached(
   mount: ResolvedMount,
   watchers: Map<string, MountWatchState>,
@@ -241,10 +284,18 @@ export async function runLazySync(
         options.coldVerifiedMounts?.add(mount.id);
       }
     } else if (state?.watcher) {
-      if (state.dirtyFiles.size === 0 && state.dirtyDirs.size === 0 && !hint) continue;
+      let darwinProbed: Set<string> | null = null;
+      if (state.dirtyFiles.size === 0 && state.dirtyDirs.size === 0 && !hint) {
+        if (process.platform === 'darwin') {
+          darwinProbed = probeDarwinCoalescedMarkdownFiles(db, mount, extraExcluded);
+        }
+        if (!darwinProbed || darwinProbed.size === 0) continue;
+      }
+      const effectiveExcluded =
+        darwinProbed && darwinProbed.size > 0 ? getMountExcludedPrefixes(mount, extraExcluded) : mountExcluded;
       processedFiles = new Set<string>(state.dirtyFiles);
       processedDirs = new Set<string>(state.dirtyDirs);
-      const files = new Set<string>([...processedFiles, ...(hint?.files ?? [])]);
+      const files = new Set<string>([...processedFiles, ...(darwinProbed ?? []), ...(hint?.files ?? [])]);
       const dirs = new Set<string>([...processedDirs, ...(hint?.dirs ?? [])]);
       const existingDirs = dirs.size > 0 ? loadExistingDirs(db, mount.id) : undefined;
       plan = buildDirtyDiffPlan(
@@ -252,10 +303,13 @@ export async function runLazySync(
         loadExistingDocsForDirs(db, mount.id, files, dirs),
         files,
         dirs,
-        mountExcluded,
+        effectiveExcluded,
         hint?.files,
         existingDirs
       );
+      if (darwinProbed && darwinProbed.size > 0 && hasMountPlanChanges(plan, false)) {
+        fingerprint = fingerprint ?? computeMountMetaFingerprint(mount, effectiveExcluded);
+      }
     } else {
       coldMounts.push(mount);
       continue;
