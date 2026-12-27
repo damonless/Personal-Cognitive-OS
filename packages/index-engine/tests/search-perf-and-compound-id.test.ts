@@ -420,3 +420,63 @@ describe('DEF-039: compound identifier single-subword false-positive elimination
     }
   });
 });
+
+describe('BUG-002: physical micro-tool deduplication across mount-qualified and bare aliases', () => {
+  it('deduplicates bare and qualified aliases sharing the same rootDir (without mount_id) into 1 slot while keeping distinct rootDirs separate', () => {
+    const rootA = mkTmp('pcos-tool-phys-a-');
+    const rootB = mkTmp('pcos-tool-phys-b-');
+    const rootOther1 = mkTmp('pcos-tool-other-1-');
+    const rootOther2 = mkTmp('pcos-tool-other-2-');
+
+    // 1. Same rootDir, no mount_id: whether bare or qualified comes first, occupies 1 slot and prefers qualified/higher-score hit
+    const qualifiedEntry = {
+      tool_id: 'pack-a/analog-calc',
+      description: 'Analog filter impedance calculator',
+      rootDir: rootA,
+    };
+    const bareEntry = {
+      tool_id: 'analog-calc',
+      description: 'Analog filter impedance calculator',
+      rootDir: rootA,
+    };
+    const filler1 = { tool_id: 'pack-c/filter-plot', description: 'Analog filter bode plot', rootDir: rootOther1 };
+    const filler2 = { tool_id: 'pack-d/filter-sim', description: 'Analog filter step response', rootDir: rootOther2 };
+
+    for (const ordered of [
+      [qualifiedEntry, bareEntry, filler1, filler2],
+      [bareEntry, qualifiedEntry, filler1, filler2],
+    ]) {
+      const hits = recommendToolsForQuery('analog filter', ordered, [], 3);
+      assert.equal(hits.length, 3, 'duplicate alias must not consume a second slot');
+      assert.equal(
+        hits.filter((h) => h.tool_id.endsWith('analog-calc')).length,
+        1,
+        'same physical tool must occupy at most 1 slot'
+      );
+      assert.equal(hits[0]?.tool_id, 'pack-a/analog-calc', 'must prefer mount-qualified ID on tie or higher score');
+    }
+
+    // 2. Bare alias appears first and misses mount token in query -> qualified entry still wins and is not dropped
+    const mountQueryHits = recommendToolsForQuery('pack-a impedance', [bareEntry, qualifiedEntry], [], 3);
+    assert.deepEqual(
+      mountQueryHits.map((h) => h.tool_id),
+      ['pack-a/analog-calc']
+    );
+
+    // 3. Different rootDirs with identical bare name ('calc') remain independent physical tools
+    const distinctHits = recommendToolsForQuery(
+      'voltage calc',
+      [
+        { tool_id: 'pack-a/calc', description: 'Voltage divider calc for pack A', rootDir: rootA },
+        { tool_id: 'calc', description: 'Voltage divider calc for pack A', rootDir: rootA },
+        { tool_id: 'pack-b/calc', description: 'Voltage divider calc for pack B', rootDir: rootB },
+      ],
+      [],
+      3
+    );
+    assert.deepEqual(
+      distinctHits.map((h) => h.tool_id),
+      ['pack-a/calc', 'pack-b/calc']
+    );
+  });
+});

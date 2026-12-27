@@ -232,6 +232,22 @@ function scoreSingleTool(
   };
 }
 
+function buildPhysicalToolKey(tool: ToolRecommendationSource): string {
+  const slashIdx = tool.tool_id.indexOf('/');
+  const bare = slashIdx >= 0 ? tool.tool_id.slice(slashIdx + 1) : tool.tool_id;
+  if (tool.rootDir) return `${path.resolve(tool.rootDir)}::${bare}`;
+  return tool.mount_id ? `${tool.mount_id}/${bare}` : tool.tool_id;
+}
+
+function isBetterToolHit(candidate: RecommendedTool, incumbent: RecommendedTool): boolean {
+  if (candidate.score !== incumbent.score) return candidate.score > incumbent.score;
+  const candQualified = candidate.tool_id.includes('/');
+  const incQualified = incumbent.tool_id.includes('/');
+  if (candQualified !== incQualified) return candQualified;
+  if (Boolean(candidate.mount_id) !== Boolean(incumbent.mount_id)) return Boolean(candidate.mount_id);
+  return candidate.tool_id.localeCompare(incumbent.tool_id) < 0;
+}
+
 /**
  * Score registered micro-tools against query terms and top search hit metadata (title/tags/id).
  */
@@ -249,17 +265,18 @@ export function recommendToolsForQuery(
   const hintTokens = new Set(expandCjkBigramTokens(hitHints.join(' ')));
   const ttlMs = options.cacheTtlMs ?? DEFAULT_TOOL_CACHE_TTL_MS;
   const nowMs = options.nowMs ?? Date.now();
-  const seenBare = new Set<string>();
-  const scored: RecommendedTool[] = [];
+  const bestByKey = new Map<string, RecommendedTool>();
 
   for (const tool of tools) {
-    const bare = tool.tool_id.includes('/') ? tool.tool_id.slice(tool.tool_id.indexOf('/') + 1) : tool.tool_id;
-    const dedupKey = tool.mount_id ? `${tool.mount_id}/${bare}` : tool.tool_id;
-    if (seenBare.has(dedupKey)) continue;
-    seenBare.add(dedupKey);
     const hit = scoreSingleTool(tool, qTokens, hintTokens, ttlMs, nowMs);
-    if (hit) scored.push(hit);
+    if (!hit) continue;
+    const dedupKey = buildPhysicalToolKey(tool);
+    const prev = bestByKey.get(dedupKey);
+    if (!prev || isBetterToolHit(hit, prev)) {
+      bestByKey.set(dedupKey, hit);
+    }
   }
-  scored.sort((a, b) => b.score - a.score || a.tool_id.localeCompare(b.tool_id));
-  return scored.slice(0, maxResults);
+  return [...bestByKey.values()]
+    .sort((a, b) => b.score - a.score || a.tool_id.localeCompare(b.tool_id))
+    .slice(0, maxResults);
 }
