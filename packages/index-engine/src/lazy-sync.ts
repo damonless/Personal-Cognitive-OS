@@ -284,15 +284,13 @@ export async function runLazySync(
         options.coldVerifiedMounts?.add(mount.id);
       }
     } else if (state?.watcher) {
-      let darwinProbed: Set<string> | null = null;
-      if (state.dirtyFiles.size === 0 && state.dirtyDirs.size === 0 && !hint) {
-        if (process.platform === 'darwin') {
-          darwinProbed = probeDarwinCoalescedMarkdownFiles(db, mount, extraExcluded);
-        }
-        if (!darwinProbed || darwinProbed.size === 0) continue;
-      }
-      const effectiveExcluded =
-        darwinProbed && darwinProbed.size > 0 ? getMountExcludedPrefixes(mount, extraExcluded) : mountExcluded;
+      const darwinProbed =
+        process.platform === 'darwin'
+          ? probeDarwinCoalescedMarkdownFiles(db, mount, extraExcluded)
+          : null;
+      const hasDarwinHits = Boolean(darwinProbed && darwinProbed.size > 0);
+      if (state.dirtyFiles.size === 0 && state.dirtyDirs.size === 0 && !hasDarwinHits && !hint) continue;
+      const effectiveExcluded = hasDarwinHits ? getMountExcludedPrefixes(mount, extraExcluded) : mountExcluded;
       processedFiles = new Set<string>(state.dirtyFiles);
       processedDirs = new Set<string>(state.dirtyDirs);
       const files = new Set<string>([...processedFiles, ...(darwinProbed ?? []), ...(hint?.files ?? [])]);
@@ -307,7 +305,7 @@ export async function runLazySync(
         hint?.files,
         existingDirs
       );
-      if (darwinProbed && darwinProbed.size > 0 && hasMountPlanChanges(plan, false)) {
+      if (hasDarwinHits && hasMountPlanChanges(plan, false)) {
         fingerprint = fingerprint ?? computeMountMetaFingerprint(mount, effectiveExcluded);
       }
     } else {
