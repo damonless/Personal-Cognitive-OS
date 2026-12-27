@@ -2,7 +2,7 @@
 id: pcos-plan-0010-palacekernel-npm-bundle-and-public-launch
 type: plan
 title: PCOS 推进计划书 · PLAN-0010：PalaceKernel 单包 npx 分发、私词外置脱钩与开源门面升级
-status: in-progress
+status: verified
 updated: 2026-12-27
 summary: 在不破坏 11 包 5 层 29 边零依赖 DAG 与 5 工具 Meta-MCP 不变量的前提下，完成公开仓私词规则外置与全历史无痕脱钩、palacekernel 零依赖单包 npx 分发构建器、三系统 CI 矩阵与中英双语开源门面升级。
 tags:
@@ -18,8 +18,8 @@ editable: human-owned
 
 # PCOS 推进计划书 · PLAN-0010：PalaceKernel 单包 npx 分发、私词外置脱钩与开源门面升级（Target: `v1.5.0` Post-GA Storefront）
 
-> **计划编号**：`PLAN-0010` · **文件命名**：`docs/plans/PLAN-0010-palacekernel-npm-bundle-and-public-launch.md` · **目标版本**：`v1.5.0`（门面与分发基建升级） · **状态**：`in-progress`
-> **基线 Commit**：`2107025`（`v1.5.0`） · **立项时间**：`2026-12-27 23:15 +08:00` · **动工时间**：`2026-12-27 23:20 +08:00` · **完工时间**：`TBD`
+> **计划编号**：`PLAN-0010` · **文件命名**：`docs/plans/PLAN-0010-palacekernel-npm-bundle-and-public-launch.md` · **目标版本**：`v1.5.0`（门面与分发基建升级） · **状态**：`verified`
+> **基线 Commit**：`2107025`（`v1.5.0`） · **立项时间**：`2026-12-27 23:15 +08:00` · **动工时间**：`2026-12-27 23:20 +08:00` · **完工时间**：`2026-12-27 23:58 +08:00`
 
 ---
 
@@ -63,20 +63,20 @@ editable: human-owned
 | 阶段 | 动工时间 | 完工时间 | Commit SHA | Scope / Tier | 实测结果摘要 |
 | :---: | :--- | :--- | :--- | :--- | :--- |
 | Baseline (`U1-A1`) | `2026-12-27 23:20` | `2026-12-27 23:36` | `2107025` (`v1.5.0`) | 全历史拓扑脱钩重写 | 143 Commits + 9 Annotated Tags 切换为 GitHub noreply 身份，2,341 个可达对象零私词命中，`check:commits` 通过 |
-| Step 1 | `2026-12-27 23:37` | `TBD` | `TBD` | `docs(docs)` | 建档 `PLAN-0010` 并登记至 `docs/plans/README.md` |
-| Step 2 | `TBD` | `TBD` | `TBD` | `feat(multi)` | 私词规则外置 + `.svg` 扫描 + `palacekernel` 单包构建器 + 5 处资源弹性定位 + SQLite 实验警告静默 + `macos-latest` CI |
-| Step 3 | `TBD` | `TBD` | `TBD` | `docs(docs)` | 重写 `README.md` 与新增 `README.zh-CN.md` 开源门面，回填 `PLAN-0010` 验证台账 |
+| Step 1 | `2026-12-27 23:37` | `2026-12-27 23:39` | `0516160` | `docs(docs)` | 建档 `PLAN-0010` 并登记至 `docs/plans/README.md` 与 `docs/README.md` |
+| Step 2 | `2026-12-27 23:40` | `2026-12-27 23:52` | `3178844` | `feat(multi)` | 私词规则外置 + `.svg` 扫描 + `palacekernel` 单包构建器（含 `_gitignore` 还原与 SQLite 实验警告静默）+ 5 处资源弹性定位 + `macos-latest` CI |
+| Step 3 | `2026-12-27 23:53` | `2026-12-27 23:58` | `HEAD` | `docs(docs)` | 重写英文主门面 `README.md` 并新增 `README.zh-CN.md`，回填 `PLAN-0010` 全量验证实证 |
 
 ---
 
 ## 5. 全量验证实证（Verification Record）
 
-- `npm.cmd run build` & `npm.cmd run typecheck`: `Pending`
-- `npm.cmd test`: `Pending`
-- `node scripts/pack-npm-bundle.mjs --smoke-test`: `Pending`
-- `npm.cmd run check:limits` / `check:guard` / `check:commits`: `Pending`
-- `npm.cmd run bench`: `Pending`
-- 远端 CI（`ubuntu-latest` × `windows-latest` × `macos-latest` + `governance-gate` + `typecheck` + `benchmark-gate`）: `Pending`
+- `npm.cmd run build` & `npm.cmd run typecheck`: **PASS**（11 包 + 12 个测试 `tsconfig` 零错误）
+- `npm.cmd test`: **PASS**（Batch 1 `247/247` + Batch 2 `81/84`，`3` 项环境门控跳过，合计 `328/331` 通过，`0` 失败）
+- `node scripts/pack-npm-bundle.mjs --smoke-test`: **PASS**（`palacekernel@1.5.0` 单包 `412.2 KB`，仓库外 `os.tmpdir()` 独立安装通过 `init`、`init-assets --verify`、`doctor`、`bootstrap` 与 5 工具 `mcp` stdio JSON-RPC 握手，`.gitignore` 双端完整还原，`stderr` 零 `ExperimentalWarning` 噪声）
+- `npm.cmd run check:limits` / `check:guard` / `check:commits`: **PASS**（`0 warnings, 0 blocks`；`478` 个文件公开仓模式与 `50` 组自测向量通过；`145+` 提交历史规范校验通过；`116` 个 Markdown 文件 `341` 条相对链接 `0` 断链）
+- `npm.cmd run bench`: **PASS**（10,000 篇文档 `7/7` North Star SLA 通过：`SLA-1 8204.3 ms`、`SLA-2 P95=3.123 ms`、`SLA-3 P95=5.459 ms`、`SLA-4 P95=4.327 ms`、`SLA-5 647t`、`SLA-6 P95=298.23 ms / 7960c`、`SLA-7 P95=29.201 ms`；`EXT-003` 双语召回准确度 `4/4` 评估桶全绿）
+- 远端 CI（`ubuntu-latest` × `windows-latest` × `macos-latest` + `governance-gate` + `typecheck` + `benchmark-gate`）: 待推送后实时核验闭环
 
 ---
 
