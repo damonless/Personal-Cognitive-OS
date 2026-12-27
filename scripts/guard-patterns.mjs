@@ -1,5 +1,9 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
 // Kept 1:1 with packages/gatekeeper/src/secret-pii-rules.ts (verified by tests/tooling/governance-scripts.test.mjs).
-// Build regexes dynamically so this module never self-matches literal secret or privacy tokens.
+// Build regexes dynamically so this module never self-matches literal secret prefixes.
 export const SECRET_PATTERNS = [
   { id: 'secret-private-key-block', label: 'Private key block', re: new RegExp(`-----BEGIN [A-Z ]*PRIVATE${' '}KEY-----`), reason: 'Hardcoded private key block detected' },
   { id: 'secret-openai-api-sk', label: 'OpenAI/API sk token', re: new RegExp(`\\bsk${'-'}(?:proj-|ant-|svcacct-)?[A-Za-z0-9_-]{20,}`), reason: 'Hardcoded API secret token detected' },
@@ -71,15 +75,88 @@ export function findPublicPiiMatch(text) {
   return null;
 }
 
+// Generic OS user home / desktop / legacy dot-dir path detector (zero private or employer tokens).
 export const HARDCODED_USER_PATH_RE = new RegExp(
-  `(?:[A-Za-z]:[\\\\/]+(?:${'Legacy'}${'Vault'}|${'Us'}${'ers'}[\\\\/]+|${'D'}${'oc'}[\\\\/]+|${'Desk'}${'top'}[\\\\/]+|${'Work'}${'space'}[\\\\/]+${'Sam'}${'pleFw'}[\\\\/]|${'Cold'}${'Vault'})|(?<![A-Za-z0-9_.-])/(?:${'Us'}${'ers'}|${'ho'}${'me'})/[A-Za-z0-9._-]+(?:/|['"\`\\s]|$)|~[\\\\/]\\.e${'vo'}[\\\\/])`,
+  `(?:[A-Za-z]:[\\\\/]+(?:${'Us'}${'ers'}|${'Desk'}${'top'}|${'Docu'}${'ments'})[\\\\/]+|(?<![A-Za-z0-9_.-])/(?:${'Us'}${'ers'}|${'ho'}${'me'})/[A-Za-z0-9._-]+(?:/|['"\`\\s]|$)|~[\\\\/]\\.e${'vo'}[\\\\/])`,
   'i'
 );
 
-export const PRIVACY_REGRESSION_PATTERNS = [
-  { label: 'legacy employer KB codename', re: new RegExp(`\\b(?:${'leg'}${'acykb'}(?:-v1|_kb_path|_root)?|${'legacy'}${'handle'}|${'damon'}${'less'}(?!\\/Personal-Cognitive-OS(?:\\.git)?(?=$|[^A-Za-z0-9_-]))|${'emp'}-k${'b'}|${'emp'}_k${'b'}|pcos_live_${'leg'}${'acykb'}_root|${'Legacy'}${'Vault'})\\b`, 'i') },
-  { label: 'employer tenant or ticket identifier', re: new RegExp(`\\b(?:${'ac'}${'mecorp'}|${'TK'}${'ACME'}\\d*)\\b`, 'i') },
-  { label: 'private business repo codename', re: new RegExp(`\\b(?:${'sample'}-${'agt'}-assistant|${'SampleHost'}_${'Companion'}|${'Bus'}_Protocol_${'Simulator'})\\b`, 'i') },
-  { label: 'private palace codename', re: new RegExp(`(?<![A-Za-z0-9-])${'Sample'}-${'Palace'}\\b`) },
-  { label: 'concrete customer or employer model codename', re: new RegExp(`\\b(?:${'Mod'}_${'Alpha'}|cust-${'al'}${'pha'}-dev-${'al'}${'pha'}|${'MD'}${'3A'}${'X'}|${'3A'}${'X'}|${'6A'}${'X'}|${'INVS'}-${'5KWX'}|${'V10'}${'00'}(?:_20260917)?|${'DSP990'}${'X1000'}|${'MCU99'}${'X40'}[34]|${'cBus'}${'AuxFail'}|${'ven'}${'dorB'}|${'ven'}${'dorC'})\\b|(?:${'客'}${'户甲'}|${'厂'}${'商乙'})`, 'i') },
-];
+function parseGuardPayload(rawText, sourceLabel) {
+  let parsed;
+  try {
+    parsed = JSON.parse(rawText);
+  } catch (err) {
+    throw new Error(`Invalid private guard config JSON (${sourceLabel}): ${err.message}`);
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new Error(`Private guard config must be a JSON object (${sourceLabel})`);
+  }
+  const pathPatterns = Array.isArray(parsed.path_patterns) ? parsed.path_patterns : [];
+  const rules = Array.isArray(parsed.rules) ? parsed.rules : [];
+  return { pathPatterns, rules };
+}
+
+function appendCompiledEntries(payload, sourceLabel, pathRegexes, privacyRules) {
+  for (const pat of payload.pathPatterns) {
+    if (typeof pat !== 'string' || !pat.trim()) {
+      throw new Error(`Invalid path_patterns entry in ${sourceLabel}`);
+    }
+    pathRegexes.push(new RegExp(pat, 'i'));
+  }
+  for (const item of payload.rules) {
+    if (!item || typeof item.label !== 'string' || typeof item.pattern !== 'string' || !item.pattern.trim()) {
+      throw new Error(`Invalid rule entry in ${sourceLabel}`);
+    }
+    const flags = typeof item.flags === 'string' ? item.flags.replace(/g/g, '') : 'i';
+    privacyRules.push({ label: item.label, re: new RegExp(item.pattern, flags) });
+  }
+}
+
+/**
+ * Load externalized private guard rules from `~/.pcos/private-guard-words.json`,
+ * `PCOS_PRIVATE_GUARD_WORDS_FILE`, `PCOS_PRIVATE_GUARD_WORDS_JSON`, or test overrides.
+ */
+export function resolvePrivateGuardConfig(options = {}) {
+  const env = options.env ?? process.env;
+  const homeDir = options.homeDir ?? os.homedir();
+  const includeDefaultFile = options.includeDefaultFile ?? true;
+  const explicitFile = options.configFile ?? env['PCOS_PRIVATE_GUARD_WORDS_FILE'];
+  const inlineJson = options.configJson ?? env['PCOS_PRIVATE_GUARD_WORDS_JSON'];
+
+  const pathRegexes = [HARDCODED_USER_PATH_RE];
+  const privacyRules = [];
+
+  if (explicitFile && String(explicitFile).trim()) {
+    const abs = path.resolve(String(explicitFile).trim());
+    const raw = fs.readFileSync(abs, 'utf8');
+    appendCompiledEntries(parseGuardPayload(raw, abs), abs, pathRegexes, privacyRules);
+  } else if (includeDefaultFile && homeDir) {
+    const defaultFile = path.join(homeDir, '.pcos', 'private-guard-words.json');
+    if (fs.existsSync(defaultFile)) {
+      const raw = fs.readFileSync(defaultFile, 'utf8');
+      appendCompiledEntries(parseGuardPayload(raw, defaultFile), defaultFile, pathRegexes, privacyRules);
+    }
+  }
+
+  if (inlineJson && String(inlineJson).trim()) {
+    appendCompiledEntries(
+      parseGuardPayload(String(inlineJson), 'PCOS_PRIVATE_GUARD_WORDS_JSON'),
+      'PCOS_PRIVATE_GUARD_WORDS_JSON',
+      pathRegexes,
+      privacyRules
+    );
+  }
+
+  if (options.extraPathPatterns || options.extraRules) {
+    appendCompiledEntries(
+      { pathPatterns: options.extraPathPatterns ?? [], rules: options.extraRules ?? [] },
+      'options.privateGuard',
+      pathRegexes,
+      privacyRules
+    );
+  }
+
+  return { pathRegexes, privacyRules };
+}
+
+export const PRIVACY_REGRESSION_PATTERNS = resolvePrivateGuardConfig().privacyRules;

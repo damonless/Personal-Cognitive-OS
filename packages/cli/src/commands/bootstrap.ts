@@ -9,13 +9,24 @@ import { getBoolFlag, getListFlag, getStringFlag, resolvePalaceRoot, type Parsed
 import { CLI_EXIT_CODES, type CliCommandOutcome } from '../output.js';
 
 function resolveKitDir(kitId: string, explicitRoot?: string): string {
-  const candidates = [
+  const candidates: string[] = [
     ...(explicitRoot ? [path.resolve(explicitRoot, kitId), path.resolve(explicitRoot)] : []),
-    fileURLToPath(new URL(`../../../../kits/${kitId}`, import.meta.url)),
   ];
-  for (const dir of candidates) {
-    if (fs.existsSync(dir) && fs.statSync(dir).isDirectory()) {
-      return dir;
+  const envRoot = process.env['PCOS_PACKAGE_ROOT'];
+  if (envRoot && envRoot.trim()) {
+    candidates.push(path.resolve(envRoot.trim(), 'kits', kitId));
+  }
+  let dir = path.dirname(fileURLToPath(import.meta.url));
+  for (let depth = 0; depth <= 6; depth += 1) {
+    candidates.push(path.join(dir, 'kits', kitId));
+    const parent = path.dirname(dir);
+    if (parent === dir) break;
+    dir = parent;
+  }
+  candidates.push(fileURLToPath(new URL(`../../../../kits/${kitId}`, import.meta.url)));
+  for (const candidate of candidates) {
+    if (fs.existsSync(candidate) && fs.statSync(candidate).isDirectory()) {
+      return candidate;
     }
   }
   throw new PcosError('PCOS_ERR_NOT_FOUND', `Ring 1 kit directory not found for "${kitId}"`);

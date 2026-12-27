@@ -173,19 +173,46 @@ test('pre-push-guard validates integrations and enforces zero real assets in ass
   });
 });
 
-test('pre-push-guard blocks hardcoded paths and privacy codenames across docs/ and palace-template/', () => {
+test('pre-push-guard blocks hardcoded paths, .svg text leaks, and externalized private guard rules', () => {
   withTempRoot((tmp) => {
+    const guardCfgPath = path.join(tmp, 'private-guard-words.json');
+    fs.writeFileSync(
+      guardCfgPath,
+      JSON.stringify(
+        {
+          schema_version: 1,
+          path_patterns: ['[A-Za-z]:[\\\\/]+SyntheticPrivateVault'],
+          rules: [
+            { label: 'synthetic kb codename', pattern: '\\b(?:synthetic-kb-v1|emp-internal-kb)\\b', flags: 'i' },
+            { label: 'synthetic tenant ticket', pattern: '\\b(?:acmecorp|TK_ACME\\d*)\\b', flags: 'i' },
+            { label: 'synthetic private repo', pattern: '\\b(?:sample-agt-assistant|Sample-Palace)\\b', flags: '' },
+            { label: 'synthetic product model', pattern: '\\b(?:DSP990X1000|MCU99X404|Mod_Alpha)\\b', flags: 'i' },
+          ],
+        },
+        null,
+        2
+      ),
+      'utf8'
+    );
+    const guardOpts = {
+      privateGuard: {
+        includeDefaultFile: false,
+        env: { PCOS_PRIVATE_GUARD_WORDS_FILE: guardCfgPath },
+      },
+    };
+
     const pathTargets = [
       ['docs/guide.md', `root: ${'C:\\Us' + 'ers\\alice\\palace'}\n`],
-      ['palace-template/80-Domains/README.md', `path: ${'C:/Us' + 'ers/alice' + '/notes'}\n`],
+      ['palace-template/80-Domains/README.md', 'path: E:/SyntheticPrivateVault/notes\n'],
       ['README.md', `legacy: ${'~/' + '.e' + 'vo/global'}\n`],
       ['kits/README.md', `src: ${'/' + 'Us' + 'ers/alice/work'}\n`],
       ['benchmarks/bench.mjs', `export const dir = '${'C:\\Us' + 'ers\\alice' + '\\fw'}';\n`],
       ['.gitmessage', `# example ${'C:/Desk' + 'top/secret'}\n`],
+      ['docs/arch.svg', `<svg xmlns="http://www.w3.org/2000/svg"><text>${'/ho' + 'me/alice/secret'}</text></svg>\n`],
     ];
     for (const [rel, body] of pathTargets) {
       const abs = writeFile(tmp, rel, body);
-      const errs = validateFiles([{ rel, abs }]);
+      const errs = validateFiles([{ rel, abs }], guardOpts);
       assert.equal(
         errs.some((e) => e.includes('Hardcoded user/employer path')),
         true,
@@ -194,20 +221,18 @@ test('pre-push-guard blocks hardcoded paths and privacy codenames across docs/ a
     }
 
     const privacyContentTargets = [
-      ['docs/notes.md', `codename: ${'leg' + 'acykb'}-v1\n`],
-      ['docs/notes.md', `tenant: ${'ac' + 'mecorp'} ${'TK' + 'ACME002'}\n`],
-      ['docs/notes.md', `repo: ${'sample'}-${'agt'}-assistant\n`],
-      ['docs/notes.md', `palace: ${'Sample'}-${'Palace'}\n`],
-      ['palace-template/palace.yaml', `chip: ${'DSP990' + 'X1000'}\n`],
-      ['palace-template/palace.yaml', `board: ${'MCU99' + 'X404'}\n`],
-      ['palace-template/palace.yaml', `model: ${'Mod' + '_' + 'Alpha'}\n`],
-      ['docs/notes.md', `owner: ${'damon' + 'less'}\n`],
-      ['docs/notes.md', `repo: https://github.com/${'damon' + 'less'}/other-repo\n`],
-      ['docs/notes.md', `repo: https://github.com/${'damon' + 'less'}/Personal-Cognitive-OS-private\n`],
+      ['docs/notes.md', 'codename: synthetic-kb-v1\n'],
+      ['docs/notes.md', 'tenant: acmecorp TK_ACME002\n'],
+      ['docs/notes.md', 'repo: sample-agt-assistant\n'],
+      ['docs/notes.md', 'palace: Sample-Palace\n'],
+      ['palace-template/palace.yaml', 'chip: DSP990X1000\n'],
+      ['palace-template/palace.yaml', 'board: MCU99X404\n'],
+      ['palace-template/palace.yaml', 'model: Mod_Alpha\n'],
+      ['docs/badge.svg', '<svg><text>Mod_Alpha</text></svg>\n'],
     ];
     for (const [rel, body] of privacyContentTargets) {
       const abs = writeFile(tmp, rel, body);
-      const errs = validateFiles([{ rel, abs }]);
+      const errs = validateFiles([{ rel, abs }], guardOpts);
       assert.equal(
         errs.some((e) => e.includes('Privacy regression (')),
         true,
@@ -215,11 +240,40 @@ test('pre-push-guard blocks hardcoded paths and privacy codenames across docs/ a
       );
     }
 
-    const sensRel = `docs/${'leg' + 'acykb'}-archive.md`;
+    const sensRel = 'docs/synthetic-kb-v1-archive.md';
     const sensAbs = writeFile(tmp, sensRel, '# Clean body\n');
     assert.equal(
-      validateFiles([{ rel: sensRel, abs: sensAbs }]).some((e) => e.includes('Privacy regression in filename')),
+      validateFiles([{ rel: sensRel, abs: sensAbs }], guardOpts).some((e) => e.includes('Privacy regression in filename')),
       true
+    );
+
+    // Inline PCOS_PRIVATE_GUARD_WORDS_JSON & ~/.pcos/private-guard-words.json homeDir resolution + fail-closed invalid JSON
+    const fakeHome = path.join(tmp, 'fake-home');
+    writeFile(
+      fakeHome,
+      '.pcos/private-guard-words.json',
+      JSON.stringify({ rules: [{ label: 'home-rule', pattern: '\\bHOME_SECRET_WORD\\b', flags: '' }] })
+    );
+    const homeTarget = writeFile(tmp, 'docs/home-check.md', 'hit HOME_SECRET_WORD and ENV_SECRET_WORD\n');
+    const mergedErrs = validateFiles([{ rel: 'docs/home-check.md', abs: homeTarget }], {
+      privateGuard: {
+        homeDir: fakeHome,
+        env: {
+          PCOS_PRIVATE_GUARD_WORDS_JSON: JSON.stringify({
+            rules: [{ label: 'env-rule', pattern: '\\bENV_SECRET_WORD\\b', flags: '' }],
+          }),
+        },
+      },
+    });
+    assert.equal(mergedErrs.some((e) => e.includes('home-rule')), true);
+    assert.equal(mergedErrs.some((e) => e.includes('env-rule')), true);
+
+    assert.throws(
+      () =>
+        validateFiles([{ rel: 'docs/home-check.md', abs: homeTarget }], {
+          privateGuard: { includeDefaultFile: false, env: { PCOS_PRIVATE_GUARD_WORDS_JSON: '{bad-json' } },
+        }),
+      /Invalid private guard config JSON/
     );
 
     const cleanEntries = [
@@ -240,7 +294,7 @@ test('pre-push-guard blocks hardcoded paths and privacy codenames across docs/ a
         abs: writeFile(
           tmp,
           'README.md',
-          `![CI](https://github.com/${'damon' + 'less'}/Personal-Cognitive-OS/actions/workflows/ci.yml/badge.svg)\n`
+          '![CI](https://github.com/damonless/Personal-Cognitive-OS/actions/workflows/ci.yml/badge.svg)\nMaintained by damonless.\n'
         ),
       },
       {
@@ -248,11 +302,15 @@ test('pre-push-guard blocks hardcoded paths and privacy codenames across docs/ a
         abs: writeFile(
           tmp,
           'package.json',
-          `{"repository":{"url":"https://github.com/${'damon' + 'less'}/Personal-Cognitive-OS.git"}}\n`
+          '{"repository":{"url":"https://github.com/damonless/Personal-Cognitive-OS.git"}}\n'
         ),
       },
+      {
+        rel: 'docs/clean.svg',
+        abs: writeFile(tmp, 'docs/clean.svg', '<svg xmlns="http://www.w3.org/2000/svg"><text>PalaceKernel</text></svg>\n'),
+      },
     ];
-    assert.deepEqual(validateFiles(cleanEntries), []);
+    assert.deepEqual(validateFiles(cleanEntries, guardOpts), []);
   });
 });
 
@@ -265,8 +323,8 @@ test('pre-push-guard distinguishes public-repo vs external private-palace mode f
     assert.equal(detectPublicRepoMode(palaceDir), false);
     assert.equal(detectPublicRepoMode(palaceDir, true), true);
 
-    const personalNote = writeFile(palaceDir, `70-Projects/${'leg' + 'acykb'}/note.md`, `path: ${'C:/Us' + 'ers/alice/docs'}\n`);
-    assert.deepEqual(validateFiles([{ rel: `70-Projects/${'leg' + 'acykb'}/note.md`, abs: personalNote }], { publicRepo: false }), []);
+    const personalNote = writeFile(palaceDir, '70-Projects/acme-proj/note.md', `path: ${'C:/Us' + 'ers/alice/docs'}\n`);
+    assert.deepEqual(validateFiles([{ rel: '70-Projects/acme-proj/note.md', abs: personalNote }], { publicRepo: false }), []);
 
     const secretNote = writeFile(palaceDir, '10-Self/leak.md', `tok = '${'gho'}_1234567890abcdefghij1234'\n`);
     const dbFile = writeFile(palaceDir, '.pcos/palace.db', 'sqlite');

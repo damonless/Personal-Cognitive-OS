@@ -78,15 +78,23 @@ test('All S16 kit assets pass Core 6 frontmatter, GatePipeline (Gate 1.5), and z
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'pcos-s16-gate-'));
   const telemetry = TelemetryDb.open(tmp);
   const pipeline = GatePipeline.createDefault({ telemetryDb: telemetry });
-  const forbiddenTokens = [`${'Leg'}acyKB`, `${'客'}户甲`, `${'Mod'}_Alpha`, 'STM32', 'TMS320', `${'3A'}X`, `C:${'\\'}Users${'\\alice'}`];
+  const { validateFiles } = (await import(
+    pathToFileURL(path.join(REPO_ROOT, 'scripts', 'pre-push-guard.mjs')).href
+  )) as { validateFiles: (entries: readonly { rel: string; abs: string }[]) => string[] };
+  const concreteChipVendorTokens = ['STM32', 'TMS320'];
 
   try {
     for (const kitId of KIT_IDS) {
       const { kitDir, manifest } = loadKitManifest(kitId);
-      for (const file of walkAllFiles(kitDir)) {
+      const kitFiles = walkAllFiles(kitDir);
+      const guardErrors = validateFiles(
+        kitFiles.map((abs) => ({ rel: path.relative(REPO_ROOT, abs).replace(/\\/g, '/'), abs }))
+      );
+      assert.deepEqual(guardErrors, [], `Kit ${kitId} failed pre-push-guard scan: ${guardErrors.join('; ')}`);
+      for (const file of kitFiles) {
         const text = fs.readFileSync(file, 'utf8');
-        for (const token of forbiddenTokens) {
-          assert.equal(text.includes(token), false, `Forbidden employer/model token "${token}" in ${file}`);
+        for (const token of concreteChipVendorTokens) {
+          assert.equal(text.includes(token), false, `Forbidden chip vendor family "${token}" in ${file}`);
         }
       }
       const docEntries = [

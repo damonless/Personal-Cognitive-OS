@@ -54,7 +54,24 @@ export interface McpRuntimeContext {
   close(): void;
 }
 
+function hasBuiltInKitManifest(dir: string): boolean {
+  return fs.existsSync(path.join(dir, 'software-engineering', 'kit.yaml'));
+}
+
 function resolveBuiltInKitsRoot(): string {
+  const envRoot = process.env['PCOS_PACKAGE_ROOT'];
+  if (envRoot && envRoot.trim()) {
+    const envDir = path.resolve(envRoot.trim(), 'kits');
+    if (hasBuiltInKitManifest(envDir)) return envDir;
+  }
+  let dir = path.dirname(fileURLToPath(import.meta.url));
+  for (let depth = 0; depth <= 6; depth += 1) {
+    const candidate = path.join(dir, 'kits');
+    if (hasBuiltInKitManifest(candidate)) return candidate;
+    const parent = path.dirname(dir);
+    if (parent === dir) break;
+    dir = parent;
+  }
   return fileURLToPath(new URL('../../../kits', import.meta.url));
 }
 

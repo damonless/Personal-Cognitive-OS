@@ -145,8 +145,11 @@ export function initAssetsVault({ targetDir, templateDir, vaultId = 'personal-as
     }
   }
   const targetIgnore = path.join(rootDir, '.gitignore');
+  const srcIgnore = fs.existsSync(path.join(tmplDir, '.gitignore'))
+    ? path.join(tmplDir, '.gitignore')
+    : path.join(tmplDir, '_gitignore');
   const gitignore = fs.existsSync(targetIgnore) ? 'preserved' : (dryRun ? 'would_create' : 'created');
-  if (!dryRun && gitignore === 'created') fs.writeFileSync(targetIgnore, fs.readFileSync(path.join(tmplDir, '.gitignore'), 'utf8'), 'utf8');
+  if (!dryRun && gitignore === 'created') fs.writeFileSync(targetIgnore, fs.readFileSync(srcIgnore, 'utf8'), 'utf8');
   const targetManifest = path.join(rootDir, 'manifest.yaml');
   const manifest = fs.existsSync(targetManifest) ? 'preserved' : (dryRun ? 'would_create' : 'created');
   if (!dryRun && manifest === 'created') {

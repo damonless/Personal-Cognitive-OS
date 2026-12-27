@@ -12,7 +12,8 @@ function copyTemplateTree(srcDir: string, dstDir: string, created: string[]): vo
   fs.mkdirSync(dstDir, { recursive: true });
   for (const entry of fs.readdirSync(srcDir, { withFileTypes: true })) {
     const srcPath = path.join(srcDir, entry.name);
-    const dstPath = path.join(dstDir, entry.name);
+    const dstName = entry.name === '_gitignore' ? '.gitignore' : entry.name;
+    const dstPath = path.join(dstDir, dstName);
     if (entry.isDirectory()) {
       copyTemplateTree(srcPath, dstPath, created);
       continue;
@@ -34,6 +35,23 @@ function sanitizeId(raw: string, fallback: string): string {
   return cleaned.length >= 2 ? cleaned : fallback;
 }
 
+function findBundledSubdir(subdir: string, sentinelFile: string): string | null {
+  const envRoot = process.env['PCOS_PACKAGE_ROOT'];
+  if (envRoot && envRoot.trim()) {
+    const envDir = path.resolve(envRoot.trim(), subdir);
+    if (fs.existsSync(path.join(envDir, sentinelFile))) return envDir;
+  }
+  let dir = path.dirname(fileURLToPath(import.meta.url));
+  for (let depth = 0; depth <= 6; depth += 1) {
+    const candidate = path.join(dir, subdir);
+    if (fs.existsSync(path.join(candidate, sentinelFile))) return candidate;
+    const parent = path.dirname(dir);
+    if (parent === dir) break;
+    dir = parent;
+  }
+  return null;
+}
+
 function resolveTemplateDir(explicit?: string): string {
   if (explicit) {
     const abs = path.resolve(explicit);
@@ -42,11 +60,40 @@ function resolveTemplateDir(explicit?: string): string {
     }
     return abs;
   }
-  const bundled = fileURLToPath(new URL('../../../../palace-template', import.meta.url));
+  const bundled =
+    findBundledSubdir('palace-template', 'palace.yaml') ??
+    fileURLToPath(new URL('../../../../palace-template', import.meta.url));
   if (!fs.existsSync(bundled)) {
     throw new PcosError('PCOS_ERR_NOT_FOUND', `Default palace-template not found: ${bundled}`);
   }
   return bundled;
+}
+
+function scaffoldAssetsVaultIfBundled(assetsRoot: string, vaultId: string): void {
+  fs.mkdirSync(assetsRoot, { recursive: true });
+  const tmplDir = findBundledSubdir('assets-template', 'manifest.yaml');
+  if (!tmplDir) return;
+  for (const entry of fs.readdirSync(tmplDir, { withFileTypes: true })) {
+    if (entry.isDirectory()) {
+      fs.mkdirSync(path.join(assetsRoot, entry.name), { recursive: true });
+    }
+  }
+  const targetIgnore = path.join(assetsRoot, '.gitignore');
+  const srcIgnore = fs.existsSync(path.join(tmplDir, '.gitignore'))
+    ? path.join(tmplDir, '.gitignore')
+    : path.join(tmplDir, '_gitignore');
+  if (!fs.existsSync(targetIgnore) && fs.existsSync(srcIgnore)) {
+    fs.copyFileSync(srcIgnore, targetIgnore);
+  }
+  const targetManifest = path.join(assetsRoot, 'manifest.yaml');
+  const srcManifest = path.join(tmplDir, 'manifest.yaml');
+  if (!fs.existsSync(targetManifest) && fs.existsSync(srcManifest)) {
+    const rendered = fs
+      .readFileSync(srcManifest, 'utf8')
+      .replace(/^vault_id:.*$/m, `vault_id: ${vaultId}`)
+      .replace(/\r\n/g, '\n');
+    fs.writeFileSync(targetManifest, rendered, 'utf8');
+  }
 }
 
 /**
@@ -66,7 +113,7 @@ export async function runInitCommand(args: ParsedCliArgs, cwd: string): Promise<
   const createdFiles: string[] = [];
   copyTemplateTree(templateDir, palaceRoot, createdFiles);
   fs.mkdirSync(path.join(palaceRoot, '.pcos', 'trash'), { recursive: true });
-  fs.mkdirSync(assetsRoot, { recursive: true });
+  scaffoldAssetsVaultIfBundled(assetsRoot, `${palaceId}-assets`);
 
   const manifestPath = path.join(palaceRoot, 'palace.yaml');
   const rawYaml = fs.readFileSync(manifestPath, 'utf8');

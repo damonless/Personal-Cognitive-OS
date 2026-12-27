@@ -1,4 +1,6 @@
 import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { PcosError, type ErrorEnvelope } from './errors.js';
 import {
   validateAgainstSchema,
@@ -22,15 +24,36 @@ export const SCHEMA_FILES = {
 
 export type SchemaKey = keyof typeof SCHEMA_FILES;
 
-const SCHEMAS_DIR_URL = new URL('../../../schemas/', import.meta.url);
+function resolveSchemasDir(): string {
+  const envRoot = process.env['PCOS_PACKAGE_ROOT'];
+  if (envRoot && envRoot.trim()) {
+    const envDir = path.resolve(envRoot.trim(), 'schemas');
+    if (fs.existsSync(path.join(envDir, SCHEMA_FILES.coreFrontmatter))) {
+      return envDir;
+    }
+  }
+  let dir = path.dirname(fileURLToPath(import.meta.url));
+  for (let depth = 0; depth <= 6; depth += 1) {
+    const candidate = path.join(dir, 'schemas');
+    if (fs.existsSync(path.join(candidate, SCHEMA_FILES.coreFrontmatter))) {
+      return candidate;
+    }
+    const parent = path.dirname(dir);
+    if (parent === dir) break;
+    dir = parent;
+  }
+  return fileURLToPath(new URL('../../../schemas', import.meta.url));
+}
+
+const SCHEMAS_DIR = resolveSchemasDir();
 const cachedSchemas = new Map<SchemaKey, JsonSchema>();
 let cachedRegistry: SchemaRegistry | undefined;
 
 export function loadFrozenSchema(key: SchemaKey): JsonSchema {
   const existing = cachedSchemas.get(key);
   if (existing) return existing;
-  const fileUrl = new URL(SCHEMA_FILES[key], SCHEMAS_DIR_URL);
-  const parsed = JSON.parse(fs.readFileSync(fileUrl, 'utf8')) as JsonSchema;
+  const filePath = path.join(SCHEMAS_DIR, SCHEMA_FILES[key]);
+  const parsed = JSON.parse(fs.readFileSync(filePath, 'utf8')) as JsonSchema;
   cachedSchemas.set(key, parsed);
   return parsed;
 }

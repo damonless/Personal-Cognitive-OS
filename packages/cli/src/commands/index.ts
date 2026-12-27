@@ -12,8 +12,25 @@ import {
 import { getBoolFlag, getListFlag, getStringFlag, resolvePalaceRoot, type ParsedCliArgs } from '../args.js';
 import { CLI_EXIT_CODES, formatAsciiTable, type CliCommandOutcome } from '../output.js';
 
+function resolveBuiltInKitsDir(): string {
+  const envRoot = process.env['PCOS_PACKAGE_ROOT'];
+  if (envRoot && envRoot.trim()) {
+    const envDir = path.resolve(envRoot.trim(), 'kits');
+    if (fs.existsSync(path.join(envDir, 'software-engineering', 'kit.yaml'))) return envDir;
+  }
+  let dir = path.dirname(fileURLToPath(import.meta.url));
+  for (let depth = 0; depth <= 6; depth += 1) {
+    const candidate = path.join(dir, 'kits');
+    if (fs.existsSync(path.join(candidate, 'software-engineering', 'kit.yaml'))) return candidate;
+    const parent = path.dirname(dir);
+    if (parent === dir) break;
+    dir = parent;
+  }
+  return fileURLToPath(new URL('../../../../kits', import.meta.url));
+}
+
 function syncCliVirtualKits(engine: IndexEngine, forceResolveEdges = false): void {
-  const builtInKits = fileURLToPath(new URL('../../../../kits', import.meta.url));
+  const builtInKits = resolveBuiltInKitsDir();
   const palaceRoot = engine.palace.config.palaceRoot;
   const candidateDirs = [
     builtInKits,

@@ -37,6 +37,7 @@
     "check:commits": "node scripts/git-context.mjs --lint-history",
     "check:guard": "node scripts/pre-push-guard.mjs",
     "git:brief": "node scripts/git-context.mjs --brief",
+    "pack:bundle": "node scripts/pack-npm-bundle.mjs",
     "bench": "node benchmarks/run-sla-benchmarks.mjs"
   },
   "devDependencies": {

@@ -13,3 +13,4 @@ export type { McpRuntimeContext, McpServerOptions } from './context.js';
 export { handlePcosSearch } from './handle-search.js';
 export { handlePcosInspect } from './handle-inspect.js';
 export { handlePcosCurate, handlePcosPropose, handlePcosRun } from './handle-mutations.js';
+export { resolveKitRootsFromArgs, resolvePalaceFromArgs, startMcpStdioCli } from './stdio-runner.js';

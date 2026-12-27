@@ -4,10 +4,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  HARDCODED_USER_PATH_RE,
-  PRIVACY_REGRESSION_PATTERNS,
   SECRET_PATTERNS,
   findPublicPiiMatch,
+  resolvePrivateGuardConfig,
 } from './guard-patterns.mjs';
 
 const MAX_FILE_BYTES = 2 * 1024 * 1024;
@@ -26,7 +25,7 @@ const FORBIDDEN_EXTS = new Set([
 const TEXT_EXTS = new Set([
   '.md', '.yaml', '.yml', '.json', '.toml', '.lock', '.base', '.canvas',
   '.mjs', '.cjs', '.js', '.ts', '.mts', '.cts',
-  '.ps1', '.sh', '.bat', '.cmd', '.cfg', '.ini', '.txt', '.css', '.html', '.py',
+  '.ps1', '.sh', '.bat', '.cmd', '.cfg', '.ini', '.txt', '.css', '.html', '.svg', '.py',
 ]);
 const TEXT_BASENAMES = new Set(['.gitmessage', '.gitignore', '.gitattributes', 'commit-msg', 'pre-push']);
 const ASSETS_TEMPLATE_ALLOWED_NAMES = new Set(['.gitkeep', '.gitignore']);
@@ -127,7 +126,7 @@ export function detectPublicRepoMode(root, forcePublic = false) {
   return true;
 }
 
-function validateTextContent(rel, abs, errors, publicRepo) {
+function validateTextContent(rel, abs, errors, publicRepo, guardCfg) {
   const content = fs.readFileSync(abs, 'utf8');
   for (const { label, re } of SECRET_PATTERNS) {
     if (re.test(content)) errors.push(`Potential secret (${label}) in: ${rel}`);
@@ -135,14 +134,17 @@ function validateTextContent(rel, abs, errors, publicRepo) {
   if (!publicRepo) return;
   const piiHit = findPublicPiiMatch(content);
   if (piiHit) errors.push(`Public PII (${piiHit.label}) in: ${rel}`);
-  if (HARDCODED_USER_PATH_RE.test(content)) errors.push(`Hardcoded user/employer path in ${rel}`);
-  for (const { label, re } of PRIVACY_REGRESSION_PATTERNS) {
+  if (guardCfg.pathRegexes.some((re) => re.test(content))) {
+    errors.push(`Hardcoded user/employer path in ${rel}`);
+  }
+  for (const { label, re } of guardCfg.privacyRules) {
     if (re.test(content)) errors.push(`Privacy regression (${label}) in: ${rel}`);
   }
 }
 
 export function validateFiles(entries, options = {}) {
   const publicRepo = options.publicRepo ?? true;
+  const guardCfg = resolvePrivateGuardConfig(options.privateGuard);
   const errors = [];
   let totalBytes = 0;
   for (const { rel, abs } of entries) {
@@ -156,7 +158,7 @@ export function validateFiles(entries, options = {}) {
     }
     if (FORBIDDEN_EXTS.has(ext)) errors.push(`Forbidden binary/db extension (${ext}): ${rel}`);
     if (publicRepo) {
-      for (const { label, re } of PRIVACY_REGRESSION_PATTERNS) {
+      for (const { label, re } of guardCfg.privacyRules) {
         if (re.test(rel)) errors.push(`Privacy regression in filename (${label}): ${rel}`);
       }
     }
@@ -164,7 +166,7 @@ export function validateFiles(entries, options = {}) {
       errors.push(`File exceeds 2MB (${(st.size / (1024 * 1024)).toFixed(2)} MB): ${rel}`);
     }
     if (isTextCandidate(normLower, ext) && st.size <= MAX_FILE_BYTES) {
-      validateTextContent(rel, abs, errors, publicRepo);
+      validateTextContent(rel, abs, errors, publicRepo, guardCfg);
     }
   }
   if (totalBytes > MAX_TOTAL_BYTES) {
@@ -188,10 +190,18 @@ function assertFileCase(tmpDir, rel, body, expectNeedle, opts) {
 }
 
 function runCoreSelfTestVectors(tmpDir) {
+  const syntheticGuard = {
+    includeDefaultFile: false,
+    env: {},
+    extraPathPatterns: ['[A-Za-z]:[\\\\/]+AcmePrivateVault'],
+    extraRules: [
+      { label: 'synthetic private codename', pattern: '\\b(?:acme-private-kb|ACME_TICKET_\\d+)\\b', flags: 'i' },
+    ],
+  };
   const cases = [
     ['packages/demo/src/ok.ts', 'export const ok = true;\n', null],
     ['packages/demo/src/leak.ts', `export const t = '${'gho'}_1234567890abcdefghij1234';\n`, 'Potential secret'],
-    ['packages/demo/src/hardcoded.ts', `export const p = '${'C:/Us' + 'ers/alice/vault'}';\n`, 'Hardcoded user/employer path'],
+    ['packages/demo/src/hardcoded.ts', `export const p = 'E:/AcmePrivateVault';\n`, 'Hardcoded user/employer path'],
     ['palace.db', 'sqlite', 'Forbidden binary/db extension'],
     ['integrations/obsidian/README.md', '# Obsidian preset\n', null],
     ['integrations/cataloging-workbench/pyproject.toml', `path = "${'C:/Us' + 'ers/demo/palace'}"\n`, 'Hardcoded user/employer path'],
@@ -200,14 +210,20 @@ function runCoreSelfTestVectors(tmpDir) {
     ['integrations/obsidian/preset.json', `{"vault":"${'C:\\\\Us' + 'ers\\\\demo\\\\palace'}"}\n`, 'Hardcoded user/employer path'],
     ['assets-template/60-Media/sample.png', 'not-a-real-png', 'Forbidden non-skeleton asset file'],
     ['docs/sample.md', `root: ${'C:/Us' + 'ers/demo/palace'}\n`, 'Hardcoded user/employer path'],
-    ['docs/sample-priv.md', `legacy: ${'leg' + 'acykb'}-v1\n`, 'Privacy regression'],
-    ['palace-template/palace.yaml', `id: ${'emp' + '-kb'}\n`, 'Privacy regression'],
+    ['docs/diagram.svg', `<svg><text>${'/Us' + 'ers/demo/secret'}</text></svg>\n`, 'Hardcoded user/employer path'],
+    ['docs/sample-priv.md', 'legacy: acme-private-kb\n', 'Privacy regression'],
+    ['palace-template/palace.yaml', 'ticket: ACME_TICKET_42\n', 'Privacy regression'],
     ['palace-template/80-Domains/README.md', `dir: ${'C:/Us' + 'ers/alice/vault'}\n`, 'Hardcoded user/employer path'],
-    [`docs/${'leg' + 'acykb'}-notes.md`, '# clean body\n', 'Privacy regression in filename'],
+    ['docs/acme-private-kb-notes.md', '# clean body\n', 'Privacy regression in filename'],
     ['palace-template/palace.yaml', 'id: my-personal-palace\nrefs: [employer-kb-example, employer_kb_path, legacy-kb-v1]\n', null],
   ];
-  for (const [rel, body, expected] of cases) assertFileCase(tmpDir, rel, body, expected);
-  assertFileCase(tmpDir, 'docs/sample-priv.md', `legacy: ${'leg' + 'acykb'}-v1\n`, null, { publicRepo: false });
+  for (const [rel, body, expected] of cases) {
+    assertFileCase(tmpDir, rel, body, expected, { privateGuard: syntheticGuard });
+  }
+  assertFileCase(tmpDir, 'docs/sample-priv.md', 'legacy: acme-private-kb\n', null, {
+    publicRepo: false,
+    privateGuard: syntheticGuard,
+  });
 
   const palaceDir = path.join(tmpDir, 'ext-palace');
   fs.mkdirSync(palaceDir, { recursive: true });
@@ -215,6 +231,7 @@ function runCoreSelfTestVectors(tmpDir) {
   if (detectPublicRepoMode(palaceDir) !== false) throw new Error('Expected standalone palace dir to use private-palace mode');
   fs.mkdirSync(path.join(palaceDir, 'packages'), { recursive: true });
   if (detectPublicRepoMode(palaceDir) !== true) throw new Error('Expected packages/ + palace.yaml dir to fail-closed to public-repo');
+  return cases.length + 3;
 }
 
 function runSecretAndPiiSelfTestVectors(tmpDir) {
@@ -263,9 +280,9 @@ function runSecretAndPiiSelfTestVectors(tmpDir) {
 function runSelfTest() {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pcos-guard-test-'));
   try {
-    runCoreSelfTestVectors(tmpDir);
+    const coreCount = runCoreSelfTestVectors(tmpDir);
     const piiCount = runSecretAndPiiSelfTestVectors(tmpDir);
-    process.stdout.write(`pre-push-guard --self-test passed (${19 + piiCount} vectors).\n`);
+    process.stdout.write(`pre-push-guard --self-test passed (${coreCount + piiCount} vectors).\n`);
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }

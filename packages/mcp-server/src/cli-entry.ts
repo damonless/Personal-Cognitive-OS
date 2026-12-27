@@ -1,49 +1,21 @@
 #!/usr/bin/env node
-import path from 'node:path';
-import { PcosMcpServer } from './server.js';
-
-function resolvePalaceFromArgs(argv: readonly string[]): string {
-  for (let i = 0; i < argv.length; i += 1) {
-    if (argv[i] === '--palace' && argv[i + 1]) {
-      return path.resolve(argv[i + 1]!);
-    }
-    if (argv[i]?.startsWith('--palace=')) {
-      return path.resolve(argv[i]!.slice('--palace='.length));
-    }
+const origEmitWarning = process.emitWarning.bind(process);
+process.emitWarning = ((warning: string | Error, ...args: unknown[]) => {
+  const msg = typeof warning === 'string' ? warning : (warning?.message ?? '');
+  const first = args[0];
+  const type =
+    typeof first === 'string'
+      ? first
+      : typeof first === 'object' && first !== null && 'type' in first
+        ? String((first as { type?: unknown }).type ?? '')
+        : warning instanceof Error
+          ? warning.name
+          : '';
+  if (type === 'ExperimentalWarning' && /SQLite/i.test(msg)) {
+    return;
   }
-  const fromEnv = process.env['PCOS_PALACE_ROOT'];
-  if (fromEnv && fromEnv.trim()) {
-    return path.resolve(fromEnv.trim());
-  }
-  return process.cwd();
-}
+  (origEmitWarning as (...a: unknown[]) => void)(warning, ...args);
+}) as typeof process.emitWarning;
 
-function resolveKitRootsFromArgs(argv: readonly string[]): string[] {
-  const roots: string[] = [];
-  for (let i = 0; i < argv.length; i += 1) {
-    if (argv[i] === '--kits-root' && argv[i + 1]) {
-      roots.push(path.resolve(argv[i + 1]!));
-    } else if (argv[i]?.startsWith('--kits-root=')) {
-      roots.push(path.resolve(argv[i]!.slice('--kits-root='.length)));
-    }
-  }
-  return roots;
-}
-
-const argv = process.argv.slice(2);
-const palaceRoot = resolvePalaceFromArgs(argv);
-const kitRoots = resolveKitRootsFromArgs(argv);
-const server = PcosMcpServer.open({
-  palaceRoot,
-  ...(kitRoots.length > 0 ? { kitRoots } : {}),
-});
-const transport = server.attachStdio(process.stdin, process.stdout);
-
-const shutdown = () => {
-  transport.close();
-  server.close();
-  process.exit(0);
-};
-
-process.on('SIGINT', shutdown);
-process.on('SIGTERM', shutdown);
+const { startMcpStdioCli } = await import('./stdio-runner.js');
+startMcpStdioCli(process.argv.slice(2));
