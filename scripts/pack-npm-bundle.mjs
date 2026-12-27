@@ -263,22 +263,34 @@ function runMcpHandshake(binPath, palaceDir, cwd) {
     });
     let stdout = '';
     let stderr = '';
+    let settled = false;
+    let parsedLines = null;
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolve({ lines: parsedLines, stderr });
+    };
     const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
       child.kill();
       reject(new Error(`MCP handshake timed out. stderr=${stderr}`));
     }, 10000);
     child.stderr.on('data', (chunk) => { stderr += chunk.toString('utf8'); });
     child.stdout.on('data', (chunk) => {
+      if (parsedLines) return;
       stdout += chunk.toString('utf8');
       const lines = stdout.split(/\r?\n/).filter((l) => l.trim().length > 0);
       if (lines.length >= 3) {
-        clearTimeout(timer);
+        parsedLines = lines.map((l) => JSON.parse(l));
+        child.once('close', finish);
         child.stdin.end();
         child.kill();
-        resolve({ lines: lines.map((l) => JSON.parse(l)), stderr });
       }
     });
-    child.on('error', (err) => { clearTimeout(timer); reject(err); });
+    child.on('close', () => { if (parsedLines) finish(); });
+    child.on('error', (err) => { if (!settled) { settled = true; clearTimeout(timer); reject(err); } });
     const reqs = [
       { jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2024-11-05', capabilities: {}, clientInfo: { name: 'smoke', version: '1.0.0' } } },
       { jsonrpc: '2.0', id: 2, method: 'tools/list', params: {} },
@@ -327,8 +339,8 @@ export async function runIsolatedBundleSmokeTest(repoRoot = DEFAULT_REPO_ROOT) {
     if (mcp.lines[2]?.result?.isError) throw new Error(`MCP pcos_search failed: ${JSON.stringify(mcp.lines[2])}`);
     return { ok: true, version: packed.version, sizeBytes: packed.sizeBytes, toolsCount: tools.length };
   } finally {
-    fs.rmSync(packTmp, { recursive: true, force: true });
-    fs.rmSync(consumerTmp, { recursive: true, force: true });
+    fs.rmSync(packTmp, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    fs.rmSync(consumerTmp, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 }
 
