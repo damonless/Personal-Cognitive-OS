@@ -3,8 +3,8 @@ id: pcos-doc-03-ux-interaction
 type: ux-spec
 title: Personal Cognitive OS（PCOS）用户交互与体验设计规范
 status: active
-updated: 2026-12-15
-summary: 冻结人类工作台（Obsidian 单仓多环兄弟根/CLI）与 AI 交互面（Meta-MCP/Librarian/5 态演化/Pack 偏好隔离/偏好回执）完整交互契约。
+updated: 2026-12-27
+summary: 冻结人类工作台（Obsidian 单仓多环兄弟根/CLI）与 AI 交互面（Meta-MCP/Librarian/reflect_brief 周回顾/ring2_weave_hint/5 态演化/偏好回执）完整交互契约。
 tags:
   - ux
   - interaction
@@ -19,8 +19,8 @@ editable: human-owned
 
 # 03 — 用户交互与体验设计规范
 
-> **文档状态**：`Phase 1 已冻结（v1.1 · 2026-12-15 · 对齐 ADR-0001 & PLAN-0004）`
-> **上游基线**：[`00-USER-PROFILE-AND-PREFERENCES.md`](00-USER-PROFILE-AND-PREFERENCES.md)、[`01-PRD.md`](01-PRD.md)（v1.3 Frozen）、[`02-ARCHITECTURE.md`](02-ARCHITECTURE.md)、[`adr/ADR-0001-single-repo-multi-ring.md`](adr/ADR-0001-single-repo-multi-ring.md)、[`plans/PLAN-0004-single-repo-multi-ring.md`](plans/PLAN-0004-single-repo-multi-ring.md)
+> **文档状态**：`Phase 1 已冻结（v1.2 · 2026-12-27 · 对齐 PRD v1.4、ADR-0001 & ADR-0002）`
+> **上游基线**：[`00-USER-PROFILE-AND-PREFERENCES.md`](00-USER-PROFILE-AND-PREFERENCES.md)、[`01-PRD.md`](01-PRD.md)（v1.4 Frozen）、[`02-ARCHITECTURE.md`](02-ARCHITECTURE.md)、[`adr/ADR-0001-single-repo-multi-ring.md`](adr/ADR-0001-single-repo-multi-ring.md)、[`adr/ADR-0002-orthogonal-rings-and-essence-distillation.md`](adr/ADR-0002-orthogonal-rings-and-essence-distillation.md)、[`plans/PLAN-0004-single-repo-multi-ring.md`](plans/PLAN-0004-single-repo-multi-ring.md)
 
 ---
 
@@ -111,7 +111,7 @@ LIMIT 15
    - 个人 `Alt+N`：调用 `00-Personal/95-Templates/`（经典模式为 `95-Templates/`）对应模板，自动填入 Core 6（`id` ULID、`type`、`status: draft`、`updated`、`summary` 占位、`editable: human-owned`）；
    - 业务 Pack 自动匹配：在 `20-Packs/<pack-id>/` 下新建笔记时，通过 Templater `folder_templates` 自动应用 `20-Packs/<pack-id>/templates/` 专属模板（预填 `visibility: employer` 与对应字段）。
 3. **无头手写直通**：用户直接 `Ctrl+N` 粘贴草稿时零阻塞，索引器经 Auto-Hydration 自动赋予 `status: inbox` 与首段摘要。
-4. **每周 5 分钟周回顾 SOP**：① 处理 `05-Inbox/` 待审卡片（`Approve / Edit / Merge / Reject`）；② 审阅 `>180 天` 零召回衰变清单（`Keep / Retire / Downgrade`）；③ 执行 `pcos doctor` 确认零断链、零 `cross_ring_dependency` 越界静态链与零过期代码锚点。
+4. **每周 5 分钟周回顾飞轮 SOP**：① 调用 `pcos_curate(action="reflect_brief")` 或 `pcos curate reflect_brief [--target-mount <id>]` 获取只读 `<1,500t` 反思简报（汇总未编织 Ring 3 聚类、检索盲区与漂移项）；② 处理 `05-Inbox/` 待审卡片（`Approve / Edit / Merge / Reject`）；③ 审阅 `>180 天` 衰变清单（支持 `decay_mode: activity | recall_only` 与 `--grace-days <n>` 默认 14 天，`Keep / Retire / Downgrade`）；④ 执行 `pcos doctor` 确认零断链、零 `cross_ring_dependency` 越界静态链与零过期代码锚点。
 
 ---
 
@@ -213,9 +213,9 @@ LIMIT 15
 | **`move`** | `pcos_curate` | `expected_sha256` + 目标宫区/挂载合法（跨挂载需显式传 `destination_mount`） | dry-run 展示受影响入站 `links` 重写清单（含跨环可见性校验），确认后原子移动并修链 |
 | **`retire`** | `pcos_curate` | `expected_sha256` + `retire_mode (archive/trash)` | `archive` 移入 `99-Archive/`；`trash` 移入 `.pcos/trash/`（保留 30 天可 `restore`） |
 
-- **Curator 批量分诊与衰变审计**：`pcos_curate(inbox_triage)` 与 `pcos_curate(decay_audit)` 输出统一编号表，支持人类单行指令批处理：
+- **Curator 批量分诊、`reflect_brief` 与 180 天衰变审计**：`pcos_curate(reflect_brief)` 返回只读 `<1,500t` 跨环反思简报（支持 `target_mount` 作用域收窄，子挂载视角自动脱敏零命中词）；`pcos_propose` 写入时非阻塞附带 `ring2_weave_hint` 告警（最多 2 条相关 Ring 2 原则双链建议）；`pcos_curate(inbox_triage)` 与 `pcos_curate(decay_audit)` 输出统一编号表，支持人类单行指令批处理：
   - Inbox 动作：`[A] Approve 晋升` / `[E] Edit 调整后晋升` / `[M] Merge 并入指定卡` / `[R] Reject 移入 30 天回收站`；
-  - 180 天零召回衰变动作：`[K] Keep 续期` / `[R] Retire 归档或软删` / `[D] Downgrade 降为 draft`。
+  - 180 天衰变动作：`decay_mode` 可选 `activity`（默认活动口径）或 `recall_only`（纯召回口径），`grace_days` 默认 `14` 天保护新卡；动作：`[K] Keep 续期` / `[R] Retire 归档或软删` / `[D] Downgrade 降为 draft`。
 
 ### 4.4 Gatekeeper 拦截与 AST `stale` 自修引导模板
 
@@ -243,7 +243,7 @@ LIMIT 15
 | `pcos bootstrap` | 执行 C3 新仓 5 步接入（`PROFILE` + 实体镜像 + Hooks + 挂载绑定） | `--repo <dir>`、`--kit <id>`、`--mount <id>` |
 | `pcos ingest <path>` | Librarian CLI 入口：预提元信息并按路由触发编目 | `--zone <z>`、`--rel-path <r>`、`--project-slug <s>`、`--auto`、`--visibility <v>`、`--json` |
 | `pcos search` / `inspect` | 本地检索与 `L2` 切片；`--rebuild` 无损重建 `palace.db` | `--ring`、`--type`、`--rebuild`、`--section`、`--json` |
-| `pcos curate <action>` | 运行 `inbox-triage`、`decay-audit`、`anchor-audit`、`restore` | `--dry-run`、`--apply`、`--json` |
+| `pcos curate <action>` | 运行 `inbox-triage`、`decay-audit`、`anchor-audit`、`reflect-brief`、`restore` | `--dry-run`、`--apply`、`--decay-mode`、`--grace-days`、`--target-mount`、`--json` |
 | `pcos doctor` / `stats` | 按挂载分组诊断（断链/孤儿/过期锚点/`cross_ring_dependency` 告警）与遥测统计 | `--fix`、`--json` |
 | `pcos undo-pref [id]` | 1 秒回滚最近一次或指定 `undo_id` 偏好写入与宿主同步 | `--json` |
 | `pcos sync` | 同步偏好至 `HostAdapter` 及执行 Ring 3 实体镜像（兼容别名 `sync-hosts`） | `--host <id>`、`--check`、`--json` |

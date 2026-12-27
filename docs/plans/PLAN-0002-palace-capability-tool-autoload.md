@@ -58,7 +58,7 @@ editable: human-owned
 | :---: | :--- | :--- | :--- | :--- | :--- |
 | Step 1 | `2026-12-10 11:45` | `2026-12-10 11:54` | `b17e28d` | `fix(multi)` (Tier 2) | `build`/`typecheck` 通过；`npm.cmd test` 200 pass / 0 fail / 3 env-gated skip；`check:limits` 0 warnings / 0 blocks；`check:guard` 403 files OK |
 | Step 2 | `2026-12-10 11:54` | `2026-12-10 11:54` | `7b0faf3` | `docs(docs)` (Tier 1) | 收口 `PLAN-0002` 台账与 `docs/plans/README.md`；远端 CI Run `48467934339` 5/5 全绿 |
-| Step 3 | `2026-12-10 14:40` | `2026-12-10 14:45` | `pending` | `docs(multi)` (Tier 1) | 独立红队核查 `b17e28d` 零新缺陷，修复 `PLAN-0002` Core 6 Frontmatter、回填 CI/自检实证并同步架构与包契约文档 |
+| Step 3 | `2026-12-10 14:40` | `2026-12-10 14:45` | `704b393` | `docs(multi)` (Tier 1) | 独立红队核查 `b17e28d` 零新缺陷，修复 `PLAN-0002` Core 6 Frontmatter、回填 CI/自检实证并同步架构与包契约文档 |
 
 ---
 

@@ -1,7 +1,7 @@
 # Kit: `embedded-power-firmware`（Ring 1）
 
 - **Canonical Scope**: `kits`
-- **Manifest**: [`kit.yaml`](kit.yaml)（`ring: ring-1`, `version: 0.1.0`）
+- **Manifest**: [`kit.yaml`](kit.yaml)（`ring: ring-1`, `version: 1.5.0`）
 - **定位**: 嵌入式电力电子与固件开发领域套件（跨架构通用规约、Ring 2 只读 Read-Time Schema Adapter 预设、Ring 3 新机型 Bootstrap 模板与 `kb_lookup_customer` 受控微工具，零硬编码特定雇主/机型细节）。
 
 ## 套件资产清单

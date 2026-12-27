@@ -3,8 +3,8 @@ id: pcos-doc-04-engineering-standards
 type: standard
 title: Personal Cognitive OS（PCOS）工程治理、源码规范与 CI 门禁标准
 status: active
-updated: 2026-12-02
-summary: 冻结 Agent-Native Commit 协议、15 个 Scopes、tsconfig 严格编译、600 物理行与 11 包 DAG 门禁及 CI 流水线。
+updated: 2026-12-27
+summary: 冻结 Agent-Native Commit 协议、15 个 Scopes、tsconfig 严格编译、600 物理行（含 kits/integrations/assets-template）、11 包 DAG 与双端 18+4 密钥/PII 门禁。
 tags:
   - standards
   - commit-protocol
@@ -19,8 +19,8 @@ editable: human-owned
 
 # 04 — 工程治理、源码规范与 CI 门禁标准
 
-> **文档状态**：`Phase 1 已冻结（v1.0 · Frozen · 对齐 PRD v1.2 & 02-ARCHITECTURE）`
-> **上游基线**：[`01-PRD.md`](01-PRD.md)（v1.2 Frozen）、[`02-ARCHITECTURE.md`](02-ARCHITECTURE.md)、[`../schemas/git-commit-policy.schema.json`](../schemas/git-commit-policy.schema.json)
+> **文档状态**：`Phase 1 已冻结（v1.0 · Frozen · 对齐 PRD v1.4 & 02-ARCHITECTURE v1.2）`
+> **上游基线**：[`01-PRD.md`](01-PRD.md)（v1.4 Frozen）、[`02-ARCHITECTURE.md`](02-ARCHITECTURE.md)、[`../schemas/git-commit-policy.schema.json`](../schemas/git-commit-policy.schema.json)
 
 ---
 
@@ -138,7 +138,8 @@ S4 落地的零依赖脚本 `scripts/check-file-limits.mjs` 执行以下 4 项�
 
 ### 5.1 物理行、命名与豁免规则
 1. **物理行口径（H9-A）**：按 `\r?\n` 切分文件全量物理行（含注释与空行，与 `wc -l` / `ReadAllLines` 一致）。
-   - `packages/*/src/**/*.ts` 与 `scripts/**/*.{mjs,ts}`：`> 400` 行输出 `[WARN]`；**`> 600` 行直接 `[BLOCK]`**。
+   - `packages/*/src/**/*.ts`、`scripts/**/*.{mjs,ts}`、`kits/**/*.{mjs,ts,py}`、`integrations/**` 与 `assets-template/**`（跳过 `.venv` 等构建/环境目录）：`> 400` 行输出 `[WARN]`；**`> 600` 行直接 `[BLOCK]`**。
+   - `integrations/**` 与 `assets-template/**` 同时执行反向导入校验，严禁相对导入 `packages/*` 微内核内部路径。
 2. **垃圾桶文件名禁令**：命中 `utils.ts`、`helpers.ts`、`common.ts`、`misc.ts`、`shared.ts` 直接 `[BLOCK]`。
 3. **测试与数据表豁免**：
    - `packages/*/tests/**` 与 `tests/**` 豁免 600 行硬上限，但要求按功能场景拆文件；
@@ -181,7 +182,7 @@ S4 落地的零依赖脚本 `scripts/check-file-limits.mjs` 执行以下 4 项�
 
 ### 7.1 本地 Git Hooks（`.githooks/`，`.gitattributes` 锁死 LF）
 - **`.githooks/commit-msg`**：调用 `node scripts/validate-commit-msg.mjs "$1"`，阻断不合规 Header/Scope/`Why:`/`Verify:` 及 Tier 2 缺失 `[kebab-key]` Trailers。
-- **`.githooks/pre-push`**：调用 `node scripts/pre-push-guard.mjs`，阻断 `> 2MB` 文件、非文本二进制垃圾、疑似私钥/API Token、雇主路径硬编码，并执行 `node scripts/check-file-limits.mjs`。
+- **`.githooks/pre-push`**：调用 `node scripts/pre-push-guard.mjs`（正则真源 `scripts/guard-patterns.mjs`，维护 **18 类强前缀密钥**与 **4 类 `public` PII**，与 `@pcos/gatekeeper` `secret-pii-rules.ts` 保持 1:1 等价校验），阻断 `> 2MB` 文件、非文本二进制垃圾、强前缀密钥、公开 PII、本机路径硬编码，并执行 `node scripts/check-file-limits.mjs`。
 
 ### 7.2 GitHub Actions CI 流水线（`.github/workflows/ci.yml`）
 
@@ -203,7 +204,7 @@ S4 落地的零依赖脚本 `scripts/check-file-limits.mjs` 执行以下 4 项�
 5. **可追溯变更计划书**：内核缺陷修复、架构演进或资产迁移是否在 [`docs/plans/`](plans/README.md)（或编号计划书）落盘根因、方案、时间戳、Commit SHA 与验证实证并同步远端？
 
 ### 8.2 语义化版本与 Annotated Milestone Tag SOP
-- **版本节奏**：`v0.1.0`（S4 工程基建与 `contracts`）→ `v0.5.0`（S14 Phase 2 微内核 MVP 与 5 项切换闭环）→ `v1.0.0`（S18 全量 AC 验收与 GA 发布）。
+- **版本节奏**：`v0.1.0`（S4 工程基建与 `contracts`）→ `v0.5.0`（S14 Phase 2 微内核 MVP 与 5 项切换闭环）→ `v1.0.0`（S18 GA）→ `v1.2.0`（四层生态与开源就绪）→ `v1.3.0`（单仓多环与业务胶囊）→ `v1.4.0`–`v1.4.1`（正交四环、精炼融合与索引/门禁加固）→ **`v1.5.0`**（认知飞轮、`EXT-003` 双语召回基准、分层 18+4 密钥/PII 与 L1 热路径演进）。
 - **Milestone Tag 规范**（每 ~25–30 提交或阶段闭环打 Annotated Tag，`≤ 20` 行，供 `scripts/git-context.mjs --brief` 消费）：
   ```text
   PCOS Milestone v0.5.0 — Phase 2 Microkernel MVP & Cutover

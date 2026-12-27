@@ -1,7 +1,7 @@
 # Kit: `deliverable-qa`（Ring 1）
 
 - **Canonical Scope**: `kits`
-- **Manifest**: [`kit.yaml`](kit.yaml)（`ring: ring-1`, `version: 0.1.0`）
+- **Manifest**: [`kit.yaml`](kit.yaml)（`ring: ring-1`, `version: 1.5.0`）
 - **定位**: 办公与工程交付件（`.xlsx` / `.docx` / `.pptx` / `.csv` / `.tsv` / `.json` / `.jsonl` / `.md`）自动化质量门禁套件。
 - **EvoKernel 剥离说明**: 将原 `EvoKernel/src/tools/deliverable.ts`（2,096 行巨石）按单一职责拆解为 6 个独立零依赖 ESM 模块（每文件 ≤ 280 行），永久与 OS 微内核隔离。
 

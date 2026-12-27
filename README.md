@@ -162,9 +162,9 @@ Personal-Cognitive-OS/
 | :--- | :--- | :--- |
 | **Roadmap** | [`docs/README.md`](docs/README.md) | Top-down doc index, 7 document classes & frozen glossary |
 | **Ecosystem** | [`docs/10-SYSTEM-CONCEPT-AND-BLUEPRINT.md`](docs/10-SYSTEM-CONCEPT-AND-BLUEPRINT.md) | Four-layer ecosystem blueprint & replaceability matrix |
-| **Product & Arch** | [`docs/01-PRD.md`](docs/01-PRD.md) · [`docs/02-ARCHITECTURE.md`](docs/02-ARCHITECTURE.md) | Frozen PRD (`v1.2`), 11-package DAG, DB split & multi-mount |
+| **Product & Arch** | [`docs/01-PRD.md`](docs/01-PRD.md) · [`docs/02-ARCHITECTURE.md`](docs/02-ARCHITECTURE.md) | Frozen PRD (`v1.4`), 11-package DAG, DB split & multi-mount |
 | **UX & Standards** | [`docs/03-UX-INTERACTION.md`](docs/03-UX-INTERACTION.md) · [`docs/04-ENGINEERING-STANDARDS.md`](docs/04-ENGINEERING-STANDARDS.md) | Dual-surface UX, 15 scopes, 600L ceiling & CI gates |
-| **QA & Release** | [`docs/06-TEST-AND-ACCEPTANCE.md`](docs/06-TEST-AND-ACCEPTANCE.md) · [`docs/08-RELEASE-V1-ACCEPTANCE.md`](docs/08-RELEASE-V1-ACCEPTANCE.md) | `AC-01`–`AC-24` matrix, golden regression & `v1.0.0` SLA report |
+| **QA & Release** | [`docs/06-TEST-AND-ACCEPTANCE.md`](docs/06-TEST-AND-ACCEPTANCE.md) · [`docs/08-RELEASE-V1-ACCEPTANCE.md`](docs/08-RELEASE-V1-ACCEPTANCE.md) · [`docs/releases/RELEASE-v1.5.0.md`](docs/releases/RELEASE-v1.5.0.md) | `AC-01`–`AC-24` matrix, golden regression, `v1.0.0` SLA & `v1.5.0` release reports |
 | **Plans & Schemas** | [`docs/plans/README.md`](docs/plans/README.md) · [`schemas/README.md`](schemas/README.md) | Traceable change-plan ledger & JSON Schema registry |
 | **Kernel & Kits** | [`packages/README.md`](packages/README.md) · [`kits/README.md`](kits/README.md) | 11 `@pcos/*` package inventory & Ring 1 domain kits |
 | **Templates** | [`palace-template/README.md`](palace-template/README.md) · [`assets-template/README.md`](assets-template/README.md) | Ring 0 palace skeleton (13 zones) & cold assets vault (8 zones) |

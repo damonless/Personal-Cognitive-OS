@@ -6,9 +6,9 @@
 
 ```mermaid
 flowchart LR
-    D0["00-用户画像与偏好（已完成）"] --> D1["01-PRD（已冻结 v1.3）"]
-    D1 --> D2["02-技术架构（已冻结 v1.1）"]
-    D1 --> D3["03-用户交互（已冻结 v1.1）"]
+    D0["00-用户画像与偏好（已完成）"] --> D1["01-PRD（已冻结 v1.4）"]
+    D1 --> D2["02-技术架构（已冻结 v1.2）"]
+    D1 --> D3["03-用户交互（已冻结 v1.2）"]
     D1 --> D7["07-开发总计划（S1–S18 闭环）"]
     D2 --> D4["04-工程与代码规范（已冻结 v1.0）"]
     D2 --> D5["05-EvoKernel 迁移计划（已冻结 v1.0）"]
@@ -21,9 +21,9 @@ flowchart LR
 | 序号 | 类别 | 文档 | 状态 | 定位与评审目标 |
 | :--- | :---: | :--- | :--- | :--- |
 | **00** | `STD` | [`00-USER-PROFILE-AND-PREFERENCES.md`](00-USER-PROFILE-AND-PREFERENCES.md) | **已完成** | 沉淀用户全量工程习惯、对话偏好、命名洁癖、Commit 规范偏好与反模式红线；作为未来记忆宫殿 `10-Self/` 的 **0 号种子档案** |
-| **01** | `PRD` | [`01-PRD.md`](01-PRD.md) | **已冻结（v1.3）** | 旗舰产品需求文档：双平面 × Ring 0~3（含 `ADR-0001` 双模单仓多环）× L0~L2、13 宫区、有环与双脑 Librarian 工作流、5 态演化、多后端 `AssetProvider` 及 **Q1~Q10 / H1~H12 冻结结论** |
-| **02** | `ARCH` | [`02-ARCHITECTURE.md`](02-ARCHITECTURE.md) | **已冻结（v1.1）** | 详细技术架构：11 包 DAG 契约（含 H12-A 向下边）、`palace.db` vs `telemetry.db` 物理分库、Multi-Mount（含 `rel_path` 与 `asset_root_id`）、增量索引算法、AST 验鲜与 Windows 实体镜像 |
-| **03** | `ARCH / UX` | [`03-UX-INTERACTION.md`](03-UX-INTERACTION.md) | **已冻结（v1.1）** | 双面交互规范：Obsidian 四宫格/MOC 视图、Meta-MCP（`pcos_*`）渐进披露、双脑 Librarian 4 行编目单、偏好 1 行回执 + 1 秒撤销、三选一冲突裁决、单仓业务胶囊卸载与 CLI `--json` 契约 |
+| **01** | `PRD` | [`01-PRD.md`](01-PRD.md) | **已冻结（v1.4）** | 旗舰产品需求文档：双平面 × Ring 0~3（含 `ADR-0001` 双模单仓多环与 `ADR-0002` 正交四环）× L0~L2、13 宫区、双脑 Librarian 与 `reflect_brief` 周回顾飞轮、5 态演化、多后端 `AssetProvider` 及 **Q1~Q10 / H1~H12 冻结结论** |
+| **02** | `ARCH` | [`02-ARCHITECTURE.md`](02-ARCHITECTURE.md) | **已冻结（v1.2）** | 详细技术架构：11 包 DAG 契约（含 H12-A 向下边）、`effective_ring` 派生、`palace.db` vs `telemetry.db` 物理分库、Multi-Mount、CJK bigram/断崖截断、零 DDL 盲区聚合、双端 18+4 密钥/PII 规则、AST 验鲜与 Windows 实体镜像 |
+| **03** | `ARCH / UX` | [`03-UX-INTERACTION.md`](03-UX-INTERACTION.md) | **已冻结（v1.2）** | 双面交互规范：Obsidian 四宫格/MOC 视图、Meta-MCP（`pcos_*`）渐进披露、双脑 Librarian 4 行编目单、`reflect_brief` 周回顾与 `ring2_weave_hint` 非阻塞提示、偏好 1 行回执 + 1 秒撤销、三选一冲突裁决、单仓业务胶囊卸载与 CLI `--json` 契约 |
 | **04** | `STD` | [`04-ENGINEERING-STANDARDS.md`](04-ENGINEERING-STANDARDS.md) | **已冻结（v1.0）** | 工程与代码红线：Agent-Native Commit 协议、15 个 Scopes、`tsconfig.base.json` 严格选项、**600 物理行与 11 包 DAG 门禁**、四层测试金字塔与 CI 流水线 |
 | **05** | `SOP` | [`05-EVOKERNEL-MIGRATION-PLAN.md`](05-EVOKERNEL-MIGRATION-PLAN.md) | **已冻结（v1.0）** | EvoKernel v0.5（60,474L）与 `legacy-kb-mcp` 模块级逐一拆解映射、S14 短期双跑对照验证与 5 项一次性切换 SOP 及 60 秒回滚预案 |
 | **06** | `STD` | [`06-TEST-AND-ACCEPTANCE.md`](06-TEST-AND-ACCEPTANCE.md) | **已冻结（v1.0）** | 全量量化验收标准（`AC-01`~`AC-24`）、`employer-kb` 267 篇 6 组黄金回归基准、10,000 篇性能 SLA 压测规程与 Windows/POSIX 测试矩阵 |

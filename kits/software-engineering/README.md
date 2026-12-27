@@ -1,7 +1,7 @@
 # Kit: `software-engineering`（Ring 1）
 
 - **Canonical Scope**: `kits`
-- **Manifest**: [`kit.yaml`](kit.yaml)（`ring: ring-1`, `version: 0.1.0`）
+- **Manifest**: [`kit.yaml`](kit.yaml)（`ring: ring-1`, `version: 1.5.0`）
 - **定位**: 跨语言通用软件工程能力套件，提供 Greenfield/Brownfield 设计模板、PRD⇄ADR `caused_by` 反向回流检查器、Agent-Native Commit 规范与 Ring 3 新仓一键接入模板。
 
 ## 套件资产清单

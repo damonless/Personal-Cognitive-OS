@@ -256,7 +256,7 @@ PCOS 延续“极简工具面、高内聚语义”范式，向所有 AI 宿主�
 | **`pcos_inspect`** | 只读（`R`） | 按 `<mount_id>:<id>` 精准读取 `L2` 章节（`section`）或行号切片（`line_range`），返回当前文件 `sha256` 供乐观锁写入，并按需执行 `code_anchors` AST 验鲜与 `asset_refs` 解析 | 默认单片 `≤ 1,500 tokens`；若 `@pcos/anchor-ast` 检测到源码签名漂移，强制标注 `stale` 告警并写审计日志 | 严禁无限制拉取万行全文；严禁将大体积二进制原件灌入 MCP 通道 |
 | **`pcos_run`** | 受控执行（`X`） | 在 `@pcos/runtime-exec` 隔离沙盒中运行 `90-Capabilities/` 或 Ring 1 Kit 注册微工具（如 PDF/Office Extractor、校验、报文解码、Phase 3 `kb_lookup_customer` 客户查询等，H5-A / H8-A） | 强制校验 `--self-test` 退出码为 0、5s 超时截断、环境变量净化与 Windows/POSIX 进程树清理 | 严禁执行未注册任意 Shell 指令；严禁放任微工具将海量原始输出直接倾倒至对话上下文 |
 | **`pcos_propose`** | 门禁写入（`W`） | 承接 5 态中的 **`create`（新建）**、**`update`（增量更新既有卡）** 与 **`supersede`（以新代旧并立链）**；按场景 D 三通道与场景 E 来源权限路由（含 Ring 2 `gated-rw` 白名单回写） | 强制全量通过 `@pcos/gatekeeper`（防伪抽象 Gate 1.5、密钥/危险命令、ReDoS、保密边界、`editable` 权限与 Ring 0 `hard-invariant` 校验）；`update`/`supersede` 强制校验 **`expected_sha256` 乐观锁**并落盘写前原子回滚快照 | 严禁绕过 `05-Inbox/` 直接覆写 `80-Domains/` 或 `90-Capabilities/`（AI 自主提炼）；严禁无 `expected_sha256` 盲覆盖人类编辑中的文件；严禁向 `mode: ro` 的 Ring 2 静默写入 |
-| **`pcos_curate`** | 生命周期治理（`G`） | 承接 5 态中的 **`move`（跨宫区迁移并自动修链）**、**`retire`（归档/软删退役）** 以及 **`05-Inbox/` 批量审阅晋升**、`supersedes` 折叠、重复卡归并、180 天衰变审计、偏好冲突三选一裁决与过期锚点体检 | 批量变更前必先生成 dry-run 摘要、校验 `expected_sha256` 并建立回滚快照；任何软删除一律转入 `.pcos/trash/`（保留 30 天）；Ring 0 所有者可显式编辑/降级/退役任意 `hard-invariant` | 严禁静默硬删任何文件；严禁 Agent 未经人类确认自行将 `05-Inbox/` 候选规则晋升为全局强约束 |
+| **`pcos_curate`** | 生命周期治理（`G`） | 承接 5 态中的 **`move`（跨宫区迁移并自动修链）**、**`retire`（归档/软删退役）** 以及 **`reflect_brief`（只读 `<1,500t` 跨环反思简报）**、**`05-Inbox/` 批量审阅晋升**、`supersedes` 折叠、重复卡归并、180 天衰变审计（支持 `decay_mode: activity \| recall_only` 与 `grace_days` 默认 14 天）、偏好冲突三选一裁决与过期锚点体检 | 批量变更前必先生成 dry-run 摘要、校验 `expected_sha256` 并建立回滚快照；任何软删除一律转入 `.pcos/trash/`（保留 30 天）；Ring 0 所有者可显式编辑/降级/退役任意 `hard-invariant` | 严禁静默硬删任何文件；严禁 Agent 未经人类确认自行将 `05-Inbox/` 候选规则晋升为全局强约束 |
 
 ### 4.4 跨 10–30 年抗熵增与防僵化机制（Executor vs. Curator 分离，H4-A）
 
@@ -266,9 +266,10 @@ PCOS 延续“极简工具面、高内聚语义”范式，向所有 AI 宿主�
 - **Curator（周期性抗熵增与防僵化态，`@pcos/curator` + `pcos_curate`）**：按周或按需运行确定性体检与整理任务：
   1. **Inbox 批量分诊**：展示 Gatekeeper 预检结果，由人类快速决策 Approve / Edit / Merge / Reject；
   2. **5 态演化与决策折叠**：支持带 `expected_sha256` 乐观锁的 `update` / `supersede` / `move` / `retire`；沿 `supersedes` 链将已过时方案自动降权归档，防止旧规范与新规范同时被检索造成 AI 精神分裂；
-  3. **180 天衰变审计（Decay Audit）**：自动标出超过 **180 天**零召回且未更新的非核心卡片，提示人类决策续期（Keep）、归档（Retire）或降权；
-  4. **偏好冲突三选一裁决（3-Way Prompt）**：当新捕获的偏好或原则与 `10-Self/` 既有条目冲突时，强制弹出三选一提示——**① 覆盖旧偏好（自动记 `supersedes`） / ② 保留旧偏好 / ③ 拆分为带作用域条件的并存规则**；Ring 0 所有者对 `hard-invariant` 始终保有显式修订与退役全权；
-  5. **重复、孤儿与资产守卫**：识别高度相似笔记建议合并，标出断链、超期停留在 `05-Inbox/` 或代码符号已失效（`stale`）的记忆卡片；校验 `asset_refs`（`${ASSETS_ROOT}`/`feishu://`/`gdrive://`）引用完整性，并通过 `pre-push` 拦截超过 2MB 文件、二进制垃圾与疑似密钥。
+  3. **180 天衰变审计（Decay Audit）**：自动标出超过 **180 天**零召回且未更新的非核心卡片，支持 `decay_mode`（`activity` 默认活动口径 / `recall_only` 纯召回口径）与 `grace_days`（新卡默认宽限 14 天），提示人类决策续期（Keep）、归档（Retire）或降权；
+  4. **跨环反思简报（`reflect_brief`）**：按周或按需输出只读 `<1,500 tokens` 反思简报（零后台 LLM API Key），汇总待编织 Ring 3 聚类、检索盲区与漂移告警；
+  5. **偏好冲突三选一裁决（3-Way Prompt）**：当新捕获的偏好或原则与 `10-Self/` 既有条目冲突时，强制弹出三选一提示——**① 覆盖旧偏好（自动记 `supersedes`） / ② 保留旧偏好 / ③ 拆分为带作用域条件的并存规则**；Ring 0 所有者对 `hard-invariant` 始终保有显式修订与退役全权；
+  6. **重复、孤儿与资产守卫**：识别高度相似笔记建议合并，标出断链、超期停留在 `05-Inbox/` 或代码符号已失效（`stale`）的记忆卡片；校验 `asset_refs`（`${ASSETS_ROOT}`/`feishu://`/`gdrive://`）引用完整性，并通过 `pre-push` 拦截超过 2MB 文件、二进制垃圾与疑似密钥。
 
 ---
 
@@ -491,7 +492,7 @@ flowchart TD
 
 - **测试金字塔**：`Test Layer 1` 包内确定性单测（`packages/*/tests/`，`node:test`，零网络）→ `Test Layer 2` 跨包集成测试（`tests/integration/`：Multi-Mount、增量索引、`legacy-kb` Adapter、Gatekeeper、Meta-MCP）→ `Test Layer 3` 平台 E2E 测试（`tests/e2e/`：Windows PowerShell、Hook 拦截、实体镜像 `--check`）→ `Test Layer 4` 万级文档性能基准（`benchmarks/`）。
 - **自顶向下全文档门禁**（导航见 [`docs/README.md`](README.md) 与 [`docs/07-DEVELOPMENT-PLAN.md`](07-DEVELOPMENT-PLAN.md)）：
-  - `00-USER-PROFILE-AND-PREFERENCES.md`（已完成）→ `01-PRD.md`（**已冻结 v1.2**）→ `02-ARCHITECTURE.md`（S2 展开）→ `03-UX-INTERACTION.md`（S3 展开）→ `04-ENGINEERING-STANDARDS.md`（规范草案就绪，S3 冻结）→ `05-EVOKERNEL-MIGRATION-PLAN.md`（S3 立项冻结）→ `06-TEST-AND-ACCEPTANCE.md`（S3 立项冻结）→ `07-DEVELOPMENT-PLAN.md`（**S1–S18 执行总表与防漂移工作卡，已建立**）。
+  - `00-USER-PROFILE-AND-PREFERENCES.md`（已完成）→ `01-PRD.md`（**已冻结 v1.4**）→ `02-ARCHITECTURE.md`（已冻结 v1.2）→ `03-UX-INTERACTION.md`（已冻结 v1.2）→ `04-ENGINEERING-STANDARDS.md`（已冻结）→ `05-EVOKERNEL-MIGRATION-PLAN.md`（已冻结）→ `06-TEST-AND-ACCEPTANCE.md`（已冻结）→ `07-DEVELOPMENT-PLAN.md`（S1–S18 `v1.0.0` 已闭环）。
 
 ---
 
@@ -502,9 +503,9 @@ flowchart TD
 | 阶段 | 状态 | 核心目标与交付物 | 退出门禁（Exit Gate） |
 | :--- | :--- | :--- | :--- |
 | **Phase 0：考古摸底与基线定界** | **已完成** | 本机 6 大资产实盘核验、EvoKernel 痛点清算、[`00-USER-PROFILE-AND-PREFERENCES.md`](00-USER-PROFILE-AND-PREFERENCES.md) 落地、Monorepo 与 `palace-template/` 物理骨架创建。 | 全仓事实核验 100% 实证对齐、零虚构路径、0 断链。 |
-| **Phase 1：自顶向下蓝图对齐与契约冻结（S1 ~ S3）** | **进行中（S1 已完成）** | **S1 已完成**：冻结本 PRD v1.2（Q1~Q10 & H1~H12）、同步全仓文档与建立 `07-DEVELOPMENT-PLAN.md`。**S2–S3**：依次展开冻结 [`02-ARCHITECTURE.md`](02-ARCHITECTURE.md)、`schemas/*.schema.json`、[`03-UX-INTERACTION.md`](03-UX-INTERACTION.md)、[`04-ENGINEERING-STANDARDS.md`](04-ENGINEERING-STANDARDS.md)、`05-EVOKERNEL-MIGRATION-PLAN.md` 与 `06-TEST-AND-ACCEPTANCE.md`。 | 架构、交互、工程规范、迁移计划、验收矩阵及 6 份 JSON Schema 全部签字冻结。 |
-| **Phase 2：微内核 MVP、双库增量引擎与核心切换（S4 ~ S14）** | 未开始 | S4 执行 `git init` 与 Commit/600 行/DAG/密钥守卫脚本（H10-A）；按 DAG 编码 11 个 `@pcos/*` 包（受限 YAML、物理分库、`<5ms` 惰性增量双 FTS5、`legacy-kb` Adapter、`AssetProvider`、Gatekeeper、AST 按需验鲜、双脑 Librarian 原语、5 态动态演化、`HostAdapter` 抽象 + Antigravity 深度支持与模块化 `pcos-antigravity-hook`、Ring 3 实体镜像、Meta-MCP `pcos_*`）；实例化 Ring 0 个人主宫殿；双跑对照验收后执行 5 项切换清单一次性切至 `pcos_*`。 | 核心单测与 Windows E2E 100% 通过；`employer-kb` 267 篇零改写挂载召回率 ≥95% 对齐 `legacy-kb-mcp`；CI 600 物理行与 DAG 检查 0 违规；旧 `evo-kernel`/`legacy-kb-mcp` 安全下线。 |
-| **Phase 3：全有环工作流、多宿主与云盘联邦、万级压测（S15 ~ S18）** | 未开始 | 落地 4 个内置 Ring 1 `kits/`（含新仓 Bootstrap SOP、有环 PRD⇄ADR、调研/学习套件、PDF/Office Extractor、`kb_lookup_customer` 微工具与 `deliverable-qa`）；基于 `HostAdapter` 扩展 Claude Code / Codex / Cursor / Windsurf（Q8-B）；接入个人非密级 `gdrive://` `fullText` 二级联邦检索（H3-A）；完成 10,000 篇基准压测与可选外部只读可视化壳评估（Q10-A）。 | 万级性能基准全线达标；多宿主 E2E 通过；端到端实测通过 1 个真实项目全周期闭环；发布 `v1.0.0` Milestone Tag。 |
+| **Phase 1：自顶向下蓝图对齐与契约冻结（S1 ~ S3）** | **已闭环（v1.0.0 → v1.5.0）** | 冻结本 PRD（现演进至 v1.4，含 Q1~Q10 & H1~H12、`ADR-0001` 与 `ADR-0002`）、[`02-ARCHITECTURE.md`](02-ARCHITECTURE.md)、[`03-UX-INTERACTION.md`](03-UX-INTERACTION.md)、[`04-ENGINEERING-STANDARDS.md`](04-ENGINEERING-STANDARDS.md)、[`05-EVOKERNEL-MIGRATION-PLAN.md`](05-EVOKERNEL-MIGRATION-PLAN.md)、[`06-TEST-AND-ACCEPTANCE.md`](06-TEST-AND-ACCEPTANCE.md) 与 6 份 JSON Schema。 | 已签字冻结，后续架构回流由 ADR 持续维护。 |
+| **Phase 2：微内核 MVP、双库增量引擎与核心切换（S4 ~ S14）** | **已闭环发布（v1.0.0 → v1.5.0）** | 落地 Git Hooks/600 行/DAG/密钥守卫与 11 个 `@pcos/*` 包（受限 YAML、物理分库、`<5ms` 惰性增量双 FTS5 + CJK bigram + 断崖截断、Read-Time Schema Adapter、`AssetProvider`、Gatekeeper、AST 按需验鲜、双脑 Librarian、5 态演化、`HostAdapter` + Antigravity、`pcos-antigravity-hook`、Ring 3 实体镜像、Meta-MCP `pcos_*`）；完成 5 项切换并演进至 `v1.5.0`。 | 全量单测、Windows/Linux CI 与 `v1.0.0`–`v1.5.0` 发布验收已通过。 |
+| **Phase 3：全有环工作流、多宿主与云盘联邦、万级压测（S15 ~ S18）** | **已闭环发布（v1.0.0 → v1.5.0）** | 落地 4 个 Ring 1 `kits/`（版本 `1.5.0`）、多宿主 `HostAdapter` 扩展、个人非密级 `gdrive://` `fullText` 二级联邦、万级 SLA 压测、`EXT-003` 双语召回准确度基准、分层 18+4 密钥/PII 守卫与 `reflect_brief` 认知飞轮。 | 万级 SLA、`EXT-003` 4 桶基准与多宿主 E2E 全绿，已发布 `v1.0.0`→`v1.5.0` Milestone Tags。 |
 
 ### 8.2 可量化核心验收指标（North Star SLA）
 

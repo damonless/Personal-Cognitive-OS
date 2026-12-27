@@ -3,8 +3,8 @@ id: pcos-doc-06-test-acceptance
 type: test-plan
 title: Personal Cognitive OS（PCOS）量化验收标准与跨平台测试矩阵
 status: active
-updated: 2026-12-02
-summary: 冻结 AC-01~AC-24 量化验收矩阵、employer-kb 267 篇 6 组黄金回归基准、万级文档 SLA 压测规程与 Windows/POSIX 测试矩阵。
+updated: 2026-12-27
+summary: 冻结 AC-01~AC-24 量化验收矩阵、EXT-003 防过拟合双语召回基准、双端密钥/PII 1:1 等价测试、万级 SLA 压测规程与 Windows/POSIX 测试矩阵。
 tags:
   - testing
   - acceptance-criteria
@@ -20,8 +20,8 @@ editable: human-owned
 
 # 06 — 量化验收标准与跨平台测试矩阵
 
-> **文档状态**：`Phase 1 已冻结（v1.0 · Frozen · 对齐 PRD v1.2 §8.2 & benchmarks/README.md）`
-> **上游基线**：[`01-PRD.md`](01-PRD.md)（§8.2）、[`02-ARCHITECTURE.md`](02-ARCHITECTURE.md)、[`04-ENGINEERING-STANDARDS.md`](04-ENGINEERING-STANDARDS.md)、[`../benchmarks/README.md`](../benchmarks/README.md)
+> **文档状态**：`Phase 1 已冻结（v1.0 · Frozen · 对齐 PRD v1.4 §8.2 & benchmarks/README.md）`
+> **上游基线**：[`01-PRD.md`](01-PRD.md)（v1.4 §8.2）、[`02-ARCHITECTURE.md`](02-ARCHITECTURE.md)、[`04-ENGINEERING-STANDARDS.md`](04-ENGINEERING-STANDARDS.md)、[`../benchmarks/README.md`](../benchmarks/README.md)
 
 ---
 
@@ -41,7 +41,7 @@ editable: human-owned
 
 | AC 编号 | 验收项 | 量化断言与硬阈值 | 目标阶段 | 测试层 |
 | :--- | :--- | :--- | :---: | :---: |
-| **AC-01** | 600 物理行反巨石门禁 | `packages/*/src/**` 与 `scripts/**` 中超过 600 物理行的非豁免文件数 **= 0** | `S4` ~ `S18` | CI / Layer 1 |
+| **AC-01** | 600 物理行反巨石门禁 | `packages/*/src/**`、`scripts/**`、`kits/**`、`integrations/**`、`assets-template/**` 中超过 600 物理行的非豁免文件数 **= 0** | `S4` ~ `v1.5.0` | CI / Layer 1 |
 | **AC-02** | 11 包严格 DAG 拓扑 | 0 循环依赖、0 越层引用、0 深层 `/src/` 导入、`packages/*` 三方运行时依赖 **= 0** | `S4` ~ `S18` | CI / Layer 1 |
 | **AC-03** | Agent-Native Commit 门禁 | 违规 Header/Scope/`Why:`/`Verify:` 或 Tier 2 缺 `[kebab-key]` 提交拦截率 **= 100%** | `S4` | Layer 3 |
 | **AC-04** | 冷启动 Git 上下文性能 | 300+ 提交 / 10+ Tag 下 `git-context.mjs --brief` 耗时 **≤ 1,000 ms** 且输出 **≤ 8,000 字符** | `S4` / `S18` | Layer 4 |
@@ -119,6 +119,22 @@ editable: human-owned
   5. AI 冷启动 `L0` + 首轮 `L1` 总预算：**≤ 2,500 tokens**；
   6. `scripts/git-context.mjs --brief`：**≤ 1,000 ms** 且 **≤ 8,000 字符**；
   7. `pcos undo-pref` 偏好回滚 + 宿主同步：**≤ 1 s**。
+
+---
+
+## 4.1 防过拟合双语召回准确率基准（`EXT-003`）与双端密钥/PII 等价测试
+
+- **命令**：`node benchmarks/run-sla-benchmarks.mjs --accuracy-only`（零 LLM Judge，`< 2.5 s`）。
+- **反作弊门禁**：每次运行强制执行 `assertZeroLexiconOverlap`，确认 `oov_holdout` 查询词元与双语词典 **零重合**。
+
+| 评估桶 | 最小样本量 | 核心指标与通过阈值 |
+| :--- | :---: | :--- |
+| `in_lexicon` | 10（含预算压力） | `Hit@1 >= 0.85`、`Hit@5 = 1.0`、`MRR@5 >= 0.90`、`NDCG@5 >= 0.90`、`Hit@Budget = 1.0` |
+| `oov_holdout` | 12（含短 CJK/标识符/错误码/预算压力） | 零词典重合门禁通过 + `Hit@1 >= 0.85`、`Hit@5 = 1.0`、`MRR@5 >= 0.90`、`NDCG@5 >= 0.90`、`Hit@Budget = 1.0` |
+| `unanswerable` | 8（全缺 + 部分噪声） | `false_positive_rate = 0` |
+| `dual_path_superseded` | 5（含 `ring-3` 折叠至 `peers.cases`） | `pass_rate = 1.0`（Path A 屏蔽 `superseded`；Path B `active > superseded`） |
+
+- **双端密钥/PII 1:1 等价回归（`tests/tooling/governance-scripts.test.mjs`）**：断言 `scripts/guard-patterns.mjs` 与 `@pcos/gatekeeper` `secret-pii-rules.ts` 在 **18 类强前缀密钥**与 **4 类 `public` PII** 上的规则 ID、标签、原因、正则源码/标志位、ReDoS 安全性与正负测试向量 **100% 等价**。
 
 ---
 

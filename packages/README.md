@@ -19,4 +19,4 @@
 | **Pkg Layer 4** | `mcp-server/` (`@pcos/mcp-server`) | `mcp` | 薄 Meta-MCP stdio 路由：`pcos_search`/`pcos_inspect`（`L0/L1/L2`+`section/line` 切片+按需 AST 验鲜）/`pcos_run`/`pcos_propose`/`pcos_curate`（映射 5 态演化） | 协议复用 + 推倒重写（废弃 `handlers.ts` 4,081L 与 `mcp/proxy.ts`） |
 | **Pkg Layer 4** | `cli/` (`@pcos/cli`) | `cli` | 薄命令行入口（每子命令独立文件：`init`/`mount`/`unmount`/`index`/`ingest`/`bootstrap`/`doctor`/`stats`/`curate`/`sync-hosts`/`undo-pref`/`migrate`） | 推倒重写（废弃 `cli/{index,init,harness,ui,virtualize,visualizer}.ts`；重写 `bootstrap`/`audit`/`score`） |
 
-*注：11 个微内核包已于 `v1.0.0` GA 全量落地，当前基线为 `v1.2.0+`；包间 DAG 拓扑与单源码文件 ≤ 600 物理行（软目标 ≤ 400 行）门禁持续由本地与远端 CI 强制守卫。*
+*注：11 个微内核包已于 `v1.0.0` GA 全量落地，当前基线为 `v1.5.0`；包间 DAG 拓扑与单源码文件 ≤ 600 物理行（软目标 ≤ 400 行）门禁持续由本地与远端 CI 强制守卫。*
