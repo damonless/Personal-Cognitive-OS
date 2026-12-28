@@ -3,7 +3,7 @@ id: pcos-plan-0010-palacekernel-npm-bundle-and-public-launch
 type: plan
 title: PCOS 推进计划书 · PLAN-0010：PalaceKernel 单包 npx 分发、私词外置脱钩与开源门面升级
 status: closed
-updated: 2026-12-27
+updated: 2026-12-28
 summary: 在不破坏 11 包 5 层 29 边零依赖 DAG 与 5 工具 Meta-MCP 不变量的前提下，完成公开仓私词规则外置与全历史无痕脱钩、palacekernel 零依赖单包 npx 分发构建器、三系统 CI 矩阵与中英双语开源门面升级。
 tags:
   - plan
@@ -19,7 +19,7 @@ editable: human-owned
 # PCOS 推进计划书 · PLAN-0010：PalaceKernel 单包 npx 分发、私词外置脱钩与开源门面升级（Target: `v1.5.0` Post-GA Storefront）
 
 > **计划编号**：`PLAN-0010` · **文件命名**：`docs/plans/PLAN-0010-palacekernel-npm-bundle-and-public-launch.md` · **目标版本**：`v1.5.0`（门面与分发基建升级） · **状态**：`closed`
-> **基线 Commit**：`2107025`（`v1.5.0`） · **立项时间**：`2026-12-27 23:15 +08:00` · **动工时间**：`2026-12-27 23:20 +08:00` · **完工时间**：`2026-12-27 23:58 +08:00`
+> **基线 Commit**：`2107025`（`v1.5.0`） · **立项时间**：`2026-12-27 23:15 +08:00` · **动工时间**：`2026-12-27 23:20 +08:00` · **完工时间**：`2026-12-28 11:01 +08:00`
 
 ---
 
@@ -52,8 +52,8 @@ editable: human-owned
 | :---: | :--- | :--- | :--- |
 | `I-01` | `scripts/guard-patterns.mjs`、`scripts/pre-push-guard.mjs`、`tests/tooling/ecosystem-guards.test.mjs`、`tests/integration/ring1-kits-s16.test.ts` | 外置私有防回归规则至 `~/.pcos/private-guard-words.json` 及可选环境变量 `PCOS_PRIVATE_GUARD_WORDS_JSON` / `PCOS_PRIVATE_GUARD_WORDS_FILE`；`TEXT_EXTS` 补充 `.svg`；测试全部改用合成脱敏词条与注入配置校验。 | 公开 CI 零外部配置可独立通过；本机私有宫殿与母仓推送继续受本地词表强拦截保护。 |
 | `I-02a` | `packages/contracts/src/validator.ts`、`packages/mcp-server/src/context.ts`、`packages/cli/src/commands/{index,bootstrap,init}.ts` | 将 5 处固定相对层级资源查找升级为 `PCOS_PACKAGE_ROOT` 优先 + 自 `import.meta.url` 向上有界探测（`schemas/`、`kits/`、`palace-template/`、`assets-template/`），并在 `pcos init` 时按需初始化原件库 8 宫区骨架。 | monorepo 源码/编译态与独立 npm 单包安装态双端 100% 兼容，既有 CLI 测试零破坏。 |
-| `I-02b` | `packages/cli/src/bin.ts`、`packages/mcp-server/src/{cli-entry,stdio-runner,index}.ts`、`scripts/pack-npm-bundle.mjs`、`tests/tooling/npm-bundle.test.mjs` | 在 CLI/MCP 进程入口动态导入前静默 Node 22 `ExperimentalWarning: SQLite`（保留其余所有警告）；新增零依赖 `scripts/pack-npm-bundle.mjs` 生成自包含 `palacekernel` npm 单包（重写包内 `@pcos/*` 相对 ESM 导入，内置 `palacekernel` / `pcos` / `pcos-mcp` / `pcos-antigravity-hook` 可执行入口，支持 `npx -y palacekernel mcp --palace <dir>`），并在 `os.tmpdir()` 隔离目录完成 `npm pack` 全链路冒烟测试。 | 零 `node_modules` 嵌套依赖，兼容 `npx` / `npm i -g` / `pnpm dlx`；不触碰 11 包 DAG 边。 |
-| `I-03` | `.github/workflows/ci.yml`、`packages/index-engine/src/lazy-sync.ts` | `test-matrix.strategy.matrix.os` 扩展为 `[ubuntu-latest, windows-latest, macos-latest]`；针对 macOS `libuv` `FSEvents` 150 ms 内核合并延迟与后台 `CFRunLoop` 启动窗口，在 `darwin` 平台对 `<= 64` 篇挂载补充亚毫秒级 `.md` stat 兜底探测（零非 `.md` 误写事务，保持 `< 5 ms` `SLA-2`）。 | 三大主流桌面与服务器 OS 全量跑通 328+ 自动化测试，不削弱既有 `25 ms` 增量同步断言。 |
+| `I-02b` | `packages/cli/src/bin.ts`、`packages/mcp-server/src/{cli-entry,stdio-runner,index}.ts`、`packages/host-sync/src/hook/{entry,runner,context-injector,lazy-probe}.ts`、`scripts/{init-assets-vault,pack-npm-bundle}.mjs`、`tests/tooling/npm-bundle.test.mjs` | 在 CLI/MCP/Hook 进程入口动态导入前静默 Node 22 `ExperimentalWarning: SQLite` 并修复软链 `realpath` 主入口判定；新增零依赖 `scripts/pack-npm-bundle.mjs` 生成自包含 `palacekernel` npm 单包（内置 `palacekernel` / `pcos` / `pcos-mcp` / `pcos-antigravity-hook` 可执行入口与 5 个子路径 `exports`），并在含空格与中文的 `os.tmpdir()` 隔离目录完成全链路冒烟测试。 | 零 `node_modules` 嵌套依赖，兼容 `npx` / `npm i -g` / `pnpm dlx`；不触碰 11 包 DAG 边。 |
+| `I-03` | `.github/workflows/ci.yml`、`packages/index-engine/src/{cold-sync,lazy-sync,index}.ts` | `test-matrix.strategy.matrix.os` 扩展为 `[ubuntu-latest, windows-latest, macos-latest]`；保持冷挂载并发 `fsp.stat`（Windows 10k-doc `SLA-2 P95=2.933 ms < 5 ms`），并在 `darwin` 平台对 `<= 64` 篇挂载补充亚毫秒级直属文件 + 新建子目录 `.md` 探测与 `mount_dirs` 脏目录同步（零非 `.md` 误写事务）。 | 三大主流桌面与服务器 OS 全量跑通 329+ 自动化测试，严守 `[v140-orthogonal-ring-and-search-hardening]` `SLA-2` 预算。 |
 | `I-04` | `README.md`、`README.zh-CN.md`、GitHub Releases / Metadata | 重写高转化英文主门面 `README.md`（`PalaceKernel — Personal Cognitive OS`）与对等中文版 `README.zh-CN.md`，补齐竞品对比、量化基准、`npx` 零克隆与源码双路径快速上手、修正 `uv run pcos-catalog` 及相对路径；清理 GitHub Releases 裸 YAML 头并更新仓库简介与 Topics。 | 纯文档与门面元数据升级，所有内部相对链接经脚本 100% 校验。 |
 
 ---
@@ -66,18 +66,19 @@ editable: human-owned
 | Step 1 | `2026-12-27 23:37` | `2026-12-27 23:39` | `0516160` | `docs(docs)` | 建档 `PLAN-0010` 并登记至 `docs/plans/README.md` 与 `docs/README.md` |
 | Step 2 | `2026-12-27 23:40` | `2026-12-27 23:52` | `3178844` | `feat(multi)` | 私词规则外置 + `.svg` 扫描 + `palacekernel` 单包构建器（含 `_gitignore` 还原与 SQLite 实验警告静默）+ 5 处资源弹性定位 + `macos-latest` CI |
 | Step 3 | `2026-12-27 23:53` | `2026-12-27 23:58` | `40b86f8` | `docs(docs)` | 重写英文主门面 `README.md` 并新增 `README.zh-CN.md`，回填 `PLAN-0010` 全量验证实证 |
-| Step 4 | `2026-12-28 00:08` | `2026-12-28 00:22` | `bd61645`, `d728e5d` | `fix(tooling)` / `fix(index)` | 修复 Windows 冒烟测试 MCP 子进程 `close` 同步清理与 macOS `FSEvents` 150 ms 合并窗口 `<= 64` 篇挂载探测，远端 6-Job CI 全绿 |
+| Step 4 | `2026-12-28 00:08` | `2026-12-28 00:44` | `bd61645`, `d728e5d`, `19d3a68`, `34bf047` | `fix(tooling)` / `fix(index)` / `docs(docs)` | 修复 Windows 冒烟测试 MCP 子进程 `close` 同步清理与 macOS `FSEvents` 150 ms 合并窗口探测 |
+| Step 5 (Red-Team Audit Fix) | `2026-12-28 10:12` | `2026-12-28 11:01` | `d607a37` | `fix(multi)` | 独立复审修复：恢复冷挂载并发 `fsp.stat` 保住 Windows 10k-doc `SLA-2 < 5ms`、补齐 Darwin 新建子目录与 `mount_dirs` 脏目录同步、修复 `pcos-antigravity-hook` SQLite 实验警告与 POSIX 软链 `realpath` 主入口判定、对齐单包 `init-assets` / `--help` / `mcp` 退出码并扩展空格+中文路径与 5 个 ESM `exports` 隔离测试（CI `52212130881` 6/6 全绿） |
 
 ---
 
 ## 5. 全量验证实证（Verification Record）
 
-- `npm.cmd run build` & `npm.cmd run typecheck`: **PASS**（11 包 + 12 个测试 `tsconfig` 零错误）
-- `npm.cmd test`: **PASS**（Batch 1 `247/247` + Batch 2 `81/84`，`3` 项环境门控跳过，合计 `328/331` 通过，`0` 失败）
-- `node scripts/pack-npm-bundle.mjs --smoke-test`: **PASS**（`palacekernel@1.5.0` 单包 `412.2 KB`，仓库外 `os.tmpdir()` 独立安装通过 `init`、`init-assets --verify`、`doctor`、`bootstrap` 与 5 工具 `mcp` stdio JSON-RPC 握手，`.gitignore` 双端完整还原，`stderr` 零 `ExperimentalWarning` 噪声）
-- `npm.cmd run check:limits` / `check:guard` / `check:commits`: **PASS**（`0 warnings, 0 blocks`；`478` 个文件公开仓模式与 `50` 组自测向量通过；`145+` 提交历史规范校验通过；`116` 个 Markdown 文件 `341` 条相对链接 `0` 断链）
-- `npm.cmd run bench`: **PASS**（10,000 篇文档 `7/7` North Star SLA 通过：`SLA-1 8204.3 ms`、`SLA-2 P95=3.123 ms`、`SLA-3 P95=5.459 ms`、`SLA-4 P95=4.327 ms`、`SLA-5 647t`、`SLA-6 P95=298.23 ms / 7960c`、`SLA-7 P95=29.201 ms`；`EXT-003` 双语召回准确度 `4/4` 评估桶全绿）
-- 远端 CI（`ubuntu-latest` × `windows-latest` × `macos-latest` + `governance-gate` + `typecheck` + `benchmark-gate`）: **6/6 PASS**（Run `52136583431`）
+- `npm.cmd run build` & `npm.cmd run typecheck`: **PASS**（11 包 + 12 个测试 `tsconfig` 零错误；独立 `NodeNext` `skipLibCheck=false` TypeScript 消费者对单包 `.d.ts` 校验零错误）
+- `npm.cmd test`: **PASS**（Batch 1 `247/247` + Batch 2 `82/85`，`3` 项环境门控跳过，合计 `329/332` 通过，`0` 失败）
+- `node scripts/pack-npm-bundle.mjs --smoke-test`: **PASS**（`palacekernel@1.5.0` 单包 `414.4 KB`，含空格与中文的 `os.tmpdir()` 独立安装通过 `init`、`init-assets --self-test/--verify`、`doctor`、含 Git Hook 的 `bootstrap`、`pcos-mcp --help`、`pcos-antigravity-hook --self-test`、5 工具 `mcp` stdio 握手 + `pcos_run` 套件自检及清空 `PCOS_PACKAGE_ROOT` 下的 5 路 ESM `exports` 导入，`stderr` 零 `ExperimentalWarning` 噪声）
+- `npm.cmd run check:limits` / `check:guard` / `check:commits`: **PASS**（`0 warnings, 0 blocks`；`479` 个文件公开仓模式与 `49` 组自测向量通过；`151+` 提交历史规范校验通过；`116` 个 Markdown 文件 `341` 条相对链接 `0` 断链；`2,416` 个 Git 对象全量私词与拼接扫描 `0` 命中）
+- `npm.cmd run bench`: **PASS**（10,000 篇文档 `7/7` North Star SLA 通过：`SLA-1 9406.5 ms`、`SLA-2 P95=2.933 ms`、`SLA-3 P95=5.168 ms`、`SLA-4 P95=4.066 ms`、`SLA-5 647t`、`SLA-6 P95=293.0 ms / 7960c`、`SLA-7 P95=64.385 ms`；`EXT-003` 双语召回准确度 `4/4` 评估桶全绿）
+- 远端 CI（`ubuntu-latest` × `windows-latest` × `macos-latest` + `governance-gate` + `typecheck` + `benchmark-gate`）: **6/6 PASS**（Run `52212130881`）
 
 ---
 
