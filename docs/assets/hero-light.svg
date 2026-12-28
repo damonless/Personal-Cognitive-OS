@@ -1,0 +1,122 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="560" viewBox="0 0 1200 560" role="img" aria-label="PalaceKernel four-layer architecture diagram">
+  <title>PalaceKernel v1.5.0 Architecture</title>
+  <defs>
+    <clipPath id="pk-kernel-clip-light">
+      <rect x="364" y="148" width="472" height="264" rx="8"/>
+    </clipPath>
+    <filter id="pk-elev-light" x="-4%" y="-6%" width="108%" height="118%">
+      <feDropShadow dx="0" dy="8" stdDeviation="14" flood-color="#1A1916" flood-opacity="0.07"/>
+    </filter>
+    <marker id="pk-arr-light" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M1.5 1.5 L6.5 4 L1.5 6.5" fill="none" stroke="rgba(26, 25, 22, 0.26)" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+    <marker id="pk-arr-start-light" viewBox="0 0 8 8" refX="1" refY="4" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M6.5 1.5 L1.5 4 L6.5 6.5" fill="none" stroke="rgba(26, 25, 22, 0.26)" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+  </defs>
+
+  <!-- Outer sheet -->
+  <rect x="0.5" y="0.5" width="1199" height="559" rx="8" fill="#F7F5F0" stroke="rgba(26, 25, 22, 0.11)" stroke-width="1"/>
+
+  <!-- Top bar -->
+  <g id="header">
+    <g transform="translate(48 34) scale(1.0833)">
+  <rect x="2" y="2" width="20" height="20" rx="1.5" fill="none" stroke="#1A1916" stroke-width="1.5"/>
+  <rect x="6.25" y="6.25" width="11.5" height="11.5" rx="0.75" fill="none" stroke="#57534A" stroke-width="1.25"/>
+  <rect x="9.75" y="9.75" width="4.5" height="4.5" rx="0.5" fill="#B85332"/>
+</g>
+    <g transform="translate(86 31)" aria-label="PalaceKernel">
+      <mask id="satori_om-id" maskUnits="userSpaceOnUse" x="0" y="0" width="160" height="32"><rect x="0" y="0" width="160" height="32" fill="#fff"/></mask><g><path fill="#1A1916" d="M1.1 24L1.1 22.8L2.7 22.8L2.7 9.8L1.1 9.8L1.1 8.6L8.8 8.6Q11 8.6 12.2 9.7Q13.4 10.8 13.4 12.8L13.4 12.8Q13.4 14.9 12.1 16Q10.9 17.1 8.7 17.1L8.7 17.1L5.3 17.1L5.3 22.8L7.4 22.8L7.4 24L1.1 24ZM5.3 9.9L5.3 15.8L8.2 15.8Q9.4 15.8 10 15.2Q10.6 14.5 10.6 13.4L10.6 13.4L10.6 12.4Q10.6 11.3 10 10.6Q9.4 9.9 8.2 9.9L8.2 9.9L5.3 9.9ZM17.9 24.3L17.9 24.3Q16.1 24.3 15.3 23.4Q14.4 22.6 14.4 21.1L14.4 21.1Q14.4 19.4 15.6 18.6Q16.8 17.7 19.5 17.7L19.5 17.7L21.1 17.7L21.1 16.2Q21.1 14.9 20.5 14.2Q19.9 13.5 18.6 13.5L18.6 13.5Q17.5 13.5 17 13.8L17 13.8L17 13.9Q17.2 14 17.4 14.2Q17.6 14.5 17.6 15L17.6 15Q17.6 15.6 17.3 16Q16.9 16.4 16.2 16.4L16.2 16.4Q15.6 16.4 15.3 16Q14.9 15.6 14.9 14.9L14.9 14.9Q14.9 14.4 15.2 14Q15.5 13.5 16 13.1Q16.6 12.7 17.4 12.5Q18.3 12.3 19.3 12.3L19.3 12.3Q21.4 12.3 22.5 13.3Q23.5 14.2 23.5 16L23.5 16L23.5 22.8L25 22.8L25 23.8Q24.7 24 24.2 24.1Q23.7 24.3 23.2 24.3L23.2 24.3Q22.2 24.3 21.7 23.7Q21.2 23.2 21.2 22.4L21.2 22.4L21.2 22.3L21.1 22.3Q21 22.7 20.7 23Q20.5 23.4 20.1 23.6Q19.7 23.9 19.2 24.1Q18.6 24.3 17.9 24.3ZM18.8 22.7L18.8 22.7Q19.8 22.7 20.4 22.3Q21.1 21.8 21.1 20.7L21.1 20.7L21.1 18.8L19.7 18.8Q18.2 18.8 17.6 19.3Q16.9 19.8 16.9 20.7L16.9 20.7L16.9 21.2Q16.9 22 17.4 22.3Q18 22.7 18.8 22.7ZM25.9 24L25.9 22.8L27.4 22.8L27.4 9.3L25.9 9L25.9 8.1L29.9 7.3L29.9 22.8L31.4 22.8L31.4 24L25.9 24ZM36 24.3L36 24.3Q34.3 24.3 33.4 23.4Q32.5 22.6 32.5 21.1L32.5 21.1Q32.5 19.4 33.7 18.6Q34.9 17.7 37.6 17.7L37.6 17.7L39.2 17.7L39.2 16.2Q39.2 14.9 38.6 14.2Q38 13.5 36.7 13.5L36.7 13.5Q35.6 13.5 35.1 13.8L35.1 13.8L35.1 13.9Q35.3 14 35.5 14.2Q35.7 14.5 35.7 15L35.7 15Q35.7 15.6 35.4 16Q35 16.4 34.3 16.4L34.3 16.4Q33.7 16.4 33.4 16Q33 15.6 33 14.9L33 14.9Q33 14.4 33.3 14Q33.6 13.5 34.1 13.1Q34.7 12.7 35.5 12.5Q36.4 12.3 37.4 12.3L37.4 12.3Q39.5 12.3 40.6 13.3Q41.6 14.2 41.6 16L41.6 16L41.6 22.8L43.1 22.8L43.1 23.8Q42.8 24 42.3 24.1Q41.8 24.3 41.3 24.3L41.3 24.3Q40.3 24.3 39.8 23.7Q39.3 23.2 39.3 22.4L39.3 22.4L39.3 22.3L39.2 22.3Q39.1 22.7 38.8 23Q38.6 23.4 38.2 23.6Q37.8 23.9 37.3 24.1Q36.7 24.3 36 24.3ZM36.9 22.7L36.9 22.7Q37.9 22.7 38.5 22.3Q39.2 21.8 39.2 20.7L39.2 20.7L39.2 18.8L37.8 18.8Q36.3 18.8 35.7 19.3Q35 19.8 35 20.7L35 20.7L35 21.2Q35 22 35.6 22.3Q36.1 22.7 36.9 22.7ZM49.7 24.3L49.7 24.3Q48.4 24.3 47.4 23.8Q46.4 23.4 45.7 22.6Q45 21.8 44.6 20.7Q44.3 19.6 44.3 18.3L44.3 18.3Q44.3 16.9 44.7 15.8Q45.1 14.7 45.9 13.9Q46.6 13.1 47.6 12.7Q48.7 12.3 49.9 12.3L49.9 12.3Q51.8 12.3 52.8 13.1Q53.9 13.9 53.9 15.1L53.9 15.1Q53.9 15.9 53.5 16.3Q53.1 16.7 52.4 16.7L52.4 16.7Q51.6 16.7 51.3 16.3Q50.9 15.9 50.9 15.3L50.9 15.3Q50.9 14.8 51.1 14.4Q51.4 14.1 51.8 13.9L51.8 13.9L51.8 13.8Q51.6 13.7 51.2 13.6Q50.8 13.5 50.2 13.5L50.2 13.5Q49.5 13.5 48.9 13.7Q48.3 14 47.8 14.5Q47.4 14.9 47.2 15.6Q47 16.3 47 17.1L47 17.1L47 19Q47 20.6 47.8 21.6Q48.6 22.5 50 22.5L50 22.5Q51.3 22.5 52.1 22Q52.8 21.4 53.2 20.6L53.2 20.6L54.1 21.1Q53.9 21.7 53.6 22.3Q53.2 22.8 52.6 23.3Q52.1 23.7 51.3 24Q50.6 24.3 49.7 24.3ZM60.5 24.3L60.5 24.3Q59.3 24.3 58.3 23.8Q57.3 23.4 56.6 22.6Q55.9 21.8 55.6 20.7Q55.2 19.6 55.2 18.3L55.2 18.3Q55.2 16.9 55.6 15.8Q56 14.7 56.7 13.9Q57.4 13.2 58.3 12.7Q59.3 12.3 60.4 12.3L60.4 12.3Q61.6 12.3 62.5 12.7Q63.4 13.1 64.1 13.8Q64.7 14.5 65.1 15.5Q65.4 16.5 65.4 17.7L65.4 17.7L65.4 18.3L57.9 18.3L57.9 19Q57.9 20.7 58.7 21.6Q59.6 22.5 61 22.5L61 22.5Q62.3 22.5 63.1 22Q63.9 21.4 64.2 20.6L64.2 20.6L65.2 21.2Q65 21.7 64.6 22.3Q64.2 22.8 63.6 23.3Q63.1 23.7 62.3 24Q61.5 24.3 60.5 24.3ZM57.9 16.8L57.9 17.1L62.9 17.1L62.9 16.9Q62.9 15.3 62.3 14.4Q61.7 13.5 60.4 13.5L60.4 13.5Q59.2 13.5 58.5 14.4Q57.9 15.2 57.9 16.8L57.9 16.8ZM66.9 24L66.9 22.8L68.5 22.8L68.5 9.8L66.9 9.8L66.9 8.6L72.7 8.6L72.7 9.8L71.1 9.8L71.1 16.7L71.2 16.7L73.5 14.2L77.5 9.8L75.8 9.8L75.8 8.6L80.8 8.6L80.8 9.8L79.3 9.8L74.9 14.5L80.1 22.8L81.6 22.8L81.6 24L75.6 24L75.6 22.8L77.1 22.8L73.1 16.3L71.1 18.4L71.1 22.8L72.7 22.8L72.7 24L66.9 24ZM87.2 24.3L87.2 24.3Q85.9 24.3 84.9 23.8Q83.9 23.4 83.2 22.6Q82.6 21.8 82.2 20.7Q81.8 19.6 81.8 18.3L81.8 18.3Q81.8 16.9 82.2 15.8Q82.6 14.7 83.3 13.9Q84 13.2 85 12.7Q85.9 12.3 87.1 12.3L87.1 12.3Q88.2 12.3 89.1 12.7Q90.1 13.1 90.7 13.8Q91.4 14.5 91.7 15.5Q92.1 16.5 92.1 17.7L92.1 17.7L92.1 18.3L84.5 18.3L84.5 19Q84.5 20.7 85.4 21.6Q86.2 22.5 87.7 22.5L87.7 22.5Q88.9 22.5 89.7 22Q90.5 21.4 90.9 20.6L90.9 20.6L91.8 21.2Q91.6 21.7 91.2 22.3Q90.9 22.8 90.3 23.3Q89.7 23.7 88.9 24Q88.2 24.3 87.2 24.3ZM84.5 16.8L84.5 17.1L89.5 17.1L89.5 16.9Q89.5 15.3 88.9 14.4Q88.3 13.5 87.1 13.5L87.1 13.5Q85.8 13.5 85.2 14.4Q84.5 15.2 84.5 16.8L84.5 16.8ZM93.5 24L93.5 22.8L95 22.8L95 14.3L93.5 14L93.5 13.1L97.4 12.3L97.4 14.3L97.5 14.3Q97.6 13.9 97.9 13.6Q98.1 13.2 98.4 12.9Q98.8 12.6 99.2 12.5Q99.7 12.3 100.3 12.3L100.3 12.3Q101.3 12.3 101.9 12.8Q102.5 13.3 102.5 14.3L102.5 14.3Q102.5 15 102.1 15.4Q101.7 15.9 101 15.9L101 15.9Q100.4 15.9 100 15.5Q99.6 15.1 99.6 14.6L99.6 14.6Q99.6 14.2 99.7 14Q99.9 13.7 100.1 13.7L100.1 13.7L100.1 13.6Q100.1 13.6 100 13.6Q99.9 13.6 99.7 13.6L99.7 13.6Q99.3 13.6 98.9 13.8Q98.5 14 98.2 14.3Q97.8 14.7 97.6 15.1Q97.4 15.5 97.4 15.9L97.4 15.9L97.4 22.8L99.4 22.8L99.4 24L93.5 24ZM103.2 24L103.2 22.8L104.7 22.8L104.7 14.3L103.2 14L103.2 13.1L107.1 12.3L107.1 14.3L107.2 14.3Q107.4 14 107.7 13.6Q107.9 13.2 108.3 12.9Q108.7 12.6 109.3 12.5Q109.8 12.3 110.5 12.3L110.5 12.3Q112.6 12.3 113.5 13.4Q114.4 14.4 114.4 16.6L114.4 16.6L114.4 22.8L115.9 22.8L115.9 24L110.4 24L110.4 22.8L111.9 22.8L111.9 16.7Q111.9 15.3 111.3 14.6Q110.8 13.9 109.6 13.9L109.6 13.9Q109.2 13.9 108.7 14.1Q108.3 14.2 108 14.4Q107.6 14.7 107.4 15.1Q107.2 15.4 107.2 16L107.2 16L107.2 22.8L108.7 22.8L108.7 24L103.2 24ZM122.4 24.3L122.4 24.3Q121.1 24.3 120.1 23.8Q119.1 23.4 118.4 22.6Q117.7 21.8 117.4 20.7Q117 19.6 117 18.3L117 18.3Q117 16.9 117.4 15.8Q117.8 14.7 118.5 13.9Q119.2 13.2 120.1 12.7Q121.1 12.3 122.2 12.3L122.2 12.3Q123.4 12.3 124.3 12.7Q125.2 13.1 125.9 13.8Q126.5 14.5 126.9 15.5Q127.2 16.5 127.2 17.7L127.2 17.7L127.2 18.3L119.7 18.3L119.7 19Q119.7 20.7 120.5 21.6Q121.4 22.5 122.8 22.5L122.8 22.5Q124.1 22.5 124.9 22Q125.7 21.4 126.1 20.6L126.1 20.6L127 21.2Q126.8 21.7 126.4 22.3Q126 22.8 125.5 23.3Q124.9 23.7 124.1 24Q123.4 24.3 122.4 24.3ZM119.7 16.8L119.7 17.1L124.7 17.1L124.7 16.9Q124.7 15.3 124.1 14.4Q123.5 13.5 122.2 13.5L122.2 13.5Q121 13.5 120.3 14.4Q119.7 15.2 119.7 16.8L119.7 16.8ZM128.4 24L128.4 22.8L129.9 22.8L129.9 9.3L128.4 9L128.4 8.1L132.3 7.3L132.3 22.8L133.8 22.8L133.8 24L128.4 24Z "/></g>
+    </g>
+    <text x="236" y="51" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="11.5" font-weight="400" fill="#7A7467">v1.5.0</text>
+    <text x="1152" y="51" text-anchor="end" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="11" font-weight="400" letter-spacing="1.4" fill="#7A7467">FIG.01 · ARCHITECTURE</text>
+    <line x1="48" y1="80" x2="1152" y2="80" stroke="rgba(26, 25, 22, 0.11)" stroke-width="1"/>
+  </g>
+
+  <!-- Column index labels -->
+  <g id="labels">
+    <text x="48" y="128" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="10.5" font-weight="500" letter-spacing="1.4" fill="#7A7467"><tspan fill="#B85332">01</tspan>  SURFACES</text>
+    <text x="364" y="128" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="10.5" font-weight="500" letter-spacing="1.4" fill="#7A7467"><tspan fill="#B85332">02</tspan>  PALACEKERNEL · 5 TOOLS</text>
+    <text x="888" y="128" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="10.5" font-weight="500" letter-spacing="1.4" fill="#7A7467"><tspan fill="#B85332">03</tspan>  STORAGE</text>
+  </g>
+
+  <!-- Whisper 1px orthogonal connectors -->
+  <g id="connectors" fill="none">
+    <line x1="312" y1="206" x2="362" y2="206" stroke="rgba(26, 25, 22, 0.26)" stroke-width="1" marker-end="url(#pk-arr-light)"/>
+    <circle cx="312" cy="206" r="2" fill="rgba(26, 25, 22, 0.26)"/>
+
+    <line x1="836" y1="206" x2="886" y2="206" stroke="rgba(26, 25, 22, 0.26)" stroke-width="1" marker-end="url(#pk-arr-light)"/>
+    <circle cx="836" cy="206" r="2" fill="rgba(26, 25, 22, 0.26)"/>
+
+    <line x1="838" y1="354" x2="886" y2="354" stroke="rgba(26, 25, 22, 0.26)" stroke-width="1" marker-start="url(#pk-arr-start-light)" marker-end="url(#pk-arr-light)"/>
+
+    <!-- Direct Markdown path: Obsidian <-> Memory Palace (zero crossings) -->
+    <path d="M 180 412 L 180 448 L 1020 448 L 1020 412" stroke="rgba(26, 25, 22, 0.26)" stroke-width="1" stroke-dasharray="3 4"/>
+    <circle cx="180" cy="412" r="2.2" fill="#F7F5F0" stroke="rgba(26, 25, 22, 0.26)" stroke-width="1"/>
+    <circle cx="1020" cy="412" r="2.2" fill="#F7F5F0" stroke="rgba(26, 25, 22, 0.26)" stroke-width="1"/>
+  </g>
+
+  <!-- Column 01: Surfaces -->
+  <g id="col-surfaces">
+    <rect x="48" y="148" width="264" height="116" rx="4" fill="#FDFCF9" stroke="rgba(26, 25, 22, 0.11)" stroke-width="1"/>
+    <text x="72" y="194" font-family="'IBM Plex Serif', Georgia, serif" font-size="19" font-weight="500" fill="#1A1916">AI Hosts</text>
+    <text x="72" y="220" font-family="'Inter', ui-sans-serif, -apple-system, sans-serif" font-size="12.5" font-weight="400" fill="#57534A">Claude · Cursor</text>
+    <text x="72" y="239" font-family="'Inter', ui-sans-serif, -apple-system, sans-serif" font-size="12.5" font-weight="400" fill="#57534A">Windsurf · Codex</text>
+
+    <rect x="48" y="296" width="264" height="116" rx="4" fill="#FDFCF9" stroke="rgba(26, 25, 22, 0.11)" stroke-width="1"/>
+    <text x="72" y="348" font-family="'IBM Plex Serif', Georgia, serif" font-size="19" font-weight="500" fill="#1A1916">Obsidian</text>
+    <text x="72" y="374" font-family="'Inter', ui-sans-serif, -apple-system, sans-serif" font-size="12.5" font-weight="400" fill="#57534A">Markdown</text>
+  </g>
+
+  <!-- Column 02: PalaceKernel (Hero Monograph Card) -->
+  <g id="col-kernel">
+    <rect x="364" y="148" width="472" height="264" rx="8" fill="#FDFCF9" filter="url(#pk-elev-light)"/>
+    <g clip-path="url(#pk-kernel-clip-light)">
+      <rect x="364" y="352" width="472" height="60" fill="#EFECE4"/>
+    </g>
+    <rect x="364" y="148" width="472" height="264" rx="8" fill="none" stroke="rgba(26, 25, 22, 0.26)" stroke-width="1"/>
+
+    <!-- Row hairlines -->
+    <line x1="364" y1="216" x2="836" y2="216" stroke="rgba(26, 25, 22, 0.11)" stroke-width="1"/>
+    <line x1="364" y1="284" x2="836" y2="284" stroke="rgba(26, 25, 22, 0.11)" stroke-width="1"/>
+    <line x1="364" y1="352" x2="836" y2="352" stroke="rgba(26, 25, 22, 0.11)" stroke-width="1"/>
+    <line x1="600" y1="352" x2="600" y2="412" stroke="rgba(26, 25, 22, 0.11)" stroke-width="1"/>
+
+    <!-- Row 1: Search & latency -->
+    <text x="388" y="179" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="13.5" font-weight="500" fill="#1A1916">pcos_search</text>
+    <text x="388" y="200" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="11.5" font-weight="400" fill="#7A7467">L0→L2</text>
+    <text x="812" y="187" text-anchor="end" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="12" font-weight="400" fill="#7A7467"><tspan fill="#1A1916" font-weight="500">2.19ms</tspan> Linux · <tspan fill="#1A1916" font-weight="500">6.41ms</tspan> Win</text>
+
+    <!-- Row 2: AST Gate & pcos_run -->
+    <text x="388" y="255" font-family="'Inter', ui-sans-serif, -apple-system, sans-serif" font-size="14" font-weight="500" fill="#1A1916">AST Gate · <tspan font-family="'JetBrains Mono', ui-monospace, monospace" font-size="13" font-weight="400" fill="#57534A">pcos_run</tspan></text>
+    <rect x="744" y="239" width="68" height="22" rx="2" fill="rgba(156, 98, 0, 0.09)"/>
+    <circle cx="757" cy="250" r="3" fill="#9C6200"/>
+    <text x="767" y="254" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="11" font-weight="500" fill="#9C6200">stale</text>
+
+    <!-- Row 3: 8-Stage Gatekeeper -->
+    <text x="388" y="323" font-family="'Inter', ui-sans-serif, -apple-system, sans-serif" font-size="14" font-weight="500" fill="#1A1916">8-Stage Gatekeeper</text>
+    <circle cx="809" cy="318" r="3" fill="#3D6E52"/>
+
+    <!-- Footer split: isolated SQLite stores -->
+    <text x="482" y="387" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="12.5" font-weight="400" fill="#57534A">palace.db</text>
+    <text x="718" y="387" text-anchor="middle" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="12.5" font-weight="400" fill="#57534A">telemetry.db <tspan fill="#7A7467" font-size="11">· undo</tspan></text>
+  </g>
+
+  <!-- Column 03: Storage -->
+  <g id="col-storage">
+    <rect x="888" y="148" width="264" height="116" rx="4" fill="#FDFCF9" stroke="rgba(26, 25, 22, 0.11)" stroke-width="1"/>
+    <text x="912" y="200" font-family="'IBM Plex Serif', Georgia, serif" font-size="19" font-weight="500" fill="#1A1916">Assets Vault</text>
+    <text x="912" y="226" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="12" font-weight="400" fill="#57534A">SHA-256</text>
+
+    <rect x="888" y="296" width="264" height="116" rx="4" fill="#FDFCF9" stroke="rgba(26, 25, 22, 0.11)" stroke-width="1"/>
+    <text x="912" y="348" font-family="'IBM Plex Serif', Georgia, serif" font-size="19" font-weight="500" fill="#1A1916">Memory Palace</text>
+    <text x="912" y="374" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="12" font-weight="400" fill="#57534A">Ring 0–3</text>
+  </g>
+
+  <!-- Bottom rule & proof line -->
+  <g id="footer">
+    <line x1="48" y1="486" x2="1152" y2="486" stroke="rgba(26, 25, 22, 0.11)" stroke-width="1"/>
+    <text x="48" y="526" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="12.5" font-weight="400" fill="#57534A">0 deps/keys · 649t · OOV 1.00</text>
+    <text x="1152" y="526" text-anchor="end" font-family="'JetBrains Mono', ui-monospace, monospace" font-size="13" font-weight="500" fill="#1A1916"><tspan fill="#B85332">$</tspan> npx -y palacekernel init</text>
+  </g>
+</svg>
