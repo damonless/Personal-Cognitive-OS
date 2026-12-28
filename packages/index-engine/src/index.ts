@@ -246,5 +246,6 @@ export {
   type RecommendToolsOptions,
   type ToolRecommendationSource,
 } from './tool-recommender.js';
+export { probeDarwinCoalescedMarkdownFiles } from './lazy-sync.js';
 export type { DirtyPathHint, LazySyncOptions, LazySyncResult, SyncSkippedError } from './lazy-sync.js';
 export { listDocKeysForMount, purgeMount } from './sync-store.js';

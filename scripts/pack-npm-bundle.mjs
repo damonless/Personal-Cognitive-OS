@@ -8,6 +8,7 @@ import { ALLOWED_PACKAGE_DEPS } from './check-file-limits.mjs';
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
 const DEFAULT_REPO_ROOT = path.resolve(SCRIPT_DIR, '..');
 const PACKAGE_NAMES = Object.freeze(Object.keys(ALLOWED_PACKAGE_DEPS));
+const PACKAGE_SET = new Set(PACKAGE_NAMES);
 const SKIP_COPY_NAMES = new Set(['__pycache__', '.pytest_cache', '.mypy_cache', '.ruff_cache', 'node_modules']);
 const PCOS_SPECIFIER_RE = /((?:from|import)\s*\(?['"])@pcos\/([a-z0-9-]+)(['"]\)?)/g;
 
@@ -37,32 +38,40 @@ function copyTreeFiltered(srcDir, dstDir, filterFn) {
   }
 }
 
-function rewriteInternalImports(filePath, stageDir) {
-  const raw = fs.readFileSync(filePath, 'utf8');
-  const fromDir = path.dirname(filePath);
+function rewriteDistContent(raw, dstFilePath, stageDir) {
+  const fromDir = path.dirname(dstFilePath);
   const rewritten = raw.replace(PCOS_SPECIFIER_RE, (_full, prefix, pkgName, suffix) => {
-    const targetAbs = path.join(stageDir, 'packages', pkgName, 'dist', 'index.js');
-    if (!fs.existsSync(targetAbs)) {
-      throw new Error(`Missing bundled target package "@pcos/${pkgName}" at ${targetAbs}`);
+    if (!PACKAGE_SET.has(pkgName)) {
+      throw new Error(`Unknown bundled target package "@pcos/${pkgName}" referenced in ${dstFilePath}`);
     }
+    const targetAbs = path.join(stageDir, 'packages', pkgName, 'dist', 'index.js');
     let rel = path.relative(fromDir, targetAbs).replace(/\\/g, '/');
     if (!rel.startsWith('.')) rel = `./${rel}`;
     return `${prefix}${rel}${suffix}`;
   });
-  if (/['"]@pcos\/[a-z0-9-]+['"]/.test(rewritten)) {
-    throw new Error(`Unrewritten @pcos/* specifier remained in ${filePath}`);
+  if (/['"]@pcos\/[a-z0-9-]+(?:\/[^'"]*)?['"]/.test(rewritten)) {
+    throw new Error(`Unrewritten @pcos/* specifier remained in ${dstFilePath}`);
   }
-  fs.writeFileSync(filePath, rewritten, 'utf8');
+  return rewritten;
 }
 
-function walkJsAndDts(dir) {
-  const out = [];
-  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-    const full = path.join(dir, entry.name);
-    if (entry.isDirectory()) out.push(...walkJsAndDts(full));
-    else if (entry.isFile() && (entry.name.endsWith('.js') || entry.name.endsWith('.d.ts'))) out.push(full);
+function stagePackageDistTree(srcDir, dstDir, stageDir) {
+  fs.mkdirSync(dstDir, { recursive: true });
+  for (const entry of fs.readdirSync(srcDir, { withFileTypes: true })) {
+    if (SKIP_COPY_NAMES.has(entry.name)) continue;
+    const srcPath = path.join(srcDir, entry.name);
+    const dstPath = path.join(dstDir, entry.name);
+    if (entry.isDirectory()) {
+      stagePackageDistTree(srcPath, dstPath, stageDir);
+    } else if (
+      entry.isFile() &&
+      (entry.name.endsWith('.js') || entry.name.endsWith('.d.ts')) &&
+      !entry.name.endsWith('.map')
+    ) {
+      const transformed = rewriteDistContent(fs.readFileSync(srcPath, 'utf8'), dstPath, stageDir);
+      fs.writeFileSync(dstPath, transformed, 'utf8');
+    }
   }
-  return out;
 }
 
 function buildUnifiedBinScript() {
@@ -85,24 +94,30 @@ function buildUnifiedBinScript() {
     "  const { startMcpStdioCli } = await import('../packages/mcp-server/dist/stdio-runner.js');",
     '  startMcpStdioCli(rest);',
     "} else if (argv[0] === 'init-assets') {",
-    "  const { initAssetsVault, verifyAssetsVault } = await import('../scripts/init-assets-vault.mjs');",
-    '  const rest = argv.slice(1);',
-    '  const idx = rest.indexOf("--target");',
-    '  const target = idx !== -1 && rest[idx + 1] ? rest[idx + 1] : rest[0];',
-    '  if (!target || target.startsWith("--")) {',
-    '    process.stderr.write("Usage: palacekernel init-assets --target <dir> [--vault-id <id>] [--verify] [--json]\\n");',
-    '    process.exit(1);',
-    '  }',
-    '  const vIdx = rest.indexOf("--vault-id");',
-    '  const vaultId = vIdx !== -1 && rest[vIdx + 1] ? rest[vIdx + 1] : "personal-assets";',
-    '  const res = rest.includes("--verify")',
-    '    ? await verifyAssetsVault(target)',
-    '    : initAssetsVault({ targetDir: target, templateDir: path.join(bundleRoot, "assets-template"), vaultId, dryRun: rest.includes("--dry-run") });',
-    '  process.stdout.write(`${JSON.stringify(res)}\\n`);',
-    '  process.exit(res.ok ? 0 : 1);',
+    "  const { runAssetsVaultCli } = await import('../scripts/init-assets-vault.mjs');",
+    '  process.exit(await runAssetsVaultCli(argv.slice(1), path.join(bundleRoot, "assets-template")));',
     '} else {',
-    "  const { runCli } = await import('../packages/cli/dist/dispatcher.js');",
-    '  const code = await runCli(argv);',
+    "  const [{ runCli }, { getBoolFlag, parseCliArgs }] = await Promise.all([",
+    "    import('../packages/cli/dist/dispatcher.js'),",
+    "    import('../packages/cli/dist/args.js'),",
+    '  ]);',
+    '  const parsed = parseCliArgs(argv);',
+    "  const isHelp = !parsed.subcommand || parsed.subcommand === 'help' || getBoolFlag(parsed.flags, 'help');",
+    "  const isJson = getBoolFlag(parsed.flags, 'json');",
+    '  const code = await runCli(argv, {',
+    '    stdout: (s) => {',
+    '      if (!isHelp) { process.stdout.write(s); return; }',
+    '      if (isJson) {',
+    '        const env = JSON.parse(s);',
+    "        if (Array.isArray(env?.data?.subcommands)) env.data.subcommands.push('mcp', 'init-assets');",
+    '        process.stdout.write(`${JSON.stringify(env)}\\n`);',
+    '        return;',
+    '      }',
+    "      process.stdout.write(s.replace('undo-pref | migrate', 'undo-pref | migrate | mcp | init-assets'));",
+    '    },',
+    '    stderr: (s) => process.stderr.write(s),',
+    '    cwd: process.cwd(),',
+    '  });',
     '  process.exit(code);',
     '}',
     '',
@@ -116,6 +131,7 @@ function writeExecutableScript(absPath, content) {
 }
 
 function buildBundleManifest(version) {
+  const pkgExport = (pkg) => ({ types: `./packages/${pkg}/dist/index.d.ts`, import: `./packages/${pkg}/dist/index.js` });
   return {
     name: 'palacekernel',
     version,
@@ -133,25 +149,44 @@ function buildBundleManifest(version) {
       'memory-palace', 'ai-agent', 'claude-code', 'cursor', 'sqlite-fts5', 'local-first', 'knowledge-graph',
     ],
     bin: {
-      palacekernel: './bin/palacekernel.mjs',
-      pcos: './bin/pcos.mjs',
-      'pcos-mcp': './bin/pcos-mcp.mjs',
-      'pcos-antigravity-hook': './bin/pcos-antigravity-hook.mjs',
+      palacekernel: './bin/palacekernel.mjs', pcos: './bin/pcos.mjs',
+      'pcos-mcp': './bin/pcos-mcp.mjs', 'pcos-antigravity-hook': './bin/pcos-antigravity-hook.mjs',
     },
     main: './packages/mcp-server/dist/index.js',
     types: './packages/mcp-server/dist/index.d.ts',
     exports: {
-      '.': { types: './packages/mcp-server/dist/index.d.ts', import: './packages/mcp-server/dist/index.js' },
-      './cli': { types: './packages/cli/dist/index.d.ts', import: './packages/cli/dist/index.js' },
-      './mcp-server': { types: './packages/mcp-server/dist/index.d.ts', import: './packages/mcp-server/dist/index.js' },
-      './curator': { types: './packages/curator/dist/index.d.ts', import: './packages/curator/dist/index.js' },
-      './contracts': { types: './packages/contracts/dist/index.d.ts', import: './packages/contracts/dist/index.js' },
+      '.': pkgExport('mcp-server'), './cli': pkgExport('cli'),
+      './mcp-server': pkgExport('mcp-server'), './curator': pkgExport('curator'), './contracts': pkgExport('contracts'),
     },
-    files: [
-      'bin', 'packages', 'scripts', 'schemas', 'kits',
-      'palace-template', 'assets-template', 'README.md', 'README.zh-CN.md', 'LICENSE',
-    ],
+    files: ['bin', 'packages', 'scripts', 'schemas', 'kits', 'palace-template', 'assets-template', 'README.md', 'README.zh-CN.md', 'LICENSE'],
   };
+}
+
+function writeBundleBins(stageDir) {
+  const unifiedScript = buildUnifiedBinScript();
+  writeExecutableScript(path.join(stageDir, 'bin', 'palacekernel.mjs'), unifiedScript);
+  writeExecutableScript(path.join(stageDir, 'bin', 'pcos.mjs'), unifiedScript);
+  const binHeader = [
+    '#!/usr/bin/env node',
+    SQLITE_WARN_FILTER_SNIPPET,
+    "import path from 'node:path';",
+    "import { fileURLToPath } from 'node:url';",
+    'process.env.PCOS_PACKAGE_ROOT ??= path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");',
+  ];
+  writeExecutableScript(
+    path.join(stageDir, 'bin', 'pcos-mcp.mjs'),
+    [...binHeader, "const { startMcpStdioCli } = await import('../packages/mcp-server/dist/stdio-runner.js');", 'startMcpStdioCli(process.argv.slice(2));', ''].join('\n')
+  );
+  writeExecutableScript(
+    path.join(stageDir, 'bin', 'pcos-antigravity-hook.mjs'),
+    [
+      ...binHeader,
+      "const { runHookCli } = await import('../packages/host-sync/dist/hook/runner.js');",
+      'const argv = process.argv.slice(2);',
+      "runHookCli(argv).then((c) => process.exit(c)).catch((e) => { if (argv.includes('--self-test')) { process.stderr.write(`${e?.message ?? e}\\n`); process.exit(1); } process.stdout.write('{}\\n'); process.exit(0); });",
+      '',
+    ].join('\n')
+  );
 }
 
 export function stagePalaceKernelBundle(repoRoot, stageDir) {
@@ -164,13 +199,7 @@ export function stagePalaceKernelBundle(repoRoot, stageDir) {
     if (!fs.existsSync(path.join(distSrc, 'index.js'))) {
       throw new Error(`Missing compiled dist for @pcos/${pkg}. Run "npm run build" first.`);
     }
-    const distDst = path.join(stageDir, 'packages', pkg, 'dist');
-    copyTreeFiltered(distSrc, distDst, (_p, e) => e.isDirectory() || (
-      (e.name.endsWith('.js') || e.name.endsWith('.d.ts')) && !e.name.endsWith('.map')
-    ));
-  }
-  for (const file of walkJsAndDts(path.join(stageDir, 'packages'))) {
-    rewriteInternalImports(file, stageDir);
+    stagePackageDistTree(distSrc, path.join(stageDir, 'packages', pkg, 'dist'), stageDir);
   }
 
   copyTreeFiltered(path.join(repoRoot, 'schemas'), path.join(stageDir, 'schemas'));
@@ -183,46 +212,13 @@ export function stagePalaceKernelBundle(repoRoot, stageDir) {
   }
 
   fs.mkdirSync(path.join(stageDir, 'scripts'), { recursive: true });
-  fs.copyFileSync(
-    path.join(repoRoot, 'scripts', 'init-assets-vault.mjs'),
-    path.join(stageDir, 'scripts', 'init-assets-vault.mjs')
-  );
+  fs.copyFileSync(path.join(repoRoot, 'scripts', 'init-assets-vault.mjs'), path.join(stageDir, 'scripts', 'init-assets-vault.mjs'));
   for (const docName of ['README.md', 'README.zh-CN.md', 'LICENSE']) {
     const src = path.join(repoRoot, docName);
     if (fs.existsSync(src)) fs.copyFileSync(src, path.join(stageDir, docName));
   }
 
-  const unifiedScript = buildUnifiedBinScript();
-  writeExecutableScript(path.join(stageDir, 'bin', 'palacekernel.mjs'), unifiedScript);
-  writeExecutableScript(path.join(stageDir, 'bin', 'pcos.mjs'), unifiedScript);
-  writeExecutableScript(
-    path.join(stageDir, 'bin', 'pcos-mcp.mjs'),
-    [
-      '#!/usr/bin/env node',
-      SQLITE_WARN_FILTER_SNIPPET,
-      "import path from 'node:path';",
-      "import { fileURLToPath } from 'node:url';",
-      'process.env.PCOS_PACKAGE_ROOT ??= path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");',
-      "const { startMcpStdioCli } = await import('../packages/mcp-server/dist/stdio-runner.js');",
-      'startMcpStdioCli(process.argv.slice(2));',
-      '',
-    ].join('\n')
-  );
-  writeExecutableScript(
-    path.join(stageDir, 'bin', 'pcos-antigravity-hook.mjs'),
-    [
-      '#!/usr/bin/env node',
-      SQLITE_WARN_FILTER_SNIPPET,
-      "import path from 'node:path';",
-      "import { fileURLToPath } from 'node:url';",
-      'process.env.PCOS_PACKAGE_ROOT ??= path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");',
-      "const { runHookCli } = await import('../packages/host-sync/dist/hook/entry.js');",
-      'const code = await runHookCli(process.argv.slice(2));',
-      'process.exit(code);',
-      '',
-    ].join('\n')
-  );
-
+  writeBundleBins(stageDir);
   const manifest = buildBundleManifest(version);
   fs.writeFileSync(path.join(stageDir, 'package.json'), `${JSON.stringify(manifest, null, 2)}\n`, 'utf8');
   return { name: manifest.name, version, stageDir };
@@ -251,7 +247,7 @@ export function packPalaceKernelTarball({ repoRoot = DEFAULT_REPO_ROOT, outDir }
     const sizeBytes = fs.statSync(tarballPath).size;
     return { name, version, tarballPath, sizeBytes };
   } finally {
-    fs.rmSync(tmpStage, { recursive: true, force: true });
+    fs.rmSync(tmpStage, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 }
 
@@ -281,8 +277,9 @@ function runMcpHandshake(binPath, palaceDir, cwd) {
     child.stdout.on('data', (chunk) => {
       if (parsedLines) return;
       stdout += chunk.toString('utf8');
+      if (!stdout.endsWith('\n')) return;
       const lines = stdout.split(/\r?\n/).filter((l) => l.trim().length > 0);
-      if (lines.length >= 3) {
+      if (lines.length >= 4) {
         parsedLines = lines.map((l) => JSON.parse(l));
         child.once('close', finish);
         child.stdin.end();
@@ -295,9 +292,33 @@ function runMcpHandshake(binPath, palaceDir, cwd) {
       { jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2024-11-05', capabilities: {}, clientInfo: { name: 'smoke', version: '1.0.0' } } },
       { jsonrpc: '2.0', id: 2, method: 'tools/list', params: {} },
       { jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'pcos_search', arguments: { level: 'L0' } } },
+      { jsonrpc: '2.0', id: 4, method: 'tools/call', params: { name: 'pcos_run', arguments: { tool_id: 'adr-backflow-check', args: { 'self-test': true } } } },
     ];
     for (const r of reqs) child.stdin.write(`${JSON.stringify(r)}\n`);
   });
+}
+
+function assertSmokeCliUx(pkBin, mcpBin, hookBin, consumerTmp) {
+  for (const args of [[pkBin, '--help'], [pkBin, 'init-assets', '--help'], [pkBin, 'init-assets', '--self-test'], [mcpBin, '--help'], [hookBin, '--self-test']]) {
+    const res = spawnSync(process.execPath, args, { cwd: consumerTmp, encoding: 'utf8' });
+    if (res.status !== 0 || res.stderr.trim() !== '') throw new Error(`Smoke UX failed (${args.join(' ')}): ${res.stderr || res.stdout}`);
+    if (args[1] === '--help' && args[0] === pkBin && !res.stdout.includes('mcp | init-assets')) throw new Error(`Missing mcp | init-assets in --help: ${res.stdout}`);
+  }
+  const bareJson = spawnSync(process.execPath, [pkBin, '--json'], { cwd: consumerTmp, encoding: 'utf8' });
+  const subs = JSON.parse(bareJson.stdout.trim())?.data?.subcommands ?? [];
+  if (bareJson.status !== 0 || bareJson.stderr.trim() !== '' || !subs.includes('mcp') || !subs.includes('init-assets')) {
+    throw new Error(`Expected bare --json help to include mcp & init-assets: ${bareJson.stdout}`);
+  }
+  const badMcp = spawnSync(process.execPath, [pkBin, 'mcp', '--palace', path.join(consumerTmp, 'missing-palace')], { cwd: consumerTmp, encoding: 'utf8' });
+  const errLines = badMcp.stderr.trim().split(/\r?\n/);
+  if (badMcp.status !== 1 || errLines.length !== 1 || !errLines[0].startsWith('[BLOCK] PCOS_ERR_NOT_FOUND:')) {
+    throw new Error(`Expected single-line MCP missing-palace block (exit 1), got (${badMcp.status}): ${badMcp.stderr}`);
+  }
+  const envNoRoot = { ...process.env };
+  delete envNoRoot.PCOS_PACKAGE_ROOT;
+  const esmScript = "const [root, cli, mcp, cur, con] = await Promise.all([import('palacekernel'), import('palacekernel/cli'), import('palacekernel/mcp-server'), import('palacekernel/curator'), import('palacekernel/contracts')]); if (!root.PcosMcpServer || !cli.runCli || !mcp.PCOS_MCP_TOOLS || !cur.CuratorEngine || !con.loadFrozenSchema('coreFrontmatter')) process.exit(1);";
+  const esmRes = spawnSync(process.execPath, ['--input-type=module', '-e', esmScript], { cwd: consumerTmp, env: envNoRoot, encoding: 'utf8' });
+  if (esmRes.status !== 0) throw new Error(`Programmatic palacekernel ESM exports failed: ${esmRes.stderr || esmRes.stdout}`);
 }
 
 export async function runIsolatedBundleSmokeTest(repoRoot = DEFAULT_REPO_ROOT) {
@@ -307,20 +328,23 @@ export async function runIsolatedBundleSmokeTest(repoRoot = DEFAULT_REPO_ROOT) {
     const packed = packPalaceKernelTarball({ repoRoot, outDir: packTmp });
     fs.writeFileSync(path.join(consumerTmp, 'package.json'), '{"name":"pk-smoke","private":true}\n', 'utf8');
     runNpmSync(['install', '--no-audit', '--no-fund', '--prefer-offline', packed.tarballPath], consumerTmp);
-    fs.rmSync(packTmp, { recursive: true, force: true });
+    fs.rmSync(packTmp, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 
-    const pkBin = path.join(consumerTmp, 'node_modules', 'palacekernel', 'bin', 'palacekernel.mjs');
-    const pcosBin = path.join(consumerTmp, 'node_modules', 'palacekernel', 'bin', 'pcos.mjs');
-    const palaceDir = path.join(consumerTmp, 'my-palace');
-    const assetsDir = path.join(consumerTmp, 'my-assets');
-    const repoDir = path.join(consumerTmp, 'sample-repo');
+    const binDir = path.join(consumerTmp, 'node_modules', 'palacekernel', 'bin');
+    const [pkBin, pcosBin, mcpBin, hookBin] = ['palacekernel.mjs', 'pcos.mjs', 'pcos-mcp.mjs', 'pcos-antigravity-hook.mjs'].map((f) => path.join(binDir, f));
+    assertSmokeCliUx(pkBin, mcpBin, hookBin, consumerTmp);
+
+    const palaceDir = path.join(consumerTmp, 'my 宫殿 palace');
+    const assetsDir = path.join(consumerTmp, 'my 原件 assets');
+    const repoDir = path.join(consumerTmp, 'sample 工程 repo');
     fs.mkdirSync(repoDir, { recursive: true });
+    spawnSync('git', ['init', '-q'], { cwd: repoDir, encoding: 'utf8' });
 
     for (const args of [
       [pkBin, 'init', '--dir', palaceDir, '--assets-root', assetsDir, '--palace-id', 'smoke-palace', '--json'],
-      [pkBin, 'init-assets', '--target', assetsDir, '--verify', '--json'],
+      [pkBin, 'init-assets', '--verify', assetsDir, '--json'],
       [pcosBin, 'doctor', '--palace', palaceDir, '--json'],
-      [pkBin, 'bootstrap', repoDir, '--palace', palaceDir, '--kit', 'software-engineering', '--no-hooks', '--json'],
+      [pkBin, 'bootstrap', repoDir, '--palace', palaceDir, '--kit', 'software-engineering', '--json'],
     ]) {
       const res = spawnSync(process.execPath, args, { cwd: consumerTmp, encoding: 'utf8' });
       if (res.status !== 0) throw new Error(`Smoke CLI failed (${args.slice(1, 3).join(' ')}): ${res.stderr || res.stdout}`);
@@ -337,6 +361,9 @@ export async function runIsolatedBundleSmokeTest(repoRoot = DEFAULT_REPO_ROOT) {
     const tools = mcp.lines[1]?.result?.tools ?? [];
     if (tools.length !== 5) throw new Error(`Expected 5 MCP tools, got ${tools.length}`);
     if (mcp.lines[2]?.result?.isError) throw new Error(`MCP pcos_search failed: ${JSON.stringify(mcp.lines[2])}`);
+    if (mcp.lines[3]?.result?.isError || mcp.lines[3]?.result?.structuredContent?.self_test_verified !== true) {
+      throw new Error(`MCP pcos_run kit tool failed: ${JSON.stringify(mcp.lines[3])}`);
+    }
     return { ok: true, version: packed.version, sizeBytes: packed.sizeBytes, toolsCount: tools.length };
   } finally {
     fs.rmSync(packTmp, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
@@ -358,10 +385,10 @@ async function runCliMain() {
     return;
   }
   const outIdx = args.indexOf('--out-dir');
-  const outDir = outIdx !== -1 && args[outIdx + 1] ? path.resolve(args[outIdx + 1]) : undefined;
-  const packed = packPalaceKernelTarball({ repoRoot: DEFAULT_REPO_ROOT, outDir });
+  const packed = packPalaceKernelTarball({ repoRoot: DEFAULT_REPO_ROOT, outDir: outIdx !== -1 && args[outIdx + 1] ? path.resolve(args[outIdx + 1]) : undefined });
   process.stdout.write(`[pack-npm-bundle] packed ${packed.name}@${packed.version} -> ${packed.tarballPath} (${(packed.sizeBytes / 1024).toFixed(1)} KB)\n`);
 }
 
-const isMain = Boolean(process.argv[1]) && path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url));
-if (isMain) await runCliMain();
+const realOrAbs = (p) => { try { return fs.realpathSync(p); } catch { return path.resolve(p); } };
+const [argvMain, selfMain] = [process.argv[1] ? realOrAbs(process.argv[1]) : '', realOrAbs(fileURLToPath(import.meta.url))];
+if (argvMain && (process.platform === 'win32' ? argvMain.toLowerCase() === selfMain.toLowerCase() : argvMain === selfMain)) await runCliMain();

@@ -112,5 +112,5 @@ export type {
   L0OverviewOptions,
 } from './hook/context-injector.js';
 
-export { handleHookInvocation, resolveHookPalaceRoot, runHookCli } from './hook/entry.js';
-export type { HookEventName, HookOutputPayload, HookRuntimeOptions } from './hook/entry.js';
+export { handleHookInvocation, resolveHookPalaceRoot, runHookCli } from './hook/runner.js';
+export type { HookEventName, HookOutputPayload, HookRuntimeOptions } from './hook/runner.js';

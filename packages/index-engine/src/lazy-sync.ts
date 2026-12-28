@@ -9,6 +9,7 @@ import {
   checkColdMountsBatch,
   getMountExcludedPrefixes,
   isExcludedPath,
+  walkMount,
 } from './cold-sync.js';
 import type { PalaceDb } from './db.js';
 import {
@@ -103,25 +104,28 @@ export function computeMountMetaFingerprint(mount: ResolvedMount, mountExcluded:
   return `${mount.ring}|${mount.mode}|${mount.visibility}|${mount.root_path}|${adapterJson}|${exclusionsJson}`;
 }
 
-function probeDarwinCoalescedMarkdownFiles(
+export function probeDarwinCoalescedMarkdownFiles(
   db: PalaceDb,
   mount: ResolvedMount,
   extraExcluded: readonly string[]
-): Set<string> {
-  const dirty = new Set<string>();
+): { files: Set<string>; dirs: Set<string> } {
+  const files = new Set<string>();
+  const dirs = new Set<string>();
   const overCap = db.sqlite
     .prepare('SELECT 1 FROM documents WHERE mount_id = ? LIMIT 1 OFFSET 64')
     .get(mount.id);
-  if (overCap) return dirty;
+  if (overCap) return { files, dirs };
   const existing = loadExistingDocs(db, mount.id);
   for (const [relPath, meta] of existing.entries()) {
     try {
       const st = fs.statSync(path.join(mount.root_path, relPath));
       if (Math.trunc(st.mtimeMs) !== meta.mtime_ms || st.size !== meta.size_bytes) {
-        dirty.add(relPath);
+        files.add(relPath);
       }
     } catch {
-      dirty.add(relPath);
+      files.add(relPath);
+      const parent = path.posix.dirname(relPath);
+      dirs.add(parent === '.' ? '' : parent);
     }
   }
   const hasAdapter = Boolean(mount.schema_adapter);
@@ -129,21 +133,35 @@ function probeDarwinCoalescedMarkdownFiles(
   const dirRows = db.sqlite
     .prepare('SELECT rel_dir, mtime_ms FROM mount_dirs WHERE mount_id = ?')
     .all(mount.id) as { rel_dir: string; mtime_ms: number }[];
+  const knownDirs = new Set(dirRows.map((r) => r.rel_dir));
   for (const row of dirRows) {
     const absDir = row.rel_dir ? path.join(mount.root_path, row.rel_dir) : mount.root_path;
     try {
       const dst = fs.statSync(absDir);
       if (!dst.isDirectory() || Math.trunc(dst.mtimeMs) === row.mtime_ms) continue;
+      let foundNewMd = false;
       for (const ent of fs.readdirSync(absDir, { withFileTypes: true })) {
-        if (!ent.isFile() || !ent.name.toLowerCase().endsWith('.md')) continue;
         const rel = row.rel_dir ? `${row.rel_dir}/${ent.name}` : ent.name;
-        if (!existing.has(rel) && !isExcludedPath(rel, hasAdapter, mountExcluded)) dirty.add(rel);
+        if (ent.isFile() && ent.name.toLowerCase().endsWith('.md')) {
+          if (!existing.has(rel) && !isExcludedPath(rel, hasAdapter, mountExcluded)) {
+            files.add(rel);
+            foundNewMd = true;
+          }
+        } else if (ent.isDirectory() && !knownDirs.has(rel) && !isExcludedPath(rel, hasAdapter, mountExcluded)) {
+          for (const subRel of walkMount(mount.root_path, hasAdapter, mountExcluded, true, rel).files.keys()) {
+            if (!existing.has(subRel)) {
+              files.add(subRel);
+              foundNewMd = true;
+            }
+          }
+        }
       }
+      if (foundNewMd) dirs.add(row.rel_dir);
     } catch {
       // Directory removal is handled when tracked documents inside it fail statSync above.
     }
   }
-  return dirty;
+  return { files, dirs };
 }
 
 function ensureWatcherAttached(
@@ -288,13 +306,13 @@ export async function runLazySync(
         process.platform === 'darwin'
           ? probeDarwinCoalescedMarkdownFiles(db, mount, extraExcluded)
           : null;
-      const hasDarwinHits = Boolean(darwinProbed && darwinProbed.size > 0);
+      const hasDarwinHits = Boolean(darwinProbed && (darwinProbed.files.size > 0 || darwinProbed.dirs.size > 0));
       if (state.dirtyFiles.size === 0 && state.dirtyDirs.size === 0 && !hasDarwinHits && !hint) continue;
       const effectiveExcluded = hasDarwinHits ? getMountExcludedPrefixes(mount, extraExcluded) : mountExcluded;
       processedFiles = new Set<string>(state.dirtyFiles);
       processedDirs = new Set<string>(state.dirtyDirs);
-      const files = new Set<string>([...processedFiles, ...(darwinProbed ?? []), ...(hint?.files ?? [])]);
-      const dirs = new Set<string>([...processedDirs, ...(hint?.dirs ?? [])]);
+      const files = new Set<string>([...processedFiles, ...(darwinProbed?.files ?? []), ...(hint?.files ?? [])]);
+      const dirs = new Set<string>([...processedDirs, ...(darwinProbed?.dirs ?? []), ...(hint?.dirs ?? [])]);
       const existingDirs = dirs.size > 0 ? loadExistingDirs(db, mount.id) : undefined;
       plan = buildDirtyDiffPlan(
         mount,

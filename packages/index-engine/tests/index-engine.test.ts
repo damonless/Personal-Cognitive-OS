@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { isPcosError, validateMcpToolOutput } from '@pcos/contracts';
-import { IndexEngine, PalaceDb } from '@pcos/index-engine';
+import { IndexEngine, PalaceDb, probeDarwinCoalescedMarkdownFiles } from '@pcos/index-engine';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
 
@@ -175,6 +175,56 @@ test('L0 (<= 500 tokens) and L1 (<= 2,000 tokens) enforce hard budgets and pass 
     const l1 = await engine.search({ level: 'L1', query: 'engineering', limit: 50 });
     assert.ok(l1.token_estimate <= 2000, `L1 exceeded 2000 tokens: ${l1.token_estimate}`);
     assert.ok(validateMcpToolOutput('pcos_search', l1).ok);
+  } finally {
+    engine.close();
+  }
+});
+
+test('probeDarwinCoalescedMarkdownFiles ignores non-md churn and detects direct + nested subdir md updates', async (t) => {
+  const { palaceDir } = makeTempPalace(t, 4);
+  const engine = IndexEngine.open(palaceDir, { enableWatcher: false });
+  try {
+    await engine.sync();
+    const mount = engine.palace.config.registry.get('ring0');
+
+    // 1. Non-markdown file churn in tracked directory produces zero dirty items
+    const scratchPath = path.join(palaceDir, '70-Projects', 'scratch.tmp');
+    const bump = new Date(Date.now() + 10_000);
+    fs.writeFileSync(scratchPath, 'temp', 'utf8');
+    fs.utimesSync(path.join(palaceDir, '70-Projects'), bump, bump);
+    const nonMdProbe = probeDarwinCoalescedMarkdownFiles(engine.db, mount, []);
+    assert.equal(nonMdProbe.files.size, 0);
+    assert.equal(nonMdProbe.dirs.size, 0);
+
+    // 2. Direct .md + nested new subdirectory .md are both discovered with parent dir marked dirty
+    const nestedDir = path.join(palaceDir, '70-Projects', 'nested-topic');
+    fs.mkdirSync(nestedDir, { recursive: true });
+    for (const [abs, id] of [
+      [path.join(palaceDir, '70-Projects', 'direct-new.md'), 'direct-new'],
+      [path.join(nestedDir, 'nested-new.md'), 'nested-new'],
+    ] as const) {
+      fs.writeFileSync(
+        abs,
+        `---\nid: ${id}\ntype: memory\ntitle: ${id}\nstatus: active\nupdated: 2026-12-28\nsummary: Darwin probe test ${id}.\n---\n# ${id}\n`,
+        'utf8'
+      );
+    }
+    const bump2 = new Date(Date.now() + 20_000);
+    fs.utimesSync(path.join(palaceDir, '70-Projects'), bump2, bump2);
+
+    const mdProbe = probeDarwinCoalescedMarkdownFiles(engine.db, mount, []);
+    assert.equal(mdProbe.files.has('70-Projects/direct-new.md'), true);
+    assert.equal(mdProbe.files.has('70-Projects/nested-topic/nested-new.md'), true);
+    assert.equal(mdProbe.dirs.has('70-Projects'), true);
+
+    await engine.sync();
+    const afterSyncProbe = probeDarwinCoalescedMarkdownFiles(engine.db, mount, []);
+    assert.equal(afterSyncProbe.files.size, 0);
+    assert.equal(afterSyncProbe.dirs.size, 0);
+    const trackedNested = engine.db.sqlite
+      .prepare('SELECT rel_dir FROM mount_dirs WHERE mount_id = ? AND rel_dir = ?')
+      .get('ring0', '70-Projects/nested-topic');
+    assert.ok(trackedNested, 'Expected nested-topic directory to be registered in mount_dirs');
   } finally {
     engine.close();
   }

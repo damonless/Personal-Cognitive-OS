@@ -1,8 +1,15 @@
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 import { performance } from 'node:perf_hooks';
-import { DatabaseSync } from 'node:sqlite';
+import type { DatabaseSync } from 'node:sqlite';
+
+const nodeRequire = createRequire(import.meta.url);
+function openReadOnlySqlite(dbPath: string): DatabaseSync {
+  const { DatabaseSync: Ctor } = nodeRequire('node:sqlite') as typeof import('node:sqlite');
+  return new Ctor(dbPath, { readOnly: true });
+}
 
 export type IndexProbeState = 'no_palace' | 'missing_db' | 'clean' | 'dirty';
 
@@ -92,7 +99,7 @@ function queryMountDirsFromDb(dbPath: string, signature: string, absRoot: string
   const dirs: TrackedMountDir[] = [];
   let ring0Root: string | null = null;
   try {
-    db = new DatabaseSync(dbPath, { readOnly: true });
+    db = openReadOnlySqlite(dbPath);
     const rows = db
       .prepare(
         `SELECT md.mount_id, md.rel_dir, md.mtime_ms, m.root_path

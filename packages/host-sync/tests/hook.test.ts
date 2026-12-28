@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -190,8 +190,10 @@ describe('Modular pcos-antigravity-hook', () => {
 
   it('runs dist/hook/entry.js CLI (--self-test, PreInvocation, Stop) cleanly', () => {
     const entryJs = path.resolve(process.cwd(), 'packages', 'host-sync', 'dist', 'hook', 'entry.js');
-    const selfTestOut = execFileSync(process.execPath, [entryJs, '--self-test'], { encoding: 'utf8' });
-    assert.ok(selfTestOut.includes('passed'));
+    const selfTestRes = spawnSync(process.execPath, [entryJs, '--self-test'], { encoding: 'utf8' });
+    assert.equal(selfTestRes.status, 0);
+    assert.equal(selfTestRes.stderr.trim(), '');
+    assert.ok(selfTestRes.stdout.includes('passed'));
 
     const stopOut = execFileSync(process.execPath, [entryJs, 'Stop'], {
       input: JSON.stringify({ conversationId: 'cli-stop-test' }),
@@ -208,6 +210,23 @@ describe('Modular pcos-antigravity-hook', () => {
     });
     const preJson = JSON.parse(preOut.trim()) as { injectSteps?: { systemMessage: string }[] };
     assert.ok(preJson.injectSteps && preJson.injectSteps.length === 1);
+
+    const linkDir = makeTempDir('pcos-hook-symlink-');
+    const linkPath = path.join(linkDir, 'pcos-antigravity-hook-link.js');
+    let symlinkCreated = false;
+    try {
+      fs.symlinkSync(entryJs, linkPath, 'file');
+      symlinkCreated = true;
+    } catch (err) {
+      const code = (err as NodeJS.ErrnoException).code;
+      if (process.platform !== 'win32' || (code !== 'EPERM' && code !== 'ENOSYS')) throw err;
+    }
+    if (symlinkCreated) {
+      const linkRes = spawnSync(process.execPath, [linkPath, '--self-test'], { encoding: 'utf8' });
+      assert.equal(linkRes.status, 0);
+      assert.equal(linkRes.stderr.trim(), '');
+      assert.ok(linkRes.stdout.includes('passed'));
+    }
   });
 
   it('probes 00-Personal/05-Inbox/incoming in single-repo sibling-root mode (I-04)', async () => {

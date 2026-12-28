@@ -226,13 +226,13 @@ export async function verifyAssetsVault(targetDir) {
   return { ok: errors.length === 0 && missing_zones.length === 0, targetDir: rootDir, zones_checked: ASSET_ZONES.length, missing_zones, total_entries: entries.length, verified_entries, errors };
 }
 
-async function runSelfTest() {
+async function runSelfTest(templateDir) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'pcos-assets-self-'));
   try {
     const vault = path.join(tmp, 'assets-vault');
-    const dry = initAssetsVault({ targetDir: vault, dryRun: true });
+    const dry = initAssetsVault({ targetDir: vault, templateDir, dryRun: true });
     if (!dry.ok || fs.existsSync(vault)) throw new Error('dryRun must not write to disk');
-    const real = initAssetsVault({ targetDir: vault, vaultId: 'self-test-vault' });
+    const real = initAssetsVault({ targetDir: vault, templateDir, vaultId: 'self-test-vault' });
     if (!real.ok || real.created_dirs.length !== 9) throw new Error('init must create root + 8 zones');
     const payload = Buffer.from('self-test-payload\n', 'utf8');
     const rel = '20-Datasheets/测试 规格书 [v1.2].txt';
@@ -249,26 +249,47 @@ async function runSelfTest() {
   } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
 }
 
-function getArgValue(args, flag) {
-  const idx = args.indexOf(flag);
-  return idx !== -1 && args[idx + 1] && !args[idx + 1].startsWith('--') ? args[idx + 1] : null;
+const USAGE_LINE = 'Usage: init-assets [--target] <dir> [--vault-id <id>] [--dry-run] [--verify] [--self-test] [--json]\n';
+
+function parseAssetsCliArgs(args) {
+  let target = null;
+  let vaultId = 'personal-assets';
+  for (let i = 0; i < args.length; i += 1) {
+    const tok = args[i];
+    if (tok === '--target' && args[i + 1] && !args[i + 1].startsWith('-')) target = args[++i];
+    else if (tok.startsWith('--target=')) target = tok.slice('--target='.length);
+    else if (tok === '--vault-id' && args[i + 1] && !args[i + 1].startsWith('-')) vaultId = args[++i];
+    else if (tok.startsWith('--vault-id=')) vaultId = tok.slice('--vault-id='.length);
+    else if (!tok.startsWith('-') && !target) target = tok;
+  }
+  return { target, vaultId };
 }
 
-async function runCli() {
-  const args = process.argv.slice(2);
-  if (args.includes('--self-test')) { await runSelfTest(); process.exit(0); }
-  const target = getArgValue(args, '--target');
-  if (!target) { process.stderr.write('Usage: node scripts/init-assets-vault.mjs --target <dir> [--vault-id <id>] [--dry-run] [--verify] [--json]\n'); process.exit(1); }
+export async function runAssetsVaultCli(args = process.argv.slice(2), defaultTemplateDir) {
+  if (args.includes('--help') || args.includes('-h') || args[0] === 'help') {
+    process.stdout.write(USAGE_LINE);
+    return 0;
+  }
+  if (args.includes('--self-test')) { await runSelfTest(defaultTemplateDir); return 0; }
+  const { target, vaultId } = parseAssetsCliArgs(args);
+  if (!target) { process.stderr.write(USAGE_LINE); return 1; }
   const json = args.includes('--json');
   const res = args.includes('--verify')
     ? await verifyAssetsVault(target)
-    : initAssetsVault({ targetDir: target, vaultId: getArgValue(args, '--vault-id') ?? 'personal-assets', dryRun: args.includes('--dry-run') });
-  if (json) process.stdout.write(`${JSON.stringify(res, null, 2)}\n`);
+    : initAssetsVault({ targetDir: target, templateDir: defaultTemplateDir, vaultId, dryRun: args.includes('--dry-run') });
+  if (json) process.stdout.write(`${JSON.stringify(res)}\n`);
   else if (args.includes('--verify')) process.stdout.write(`[verify-assets-vault] ${res.ok ? 'OK' : 'FAILED'} (${res.verified_entries}/${res.total_entries} entries)\n`);
   else process.stdout.write(`[init-assets-vault] ${res.dryRun ? 'DRY-RUN' : 'OK'} (${res.created_dirs.length} created, ${res.existing_dirs.length} existing)\n`);
   if (!res.ok && !json) for (const err of res.errors ?? []) process.stderr.write(`  - ${err}\n`);
-  process.exit(res.ok ? 0 : 1);
+  return res.ok ? 0 : 1;
 }
 
-const isMain = Boolean(process.argv[1]) && path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url));
-if (isMain) await runCli();
+function resolveRealOrAbs(p) {
+  try { return fs.realpathSync(p); } catch { return path.resolve(p); }
+}
+const isMain = Boolean(process.argv[1]) && (() => {
+  const a = resolveRealOrAbs(process.argv[1]);
+  const b = resolveRealOrAbs(fileURLToPath(import.meta.url));
+  return process.platform === 'win32' ? a.toLowerCase() === b.toLowerCase() : a === b;
+})();
+if (isMain) process.exit(await runAssetsVaultCli());

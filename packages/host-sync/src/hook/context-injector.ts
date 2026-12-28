@@ -1,8 +1,15 @@
 import fs from 'node:fs';
+import { createRequire } from 'node:module';
 import path from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
+import type { DatabaseSync } from 'node:sqlite';
 import type { LazyProbeResult } from './lazy-probe.js';
 import type { CapturedSignalReport } from './signal-capture.js';
+
+const nodeRequire = createRequire(import.meta.url);
+function openReadOnlySqlite(dbPath: string): DatabaseSync {
+  const { DatabaseSync: Ctor } = nodeRequire('node:sqlite') as typeof import('node:sqlite');
+  return new Ctor(dbPath, { readOnly: true });
+}
 
 export const L0_HOOK_TOKEN_BUDGET = 500;
 export const L1_HOOK_TOKEN_BUDGET = 2000;
@@ -99,7 +106,7 @@ export function loadL0PalaceOverview(
   if (!fs.existsSync(dbPath)) return null;
   let db: DatabaseSync | undefined;
   try {
-    db = new DatabaseSync(dbPath, { readOnly: true });
+    db = openReadOnlySqlite(dbPath);
     let mountClause = '';
     const params: string[] = [];
     if (allowedMountIds !== null) {

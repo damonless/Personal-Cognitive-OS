@@ -302,30 +302,18 @@ export async function checkColdMountsBatch(
     .prepare(`SELECT mount_id, rel_dir, mtime_ms FROM mount_dirs WHERE mount_id IN (${placeholders})`)
     .all(...coldMounts.map((m) => m.id)) as { mount_id: string; rel_dir: string; mtime_ms: number }[];
 
-  const dirChecks =
-    dirRows.length <= 64
-      ? dirRows.map((row) => {
-          const mount = byMount.get(row.mount_id)!;
-          const absDir = row.rel_dir ? path.join(mount.root_path, row.rel_dir) : mount.root_path;
-          try {
-            const st = fs.statSync(absDir);
-            return { mount_id: row.mount_id, rel_dir: row.rel_dir, changed: Math.trunc(st.mtimeMs) !== row.mtime_ms };
-          } catch {
-            return { mount_id: row.mount_id, rel_dir: row.rel_dir, changed: true };
-          }
-        })
-      : await Promise.all(
-          dirRows.map(async (row) => {
-            const mount = byMount.get(row.mount_id)!;
-            const absDir = row.rel_dir ? path.join(mount.root_path, row.rel_dir) : mount.root_path;
-            try {
-              const st = await fsp.stat(absDir);
-              return { mount_id: row.mount_id, rel_dir: row.rel_dir, changed: Math.trunc(st.mtimeMs) !== row.mtime_ms };
-            } catch {
-              return { mount_id: row.mount_id, rel_dir: row.rel_dir, changed: true };
-            }
-          })
-        );
+  const dirChecks = await Promise.all(
+    dirRows.map(async (row) => {
+      const mount = byMount.get(row.mount_id)!;
+      const absDir = row.rel_dir ? path.join(mount.root_path, row.rel_dir) : mount.root_path;
+      try {
+        const st = await fsp.stat(absDir);
+        return { mount_id: row.mount_id, rel_dir: row.rel_dir, changed: Math.trunc(st.mtimeMs) !== row.mtime_ms };
+      } catch {
+        return { mount_id: row.mount_id, rel_dir: row.rel_dir, changed: true };
+      }
+    })
+  );
 
   const dirtyDirsByMount = new Map<string, Set<string>>();
   for (const item of dirChecks) {
