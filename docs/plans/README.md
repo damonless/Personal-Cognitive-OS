@@ -3,7 +3,7 @@ id: pcos-doc-plans-index
 type: moc
 title: PCOS 内核修复与演进计划书总索引（Change Plans Registry）
 status: active
-updated: 2026-12-27
+updated: 2026-12-30
 summary: 统一登记 PCOS 历次内核修复、架构演进与资产迁移可追溯计划书，确保原因、方案、时间戳、Commit 与验证全闭环可溯源。
 tags:
   - plans
@@ -34,6 +34,7 @@ editable: human-owned
 | **`PLAN-0008`** | [`PLAN-0008-sync-and-gate-hardening.md`](PLAN-0008-sync-and-gate-hardening.md) | 索引同步、门禁精度与出口密钥加固（`DEF-034` ~ `DEF-038 Part ①` + `WIKI-01` · `v1.4.1` · [`RELEASE-v1.4.1.md`](../releases/RELEASE-v1.4.1.md)） | ✅ Completed（`v1.4.1` · CI `51540000563` 5/5 全绿） | `2026-12-24 15:22` → `2026-12-24 15:57` | `e07d375` → `1a1c3a1`, `a33aa81`, `f191254` (`v1.4.1`) |
 | **`PLAN-0009`** | [`PLAN-0009-cognitive-flywheel-and-recall-bench.md`](PLAN-0009-cognitive-flywheel-and-recall-bench.md) | 认知飞轮、防过拟合中英召回准确率基准、遥测去致盲、分层密钥/出口 PII、L1 热路径降延与 `DEF-039`（3-Wave 跨会话 · `v1.5.0` · [`RELEASE-v1.5.0.md`](../releases/RELEASE-v1.5.0.md)） | ✅ Completed（`v1.5.0` · CI `52112690021` 5/5 全绿） | `2026-12-24 17:17` → `2026-12-27 21:08` | `d8adc94` → `dd1b514`, `1e6f92d`, `23cdaf8`, `f7a6f4f`, `698046b`, `53ecb6c` (`v1.5.0`) |
 | **`PLAN-0010`** | [`PLAN-0010-palacekernel-npm-bundle-and-public-launch.md`](PLAN-0010-palacekernel-npm-bundle-and-public-launch.md) | `PalaceKernel` 零依赖单包 `npx` 分发构建器、私词外置脱钩、三系统 CI 矩阵与中英双语开源门面升级 | ✅ Completed（CI `52212130881` 6/6 全绿） | `2026-12-27 23:20` → `2026-12-28 11:01` | `2107025` (`v1.5.0`) → `0516160`, `3178844`, `40b86f8`, `bd61645`, `d728e5d`, `19d3a68`, `34bf047`, `d607a37` |
+| **`PLAN-0011`** | [`PLAN-0011-showcase-onboarding-and-governance-ratchet.md`](PLAN-0011-showcase-onboarding-and-governance-ratchet.md) | 零构建宣传门户、零摩擦多宿主接入、零守护报错主动召回与工程棘轮演进（Target `v1.6.0` · [`ADR-0003`](../adr/ADR-0003-static-showcase-and-event-driven-host-hooks.md)） | 📝 Draft（立项就绪待拍板动工） | `2026-12-30 00:55`（立项） → `TBD` | `02c6003` → `TBD` |
 | **模板** | [`0000-change-plan-template.md`](0000-change-plan-template.md) | 后续内核变更标准模板 | ✅ Active | — | — |
 
 ## 2. 强制追溯纪律（适用于所有未来内核变更）

@@ -15,5 +15,6 @@
 | [`0000`](0000-template.md) | ADR 标准模板（含 `caused_by` 回流协议） | `active` | 模板 |
 | [`ADR-0001`](ADR-0001-single-repo-multi-ring.md) | 确立单仓多环宫殿与自包含业务胶囊双模式架构 | `active` | `contracts`, `palace`, `index`, `gate`, `curation`, `exec`, `mcp`, `host`, `cli` |
 | [`ADR-0002`](ADR-0002-orthogonal-rings-and-essence-distillation.md) | 确立正交四环认知模型与双层精华提炼架构 | `active` | `contracts`, `palace`, `index`, `gatekeeper`, `curator`, `exec`, `host-sync`, `mcp`, `kits`, `tooling`, `docs` |
+| [`ADR-0003`](ADR-0003-static-showcase-and-event-driven-host-hooks.md) | 确立零构建静态宣传门户隔离、四事件无守护钩子与本机生态档位契约 | `draft`（Target `v1.6.0` · [`PLAN-0011`](../plans/PLAN-0011-showcase-onboarding-and-governance-ratchet.md)） | `contracts`, `palace`, `host-sync`, `cli`, `tooling`, `docs` |
 
-*注：[`../01-PRD.md`](../01-PRD.md)（v1.4）已冻结；[`ADR-0001`](ADR-0001-single-repo-multi-ring.md) 与 [`ADR-0002`](ADR-0002-orthogonal-rings-and-essence-distillation.md) 已正式落盘生效。*
+*注：[`../01-PRD.md`](../01-PRD.md)（v1.4）已冻结；[`ADR-0001`](ADR-0001-single-repo-multi-ring.md) 与 [`ADR-0002`](ADR-0002-orthogonal-rings-and-essence-distillation.md) 已正式落盘生效；[`ADR-0003`](ADR-0003-static-showcase-and-event-driven-host-hooks.md) 已完成 `v1.6.0` 立项设计建档（待实施）。*

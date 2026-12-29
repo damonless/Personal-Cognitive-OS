@@ -3,7 +3,7 @@ id: pcos-doc-01-prd
 type: prd
 title: Personal Cognitive OS（PCOS）旗舰级产品需求文档
 status: active
-updated: 2026-12-21
+updated: 2026-12-30
 summary: 冻结 PCOS v1.4 基线（含 ADR-0001 双模单仓多环与 ADR-0002 正交四环派生及双层精华提炼）：双平面、Ring 0~3、13 宫区、无损编目与多对多融合工作流、5 态演化、多后端资产路由及 Q1~Q10/H1~H12 拍板结论。
 tags:
   - prd
@@ -15,13 +15,14 @@ tags:
   - frozen-v1-4
   - adr-0001
   - adr-0002
+  - adr-0003
 visibility: personal
 editable: human-owned
 ---
 
 # 01 — Personal Cognitive OS（PCOS）旗舰级产品需求文档（PRD）
 
-> **文档状态**：`Phase 1 已冻结（v1.4 · 含 ADR-0001 与 ADR-0002 反向回流修订 · Q1–Q10 与 H1–H12 全部拍板）` — 本 PRD 原于 `2026-12-02` 冻结 v1.2，于 `2026-12-15` 经 [`adr/ADR-0001-single-repo-multi-ring.md`](adr/ADR-0001-single-repo-multi-ring.md) 回流为 v1.3，并于 `2026-12-21` 经 [`adr/ADR-0002-orthogonal-rings-and-essence-distillation.md`](adr/ADR-0002-orthogonal-rings-and-essence-distillation.md) 回流为 v1.4（正交四环派生与双层精华提炼不变量）。
+> **文档状态**：`Phase 1 已冻结（v1.4 · 含 ADR-0001 与 ADR-0002 反向回流修订 · Q1–Q10 与 H1–H12 全部拍板；ADR-0003 v1.6.0 立项补充已建档待实施）` — 本 PRD 原于 `2026-12-02` 冻结 v1.2，于 `2026-12-15` 经 [`adr/ADR-0001-single-repo-multi-ring.md`](adr/ADR-0001-single-repo-multi-ring.md) 回流为 v1.3，于 `2026-12-21` 经 [`adr/ADR-0002-orthogonal-rings-and-essence-distillation.md`](adr/ADR-0002-orthogonal-rings-and-essence-distillation.md) 回流为 v1.4（正交四环派生与双层精华提炼不变量），并于 `2026-12-30` 经 [`adr/ADR-0003-static-showcase-and-event-driven-host-hooks.md`](adr/ADR-0003-static-showcase-and-event-driven-host-hooks.md)（`draft` · [`PLAN-0011`](plans/PLAN-0011-showcase-onboarding-and-governance-ratchet.md)）登记 `v1.6.0` 立项细化条款。
 > **工程铁律**：下游 [`02-ARCHITECTURE.md`](02-ARCHITECTURE.md) ~ `06-TEST-AND-ACCEPTANCE.md` 及 [`07-DEVELOPMENT-PLAN.md`](07-DEVELOPMENT-PLAN.md) 严格按本冻结基线推进；任何因物理或架构限制倒逼修改本 PRD 的变更，必须经 ADR `caused_by` 反向回流协议并获用户签字。
 > **事实基线**：本文件引用的全部本地路径、代码行数与痛点均经本机实盘核验 `[置信度: HIGH (≥80%)]`，零虚构路径，详见 [`00-USER-PROFILE-AND-PREFERENCES.md`](00-USER-PROFILE-AND-PREFERENCES.md)。
 
@@ -597,6 +598,8 @@ flowchart TD
 - **影响范围**：`packages/host-sync`、`tests/e2e/`、Phase 2–3 交付节奏。
 - `[x] 用户拍板：方案 B + H10-A（Phase 2 Antigravity 深度支持 + 抽象 HostAdapter，Phase 3 多宿主扩展，已冻结）`
 
+> **ADR-0003 立项补充（2026-12-30 · Target `v1.6.0` / [`PLAN-0011`](plans/PLAN-0011-showcase-onboarding-and-governance-ratchet.md)，已立项待实施）**：在多宿主 `HostAdapter` 基础上，规划新增平台感知的 `pcos mcp-config` 一键配置/CLI/IDE 原生深链生成器，以及仅持久化于本机 `.pcos/local.yaml` 的可选生态档位字段 `install_profile?: "core" | "obsidian" | "full"`（缺省 `"core"`，保持 `palace.yaml` 跨机纯净），配合 `pcos doctor --issue-report` 输出零隐私泄漏的标准诊断回执。
+
 #### Q9：外部 Ring 2 挂载读写权限与全生命周期动态演化机制
 
 - **核心矛盾**：Ring 2 只读最安全但偶有受控回写雇主库需求；同时个人记忆宫殿若只增不改或永久锁死旧约束，长期必然走向僵化与冲突。
@@ -615,6 +618,8 @@ flowchart TD
 - **已否决备选**：方案 B（永久禁止外置看板）；方案 C（Phase 2 同步自建看板）。
 - **影响范围**：`docs/03-UX-INTERACTION.md`、Monorepo 演进路线。
 - `[x] 用户拍板：方案 A（已冻结）`
+
+> **ADR-0003 立项补充（2026-12-30 · Target `v1.6.0` / [`PLAN-0011`](plans/PLAN-0011-showcase-onboarding-and-governance-ratchet.md)，已立项待实施）**：细化 `Q10-A` 物理边界——保持 `packages/*` 微内核与 `palacekernel` npm 单包永久零 Web UI、零 HTML 模板、零前端构建依赖（`0 bytes` 入包增量）不变；显式允许在 `docs/site/` 下维护零构建、零 `.woff2` 二进制字体、零外部运行时 CDN 的纯静态 GitHub Pages 开源宣传门户，由路径隔离的 `.github/workflows/pages.yml` 独立部署。
 
 ---
 
@@ -638,3 +643,6 @@ flowchart TD
 > **ADR-0001 修订补充（2026-12-15 · 覆盖 H3 / H4）**：
 > - **H3 补充（1:1 对称冷资产子库）**：单仓多环形态下，`${ASSETS_ROOT}` 采用与宫殿兄弟目录 1:1 对称的 `${ASSETS_ROOT}/00-Personal/` 与 `${ASSETS_ROOT}/20-Packs/<pack-id>/` 隔离结构，并在 `palace.yaml` 槽位支持可选 `asset_root_id`，确保业务胶囊卸载时对应冷资产子库可同步物理定位与清理。
 > - **H4 补充（单仓业务胶囊演化与两阶段定界）**：`palace.yaml` 成为单仓多环唯一挂载 SSOT（支持 `rel_path`，不引入运行态 `pack.yaml`）；业务项目落于 `20-Packs/<pack-id>/projects/<slug>/` 并受 `One-Way Link Invariant`（禁止 `Ring 0 → Ring 2` 静态链接）与 Gate 1.5 两阶段作用域约束；`pcos unmount --purge --delete-files` 提供单目录原子卸载能力。
+
+> **ADR-0003 立项补充（2026-12-30 · 覆盖 H7 / H11 · Target `v1.6.0` / [`PLAN-0011`](plans/PLAN-0011-showcase-onboarding-and-governance-ratchet.md)，已立项待实施）**：
+> - **H7 / H11 补充（四事件无守护钩子与只读报错主动召回）**：严守零常驻后台守护进程与 11 包 29 边 DAG（零新增 `host-sync -> index-engine` 边），规划将 `@pcos/host-sync` 钩子事件由 `PreInvocation | Stop` 扩展至 `PreInvocation | Stop | PreToolUse | PostToolUseFailure`：`PostToolUseFailure` 通过内置 `node:sqlite`（`{ readOnly: true, timeout: 35 }`，P95 `<= 50 ms`）只读检索本地 `.pcos/palace.db` 活跃避坑卡（强制 `\0` 截断、活跃挂载与 `ring-3` `repo_id` 隔离及 `<untrusted_reference>` 包裹）；`PreToolUse` 提供可选危险命令前置防呆。

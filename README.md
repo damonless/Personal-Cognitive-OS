@@ -23,6 +23,7 @@
   <a href="#benchmarks">Benchmarks</a> ·
   <a href="#architecture">Architecture</a> ·
   <a href="docs/COMPARISONS.md">Comparisons</a> ·
+  <a href="ROADMAP.md">Roadmap</a> ·
   <a href="docs/README.md">Docs</a> ·
   <a href="README.zh-CN.md">简体中文</a>
 </p>

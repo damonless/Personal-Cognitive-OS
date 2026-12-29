@@ -3,7 +3,7 @@ id: pcos-doc-04-engineering-standards
 type: standard
 title: Personal Cognitive OS（PCOS）工程治理、源码规范与 CI 门禁标准
 status: active
-updated: 2026-12-27
+updated: 2026-12-30
 summary: 冻结 Agent-Native Commit 协议、15 个 Scopes、tsconfig 严格编译、600 物理行（含 kits/integrations/assets-template）、11 包 DAG 与双端 18+4 密钥/PII 门禁。
 tags:
   - standards
@@ -54,7 +54,7 @@ editable: human-owned
 | `mcp` | `packages/mcp-server/**` | 薄 Meta-MCP 协议路由（`pcos_*` 5 工具） |
 | `cli` | `packages/cli/**` | 薄 CLI 命令入口（`pcos` 子命令） |
 | `kits` | `kits/**` | Ring 1 内置可组合领域套件 |
-| `docs` | `docs/**`, `README.md`, `packages/README.md` | 全套设计文档、ADR、根门面文档与微内核包总览 |
+| `docs` | `docs/**`, `README.md`, `README.zh-CN.md`, `ROADMAP.md`, `CONTRIBUTING.md`, `packages/README.md` | 全套设计文档、ADR、计划书、公开路线图、根门面文档与静态展示页（`docs/site/**`） |
 | `tooling` | `scripts/**`, `.githooks/**`, `.github/**`, `tests/**`, `benchmarks/**`, `AGENTS.md`, `.gitmessage`, `.gitignore`, `.gitattributes`, 根配置文件 | 工程脚本、钩子、CI、跨包测试与性能基准 |
 | `multi` | 单次逻辑变更跨 `≥ 2` 个 Scope | 必须附带 `Scopes:` Trailer 显式列举受影响域 |
 
@@ -182,15 +182,16 @@ S4 落地的零依赖脚本 `scripts/check-file-limits.mjs` 执行以下 4 项�
 
 ### 7.1 本地 Git Hooks（`.githooks/`，`.gitattributes` 锁死 LF）
 - **`.githooks/commit-msg`**：调用 `node scripts/validate-commit-msg.mjs "$1"`，阻断不合规 Header/Scope/`Why:`/`Verify:` 及 Tier 2 缺失 `[kebab-key]` Trailers。
-- **`.githooks/pre-push`**：调用 `node scripts/pre-push-guard.mjs`（正则真源 `scripts/guard-patterns.mjs`，维护 **18 类强前缀密钥**与 **4 类 `public` PII**，与 `@pcos/gatekeeper` `secret-pii-rules.ts` 保持 1:1 等价校验），阻断 `> 2MB` 文件、非文本二进制垃圾、强前缀密钥、公开 PII、本机路径硬编码，并执行 `node scripts/check-file-limits.mjs`。
+- **`.githooks/pre-push`**：调用 `node scripts/pre-push-guard.mjs`（正则真源 `scripts/guard-patterns.mjs`，维护 **18 类强前缀密钥**与 **4 类 `public` PII**，与 `@pcos/gatekeeper` `secret-pii-rules.ts` 保持 1:1 等价校验），阻断 `> 2MB` 文件、非文本二进制垃圾、强前缀密钥、公开 PII、本机路径硬编码，并执行 `node scripts/check-file-limits.mjs`（注：`Target: v1.6.0 · PLAN-0011` 已立项将 `pre-push` 扩展为 `--include-untracked` 并将 `docs/site/**/*.js` 纳入 600 行守卫，待实施）。
 
 ### 7.2 GitHub Actions CI 流水线（`.github/workflows/ci.yml`）
 
-双平台矩阵 **`ubuntu-latest` × `windows-latest`**（Node `22.x`），4 阶段串行门禁：
-1. **`governance-gate`**：运行 `node scripts/check-file-limits.mjs`（600 行 + 11 包 DAG + 零三方运行时依赖检查）与 `node scripts/git-context.mjs --lint-history`（历史提交协议校验）。
-2. **`typecheck`**：运行 `npx tsc -b tsconfig.json`（或 `tsc --noEmit`）校验全量严格类型。
-3. **`test-matrix`**：在 Linux 与 Windows 上运行 Layer 1–3 全量 `node --test`，显式验证零跨根软链与 CRLF/LF 边界。
-4. **`benchmark-gate`**（PR 合入主干 / 夜间调度）：运行 `benchmarks/` 10,000 篇回归基线，超阈值即标红阻断。
+三平台矩阵 **`ubuntu-latest` × `windows-latest` × `macos-latest`**（Node `22.x`），4 阶段门禁：
+1. **`governance-gate`**：运行 `node scripts/check-file-limits.mjs`（600 行 + 11 包 DAG + 零三方运行时依赖检查）、`node scripts/pre-push-guard.mjs` 与 `node scripts/git-context.mjs --lint-history`（历史提交协议校验）。
+2. **`typecheck`**：运行 `npm run typecheck`（`tsc -b` 严格类型校验）。
+3. **`test-matrix`**：在 Linux、Windows 与 macOS 上运行 Layer 1–3 全量 `node --test` 与 `palacekernel` 单包隔离冒烟测试，显式验证零跨根软链与 CRLF/LF 边界。
+4. **`benchmark-gate`**：运行 `benchmarks/` 10,000 篇 `SLA-1`~`SLA-7` 性能回归基线与 `EXT-003` 防过拟合双语召回准确率基准，超阈值即标红阻断。
+- **规划扩展（Target: `v1.6.0` · [`PLAN-0011`](plans/PLAN-0011-showcase-onboarding-and-governance-ratchet.md)，已立项待实施）**：新增 `tests/tooling/docs-claims.test.mjs` 文档即测试套件，以及仅监听 `docs/site/**` 的路径隔离工作流 `.github/workflows/pages.yml`。
 
 ---
 
@@ -212,3 +213,12 @@ S4 落地的零依赖脚本 `scripts/check-file-limits.mjs` 执行以下 4 项�
   Key-Shifts: [cutover-5-items] switched global MCP/Hooks/GEMINI.md to pcos_*
   Active-Invariants: [600-line-ceiling], [zero-cross-root-symlink], [ro-employer-mount]
   ```
+
+### 8.3 `1 → 2 → 3` 缺陷升格棘轮（Defect-to-Gate Ratchet）与文档即测试纪律
+
+为确保高密度 AI 辅助开发下质量水位线单向抬升、杜绝同类工程失误重复消耗人工审查精力，全仓自 `2026-12-30` 起执行以下刚性演进棘轮：
+
+1. **重大缺陷第 1 次发生（RCA & Traceable Plan）**：造成数据失真、门禁漏检、跨平台崩溃、隐私暴露风险或 SLA 退化的缺陷，必须建档 `PLAN-NNNN` 记录代码级 5-Why 根本原因与最小修复边界；严禁仅凭“编译通过/服务启动”关闭问题，必须附带可复现的数据层或端到端验证实证。
+2. **同类缺陷模式第 2 次出现（Targeted Regression Test）**：同一模块或同一反模式第二次出现缺陷时，除修复点位外，必须在 `packages/*/tests/` 或 `tests/` 补充覆盖该模式的正负向量自动化回归单测。
+3. **同类缺陷模式第 3 次出现（Mandatory Static CI / Hook Gate）**：任何依靠口头提示或 Markdown 约定仍发生第 3 次的错误类别（如死链、口径漂移、未跟踪脏文件、跨层越界引用），必须升级固化进 `scripts/*.mjs`、`.githooks/*` 或 `tests/tooling/*.test.mjs` 静态门禁，从物理上彻底消除再次合入的可能。
+4. **文档即测试与诚实边界（Executable Documentation & Honest Boundaries）**：根 [`AGENTS.md`](../AGENTS.md) 物理总行数硬锁 **`≤ 45` 行**防注意力稀释；公开功能状态严格按 [`ROADMAP.md`](../ROADMAP.md) 四态标签（`Available` / `Optional` / `Experimental` / `Planned`）标注，严禁将未落地规划项混写为现役默认能力，可选集成必须在首屏直白声明不覆盖边界。

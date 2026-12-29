@@ -15,3 +15,4 @@
 | `guard-patterns.mjs` | 脱敏与密钥/PII 正则唯一真源：定义 18 类强前缀密钥与 4 类 `public` PII 规则（与 `@pcos/gatekeeper` `secret-pii-rules.ts` 保持 1:1 等价校验）及本机路径/回归词模式 |
 | `pre-push-guard.mjs` | 推送前安全拦截（消费 `guard-patterns.mjs`）：阻断 >2MB 文件、误提交二进制产物、强前缀密钥、公开 PII 与本机绝对路径 |
 | `init-assets-vault.mjs` | 零依赖冷资产库初始化与核验脚本（创建 8 个语义分区目录并校验 `manifest.yaml` 与分区完整性） |
+| `pack-npm-bundle.mjs` | 零依赖 `palacekernel` 单包 `npx` 分发构建器（整合 CLI / MCP / Hook 入口与静态资源，支持 `--smoke-test` 在含空格与中文临时目录执行全链路隔离冒烟测试） |

@@ -3,7 +3,7 @@ id: pcos-doc-03-ux-interaction
 type: ux-spec
 title: Personal Cognitive OS（PCOS）用户交互与体验设计规范
 status: active
-updated: 2026-12-27
+updated: 2026-12-30
 summary: 冻结人类工作台（Obsidian 单仓多环兄弟根/CLI）与 AI 交互面（Meta-MCP/Librarian/reflect_brief 周回顾/ring2_weave_hint/5 态演化/偏好回执）完整交互契约。
 tags:
   - ux
@@ -248,6 +248,11 @@ LIMIT 15
 | `pcos undo-pref [id]` | 1 秒回滚最近一次或指定 `undo_id` 偏好写入与宿主同步 | `--json` |
 | `pcos sync` | 同步偏好至 `HostAdapter` 及执行 Ring 3 实体镜像（兼容别名 `sync-hosts`） | `--host <id>`、`--check`、`--json` |
 
+> **`v1.6.0` 零摩擦接入与自助排障交互扩展（Target: `v1.6.0` · [`PLAN-0011`](plans/PLAN-0011-showcase-onboarding-and-governance-ratchet.md) / [`ADR-0003`](adr/ADR-0003-static-showcase-and-event-driven-host-hooks.md)，已立项待实施）**：
+> - `pcos mcp-config`：支持 `--host <cursor|vscode|claude-code|claude-desktop|codex|windsurf|antigravity|generic> --palace <dir> [--mode npx|source] [--deeplink] [--json]`，自动处理 Windows `cmd /c npx`、含空格路径分项 `args[]` 及 Cursor/VS Code 原生一键安装深链。
+> - `pcos init --profile <core|obsidian|full>`：将本机选装档位持久化至 `.pcos/local.yaml`（缺省 `"core"`），后续体检自动跳过未选装的可选生态层。
+> - `pcos doctor --issue-report [--json]`：生成隐去本机绝对路径、用户名、主机名与 `18+4` 密钥/PII 的标准化 Markdown 环境自检块，供用户一键复制粘贴至 GitHub Issue。
+
 ### 5.2 双模输出契约与标准退出码
 
 - **人类模式（默认）**：紧凑等宽表格（列宽自适应终端），状态前缀固定为 `[OK]` / `[WARN]` / `[BLOCK]` / `[DRIFT]`。
@@ -271,6 +276,7 @@ LIMIT 15
 
 ---
 
-## 6. Phase 3+ 独立只读可视化壳边界（Q10-A）
+## 6. Phase 3+ 独立只读可视化壳与零构建静态宣传门户边界（Q10-A / ADR-0003）
 
-进入 Phase 3+ 后，若确有知识图谱拓扑、180 天衰变热力图或 AST 锚点批量审阅等纯文本不便观测的场景，仅允许在 **独立仓库或独立外部前端/Obsidian 插件** 中以只读方式接入 `pcos stats --json`、`pcos doctor --json` 或 `pcos_search`/`pcos_inspect`。**永久禁止**将任何 HTML 字符串模板、前端构建工具或浏览器运行时回流至 `packages/*` 微内核。
+1. **运行态可视化壳边界（现役冻结）**：进入 Phase 3+ 后，若确有知识图谱拓扑、180 天衰变热力图或 AST 锚点批量审阅等纯文本不便观测的场景，仅允许在 **独立仓库或独立外部前端/Obsidian 插件** 中以只读方式接入 `pcos stats --json`、`pcos doctor --json` 或 `pcos_search`/`pcos_inspect`。**永久禁止**将任何 HTML 字符串模板、前端构建工具或浏览器运行时回流至 `packages/*` 微内核。
+2. **零构建静态宣传门户契约（Target: `v1.6.0` · [`ADR-0003`](adr/ADR-0003-static-showcase-and-event-driven-host-hooks.md) / [`PLAN-0011`](plans/PLAN-0011-showcase-onboarding-and-governance-ratchet.md) Wave 4，已立项待实施）**：面向 GitHub 访客的开源产品展示页严格隔离于 `docs/site/`（不打包入 `palacekernel` `.tgz`、零 npm 构建依赖、零 `.woff2` 字体二进制、内联严格 CSP 阻断外部 CDN），采用 4 阶暖灰暗色（`#242426`–`#3a3a3c`）与 `#fafafa` 亮色设计 Token、`<head>` 无闪烁三态主题切换、`1440×900` 首屏不裁切核心 CTA 与 3 项 `tabular-nums` 实证指标、带实时路径输入的 7 宿主一键配置/深链切换器、`<details>` 渐进披露 CLI/FAQ，以及禁用 `filter: blur()` 闪烁并尊重 `prefers-reduced-motion: reduce` 的动效规范。

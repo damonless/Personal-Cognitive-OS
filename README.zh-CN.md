@@ -23,6 +23,7 @@
   <a href="#性能与召回实测">性能基准</a> ·
   <a href="#四层生态架构">架构总览</a> ·
   <a href="docs/COMPARISONS.md">竞品对比</a> ·
+  <a href="ROADMAP.md">演进路线</a> ·
   <a href="docs/README.md">文档索引</a> ·
   <a href="README.md">English</a>
 </p>

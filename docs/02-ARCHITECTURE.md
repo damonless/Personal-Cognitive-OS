@@ -3,7 +3,7 @@ id: pcos-doc-02-architecture
 type: architecture
 title: Personal Cognitive OS（PCOS）系统技术架构与契约设计文档
 status: active
-updated: 2026-12-27
+updated: 2026-12-30
 summary: 冻结 PCOS 11 包微内核 DAG、正交 effective_ring、PCOS-YAML-1.0、单仓多环拓扑、双库与零 DDL 盲区聚合、CJK bigram/断崖截断、18+4 密钥/PII、reflect_brief 与 Meta-MCP 5 工具技术规格。
 tags:
   - architecture
@@ -276,7 +276,7 @@ CREATE INDEX IF NOT EXISTS idx_edges_target ON edges(edge_type, target_ref);
   $$\text{Score}(d, q) = \left(0.50 \cdot \hat{S}_{\text{u61}} + 0.30 \cdot \hat{S}_{\text{tri}} + 0.20 \cdot \hat{S}_{\text{cjk<3}} + 0.10 \cdot \hat{S}_{\text{lex}}\right) \times W_{\text{status}}(d) \times W_{\text{ring}}(d)$$
   - 当查询含 `<3` 字符 CJK 词元（`trigram` 不建短词索引）时，启用精确子串 `LIKE` 加权回退 $\hat{S}_{\text{cjk<3}}$（标题命中 `1.0`、摘要 `0.7`、正文 `0.4`）。
   - 状态权重 $W_{\text{status}}$：`active = 1.0`、`draft = 0.75`、`inbox = 0.40`、`superseded = 0.20`、`archived = 0.15`。
-  - 环级权重 $W_{\text{ring}}$：`ring-3 = 1.15`、`ring-2 = 1.05`、`ring-1 = 1.00`、`ring-0 = 1.00`。
+  - 环级权重 $W_{\text{ring}}$（对齐 `ADR-0002` 正交四环基线）：`ring-2 = 1.15`、`ring-1 = 1.05`、`ring-0 = 1.00`、`ring-3 = 0.72`（全局检索折叠态；传入匹配当前工作区的 `repo_id` 时同仓 `ring-3` 提升至 `1.25`）。
 - **高置信断崖截断与 `DEF-039` 复合标识门控（`search-cutoff.ts`）**：Top-1 独立基准分 `base >= 0.7` 时，剪枝低于 `top1.base * 0.45` 的弱尾卡，同时保留高置信双语词典命中下限（`sLex >= 0.85`）；`extractScoringSegments` 与 `hasStrictCoverageToken` 保留 `snake_case`、`camelCase` 与带数字连字符 ID 的复合片段，防止单子词误命中绕过覆盖校验。
 - **微工具推荐缓存（`tool-recommender.ts`）**：维护上限 **256 项**、基于 `rootMtimeMs` / `dataDirMtimeMs` 与 TTL（默认 `2,000 ms`）的语料缓存，并按物理路径键去重，消除重复推荐与高频磁盘扫描。
 - **Token 预算硬裁切**：按 `ceil(utf8_bytes / 3)` 保守估算中文/代码混合 Token；`L0` 硬上限 **500 tokens**，`L1` 硬上限 **2,000 tokens**（超限时先截断尾部命中条目，再压缩超长 `tags`）。
@@ -426,6 +426,7 @@ export interface HostAdapter {
   - `pcos-antigravity-hook` 拆分为 4 个独立模块：`hook/entry.ts`（stdin/stdout 协议分发）、`hook/lazy-probe.ts`（`<5ms` `palace.db` 增量检测与 `05-Inbox/incoming/` 提示）、`hook/context-injector.ts`（`L0/L1` 预算内上下文注入）、`hook/signal-capture.ts`（双语偏好/纠偏捕获）。
 - **Ring 3 实体镜像 `--check`**：将选定 Ring 1 Kit 规则以实体文件复制到目标代码仓 `.agents/`，同步写入 `.pcos-mirror-manifest.json`（记录源 SHA-256）；`--check` 逐文件比对哈希，零跨根 symlink/Junction。
 - **Phase 3 多宿主扩展**：基于同一 `HostAdapter` 扩展 Claude Code（`CLAUDE.md`）、Codex（`AGENTS.md`）、Cursor（`.cursor/rules/*.mdc`）与 Windsurf（`.windsurfrules`，硬守卫 **≤ 6,000 字符**）。
+- **四事件无守护钩子扩展（Target: `v1.6.0` · [`ADR-0003`](adr/ADR-0003-static-showcase-and-event-driven-host-hooks.md) / [`PLAN-0011`](plans/PLAN-0011-showcase-onboarding-and-governance-ratchet.md)，已立项待实施）**：保持 `@pcos/host-sync` 依赖集 `{ contracts, palace-fs, telemetry }` 零增边，将 `HookEventName` 扩展为 `'PreInvocation' | 'Stop' | 'PreToolUse' | 'PostToolUseFailure'`。其中 `PostToolUseFailure` 通过 `--palace` / `PCOS_PALACE_ROOT` 定位宫殿并以 `node:sqlite` `{ readOnly: true, timeout: 35 }` 执行 `JOIN documents d ON d.rowid = docs_fts_*.rowid` 直读主表纯净 `d.title`/`d.summary`（逐词双引号转义、`docs_fts_u61.body` 按 `\0` 截断二元组增强串、活跃挂载与 `ring-3` `repo_id` 跨仓隔离、同错指纹冷却、P95 `<= 50 ms`、`<= 600 tokens` `<untrusted_reference>` 包裹）；`PreToolUse` 提供可选危险命令阻断载荷 `{ decision: 'block', reason }`。
 
 ---
 
@@ -439,14 +440,15 @@ export interface HostAdapter {
 | **`pcos_inspect`** | `R` | `L2` 按 `section` / `line_range` 精准切片，返回当前 `sha256`、`asset_refs` 解析与按需 AST 验鲜 | `id`（`<mount_id>:<id>`）、`tier="L2"`、`section?`、`line_range?`、`verify_anchors?` |
 | **`pcos_run`** | `X` | 在 `@pcos/runtime-exec` 沙盒执行已注册微工具（含 Ring 1 Extractor、Phase 3 `kb_lookup_customer`） | `tool_id`、`args`、`timeout_ms?`（≤ 30,000） |
 | **`pcos_propose`** | `W` | 5 态写入：`create` / `update` / `supersede` + `human_fed` 4 行编目单生成/上架 + `explicit_preference` | `op`、`source_channel`；`update`/`supersede` 必填 `expected_sha256`；`supersede` 必填 `supersedes_id` |
-| **`pcos_curate`** | 生命周期治理 | `G` | 5 态治理：`move` / `retire` + `inbox_triage` / `decay_audit`（`decay_mode`、`grace_days`）/ `dedup_scan` / `anchor_audit` / `health_score` / `resolve_pref_conflict` / `undo_pref` / `restore` / `reflect_brief`（只读 `<1,500t`） | `action`、`dry_run?`、`target_mount?`、`decay_mode?`、`grace_days?`；`move`/`retire` 必填 `expected_sha256`；`undo_pref` 必填 `undo_id` |
+| **`pcos_curate`** | `G` | 5 态治理：`move` / `retire` + `inbox_triage` / `decay_audit`（`decay_mode`、`grace_days`）/ `dedup_scan` / `anchor_audit` / `health_score` / `resolve_pref_conflict` / `undo_pref` / `restore` / `reflect_brief`（只读 `<1,500t`） | `action`、`dry_run?`、`target_mount?`、`decay_mode?`、`grace_days?`；`move`/`retire` 必填 `expected_sha256`；`undo_pref` 必填 `undo_id` |
 
 - **标准错误码（`PCOS_ERR_*`）**：`YAML_UNSUPPORTED`、`SCHEMA_INVALID`、`CONFLICT_SHA256`、`MOUNT_READONLY`、`GATED_RW_DENIED`、`CONFIDENTIALITY_BLOCK`、`INVARIANT_OVERRIDE`、`GATE_1_5_ABSTRACTION`、`REDOS_REJECTED`、`SANDBOX_SELF_TEST_FAILED`、`SANDBOX_TIMEOUT`、`TOKEN_BUDGET_EXCEEDED`、`NOT_FOUND`。
 
 #### 3.6.2 `@pcos/cli` 薄子命令映射、7 步零幽灵卸载与 EvoKernel 遗留处置（H12-A）
 - **保留并重写为薄子命令**（全部支持 `--json` 输出，核心逻辑下沉至 `@pcos/curator` / `@pcos/gatekeeper`）：`pcos init`、`pcos mount` / `unmount`、`pcos bootstrap`（替代 814L `bootstrap.ts`）、`pcos ingest`（含 `--auto`）、`pcos migrate`（含 `legacy-evo-parser.ts` 只读旧格式解析与 `migrate-route.ts` 递归验鲜分流）、`pcos search`、`pcos inspect`、`pcos curate`（含 `reflect_brief` / `decay_audit` 等治理动作）、`pcos doctor`（替代 1,938L `audit.ts`）、`pcos stats`（替代 1,350L `score.ts`）、`pcos undo-pref`、`pcos sync --check`。
 - **7 步 `pcos unmount <id> --purge [--delete-files]` 零幽灵卸载**：① 从 `palace.yaml` 移除挂载槽位 → ② 清理 `.pcos/local.yaml` 绑定 → ③ 级联删除 `palace.db` 中该 `mount_id` 记录与孤儿边 → ④ 调用 `purgeMountTelemetry` 清除 `telemetry.db` 关联遥测/快照 → ⑤ 调用 `purgeMountTrash` 清理 `.pcos/trash/` 内对应挂载条目 → ⑥ 释放运行时工具/上下文缓存 → ⑦ 若显式传 `--delete-files`，将物理目录安全移入回收站或清理，确保卸载后零幽灵残留。
-- **永久废弃剥离**：`mcp/proxy.ts`、`cli/virtualize.ts`、`cli/visualizer.ts` 及所有内嵌 Web UI/IDE 扩展模板。
+- **永久废弃剥离**：`mcp/proxy.ts`、`cli/virtualize.ts`、`cli/visualizer.ts` 及所有内嵌 Web UI/IDE 扩展模板（注：规划中的 `docs/site/` 零构建静态 GitHub Pages 宣传门户与 `packages/*` 及 `palacekernel` npm 单包保持 100% 物理与体积隔离，详见 `ADR-0003` §2.1）。
+- **`v1.6.0` 零摩擦接入与脱敏诊断规划（Target: `v1.6.0` · [`PLAN-0011`](plans/PLAN-0011-showcase-onboarding-and-governance-ratchet.md)，已立项待实施）**：① 新增薄命令 `pcos mcp-config` 输出 7 类宿主规范化 JSON、单行注册 CLI 或 Cursor（Base64）/ VS Code（URL 编码）原生深链；② `$defs.LocalBinding`（`.pcos/local.yaml`）新增可选向后兼容字段 `install_profile?: "core" | "obsidian" | "full"`（`pcos init --profile` 写入，`mergeLocalBindings` 与 `mount`/`unmount` 保真）；③ `pcos doctor --issue-report` 复用 `@pcos/gatekeeper` 既有 `18+4` 规则与路径洗涤器输出零隐私泄漏的 GitHub Issue 诊断块。
 
 #### 3.6.3 Ring 1 Kit 清单格式与隔离机制（`kits/*/kit.yaml`）
 每个套件通过 [`kit-manifest.schema.json`](../schemas/kit-manifest.schema.json) 声明 `rules[]`、`workflows[]`、`templates[]`、`tools[]`、`extractors[]`（如 Phase 3 PDF/Office Extractor [H5-A] 与 `kb_lookup_customer` [H8-A]）及 `write_validators[]`；所有可执行脚本均须位于套件目录内且声明 `self_test_arg: "--self-test"`，由 `@pcos/runtime-exec` 统一隔离调度。
@@ -470,7 +472,7 @@ export interface HostAdapter {
 
 ## 4. 前置依赖与关联契约索引
 
-- 上游需求真源：[`00-USER-PROFILE-AND-PREFERENCES.md`](00-USER-PROFILE-AND-PREFERENCES.md)、[`01-PRD.md`](01-PRD.md)（v1.4 Frozen）、[`adr/ADR-0001-single-repo-multi-ring.md`](adr/ADR-0001-single-repo-multi-ring.md)、[`adr/ADR-0002-orthogonal-rings-and-essence-distillation.md`](adr/ADR-0002-orthogonal-rings-and-essence-distillation.md)、[`plans/PLAN-0004-single-repo-multi-ring.md`](plans/PLAN-0004-single-repo-multi-ring.md)
+- 上游需求真源：[`00-USER-PROFILE-AND-PREFERENCES.md`](00-USER-PROFILE-AND-PREFERENCES.md)、[`01-PRD.md`](01-PRD.md)（v1.4 Frozen）、[`adr/ADR-0001-single-repo-multi-ring.md`](adr/ADR-0001-single-repo-multi-ring.md)、[`adr/ADR-0002-orthogonal-rings-and-essence-distillation.md`](adr/ADR-0002-orthogonal-rings-and-essence-distillation.md)、[`adr/ADR-0003-static-showcase-and-event-driven-host-hooks.md`](adr/ADR-0003-static-showcase-and-event-driven-host-hooks.md)（`draft` · `v1.6.0`）、[`plans/PLAN-0004-single-repo-multi-ring.md`](plans/PLAN-0004-single-repo-multi-ring.md)、[`plans/PLAN-0011-showcase-onboarding-and-governance-ratchet.md`](plans/PLAN-0011-showcase-onboarding-and-governance-ratchet.md)（`draft` · `v1.6.0`）
 - 6 份正式 JSON Schema（Draft 2020-12）：
   - [`schemas/core-frontmatter.schema.json`](../schemas/core-frontmatter.schema.json)
   - [`schemas/palace-manifest.schema.json`](../schemas/palace-manifest.schema.json)

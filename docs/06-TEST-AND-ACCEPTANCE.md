@@ -3,7 +3,7 @@ id: pcos-doc-06-test-acceptance
 type: test-plan
 title: Personal Cognitive OS（PCOS）量化验收标准与跨平台测试矩阵
 status: active
-updated: 2026-12-27
+updated: 2026-12-30
 summary: 冻结 AC-01~AC-24 量化验收矩阵、EXT-003 防过拟合双语召回基准、双端密钥/PII 1:1 等价测试、万级 SLA 压测规程与 Windows/POSIX 测试矩阵。
 tags:
   - testing
@@ -91,6 +91,15 @@ editable: human-owned
 | **AC-23** | Ring 1 套件与客户查询 | `software-engineering`、`research-learning`、`embedded-power-firmware`（含 `kb_lookup_customer`）及 `deliverable-qa` E2E 通过 | `S15`–`S16` | Layer 2–3 |
 | **AC-24** | 多宿主与 `gdrive://` 联邦 | Claude/Codex/Cursor/Windsurf（≤6,000 字符）E2E 通过；个人 `gdrive://` 二级联邦只读 L1 返回、零污染 `palace.db` | `S17` | Layer 2–3 |
 
+### 2.7 `v1.6.0` 零摩擦接入、主动召回、文档即测试与静态门户验收矩阵（AC-25 ~ AC-28 · Target `PLAN-0011`，已立项待实施）
+
+| AC 编号 | 验收项 | 量化断言与硬阈值 | 目标阶段 | 测试层 |
+| :--- | :--- | :--- | :---: | :---: |
+| **AC-25** | 文档即测试、回流工具与脏树防呆 | `tests/tooling/docs-claims.test.mjs` 断言全仓公开 `.md` 0 死链、根 `AGENTS.md <= 45` 行、CLI/MCP 名称与源码 1:1 对齐、`ROADMAP.md` 活跃项 `<= 14d` 更新戳有效；`adr-backflow-check` 提取标题行首数字章节号后全仓扫描 `ok: true`（`0` 违规）；`pre-push --include-untracked` 100% 阻断未忽略 `scratch/` 脏文件 | `PLAN-0011` Wave 1 | Layer 1 / 3 |
+| **AC-26** | 7 宿主一键接入与零泄漏诊断 | `pcos mcp-config` 在 Windows（含空格路径、`cmd /c npx`）与 POSIX 输出的 7 宿主 JSON/CLI/Cursor Base64 与 VS Code URL 深链 100% 可解析；`mount`/`unmount` 保真 `.pcos/local.yaml` `install_profile`；`pcos doctor --issue-report` 复用 `@pcos/gatekeeper` 对本机路径、主机身份及 18+4 密钥/PII 检出泄漏数为 **`0`** | `PLAN-0011` Wave 2 | Layer 1–3 |
+| **AC-27** | 零守护报错主动召回与命令防呆 | `@pcos/host-sync` `PostToolUseFailure` 零新增 DAG 边（`node:sqlite` `{ readOnly: true, timeout: 35 }`），在含引号/括号/布尔词的异常栈下 **0 FTS5 语法错误**、`JOIN documents` 读主表元数据 + `\0` 截断 **0 二元组残留**、**0 跨仓 `ring-3` 泄漏**，10,000 篇规模下 P95 **`<= 50 ms`** 且输出 **`<= 600 tokens`** `<untrusted_reference>`；`PreToolUse` 100% 阻断 `--no-verify` 与脏树无范围暂存 | `PLAN-0011` Wave 1 / 3 | Layer 1–4 |
+| **AC-28** | 零构建宣传门户隔离与品质 | `docs/site/` `0` npm 构建依赖、`0` `.woff2` 二进制入库、`0` 外部运行时 CDN 请求、单文件 `<= 2 MB`、`docs/site/**/*.js <= 600` 行、`pack-npm-bundle.mjs --smoke-test` 验证 `.tgz` 体积增量为 **`0 bytes`**；`1440×900` 首屏 CTA/KPI 无裁切、`375×812` 零横向溢出、三态主题零闪烁 | `PLAN-0011` Wave 4 | Layer 3 |
+
 ---
 
 ## 3. `employer-kb` 267 篇实盘黄金回归套件（锚定 `${EMPLOYER_KB_ROOT}` 6 组基准）
@@ -138,7 +147,9 @@ editable: human-owned
 
 ---
 
-## 5. Windows × POSIX 跨平台测试矩阵
+## 5. Windows × Linux × macOS 跨平台测试矩阵
+
+> 现役 `.github/workflows/ci.yml` 已在 `ubuntu-latest`、`windows-latest` 与 `macos-latest` 三大平台全量执行 Layer 1–3 自动化测试与 `palacekernel` 单包隔离冒烟验证（含 macOS `FSEvents` 合并窗口脏目录探测）。
 
 | 测试维度 | Windows 必测断言（`windows-latest`） | POSIX 必测断言（`ubuntu-latest`） |
 | :--- | :--- | :--- |
