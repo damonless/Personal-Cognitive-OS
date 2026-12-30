@@ -28,6 +28,7 @@ export interface HookConversationState {
   lastObservedUserStep: number;
   lastClearedStep: number;
   lastPalaceRoot?: string;
+  recentFailureFingerprints?: Record<string, number>;
 }
 
 export interface CapturedSignalReport {

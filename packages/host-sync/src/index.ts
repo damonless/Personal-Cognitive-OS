@@ -118,5 +118,26 @@ export {
 } from './hook/command-guard.js';
 export type { CommandGuardOptions, CommandGuardVerdict } from './hook/command-guard.js';
 
+export {
+  DEFAULT_FAILURE_COOLDOWN_MS,
+  FAILURE_RECALL_TOKEN_BUDGET,
+  MAX_FAILURE_FINGERPRINTS,
+  MAX_FAILURE_RECALL_CARDS,
+  SQLITE_BUSY_TIMEOUT_MS,
+  buildSafeFts5OrQuery,
+  computeFailureFingerprint,
+  escapeFts5PhraseToken,
+  extractFailureRecallTokens,
+  extractFailureTextFromPayload,
+  formatFailureRecallMessage,
+  recallFailurePitfalls,
+} from './hook/failure-recall.js';
+export type {
+  ExtractedRecallTokens,
+  FailureRecallCard,
+  FailureRecallOptions,
+  FailureRecallResult,
+} from './hook/failure-recall.js';
+
 export { handleHookInvocation, resolveHookPalaceRoot, runHookCli } from './hook/runner.js';
 export type { HookEventName, HookOutputPayload, HookRuntimeOptions } from './hook/runner.js';

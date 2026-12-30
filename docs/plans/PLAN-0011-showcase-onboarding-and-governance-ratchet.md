@@ -18,9 +18,9 @@ editable: human-owned
 
 # PCOS 推进计划书 · PLAN-0011：零构建宣传门户、零摩擦多宿主接入、报错主动召回与工程棘轮演进（Target: `v1.6.0`）
 
-> **计划编号**：`PLAN-0011` · **文件命名**：`docs/plans/PLAN-0011-showcase-onboarding-and-governance-ratchet.md` · **目标版本**：`v1.6.0` · **状态**：`active`（Wave 1–2 已完工验收；Wave 3–4 待按波确认推进）
+> **计划编号**：`PLAN-0011` · **文件命名**：`docs/plans/PLAN-0011-showcase-onboarding-and-governance-ratchet.md` · **目标版本**：`v1.6.0` · **状态**：`active`（Wave 1–3 已完工验收；Wave 4 待按波确认推进）
 > **架构决策依据**：[`ADR-0003`](../adr/ADR-0003-static-showcase-and-event-driven-host-hooks.md) · **基线 Commit**：`02c6003`（post-`v1.5.0` / `PLAN-0010`）
-> **立项时间**：`2026-12-30 00:55 +08:00` · **动工时间**：`2026-12-30 09:22 +08:00` · **完工时间**：`TBD (In Progress — Wave 1–2 Closed)`
+> **立项时间**：`2026-12-30 00:55 +08:00` · **动工时间**：`2026-12-30 09:22 +08:00` · **完工时间**：`TBD (In Progress — Wave 1–3 Closed)`
 
 ---
 
@@ -79,7 +79,7 @@ flowchart LR
 | Step 0 (立项与全仓文档闭环) | `2026-12-30 00:55` | `2026-12-30 01:25` | `d59194c` | `docs(multi)` (Tier 2) | 完成 `ADR-0003`、`PLAN-0011`、`ROADMAP.md` 及全仓活态设计/规范文档联动更新，通过前置与完工双独立子代理红队审计 |
 | Wave 1 (治理棘轮与命令防呆) | `2026-12-30 09:22` | `2026-12-30 10:08` | `d3599c9` | `feat(multi)` (Tier 2) | 完成 `docs-claims.test.mjs`、`adr-backflow-check` 数字章节锚点修复（`DEF-043` 闭环，全仓 `13` 边 `0` 违规）、`docs/site/` 行数与导入边界守卫、`pre-push --include-untracked`、`pack-npm-bundle` 脏源树检查及 `@pcos/host-sync` 可选 `PreToolUse` `command-guard.ts`（`344/347` 单测 0 失败、`411.5 KB` 冒烟通过、双独立子代理 `PASS`） |
 | Wave 2 (多宿主一键接入与脱敏自检) | `2026-12-30 10:21` | `2026-12-30 11:15` | `7530605` | `feat(multi)` (Tier 2) | 完成 `pcos mcp-config` 七宿主与通用 JSON/Codex TOML/单行 CLI/Cursor Base64 与 VS Code URL 原生深链（同步对齐 `pack-npm-bundle` 帮助锚点与 16 子命令 `docs-claims` 门禁）、`.pcos/local.yaml` `install_profile`（`init`/`mergeLocalBindings`/`mount`/`unmount` 全链路保真）及复用 `@pcos/gatekeeper` `18+4` 规则集的 `pcos doctor --issue-report` 零隐私泄漏诊断（`353/356` 单测 0 失败、`422.9 KB` 单包冒烟通过、前后双独立子代理 `PASS`） |
-| Wave 3 (零守护报错主动召回) | `TBD` | `TBD` | `TBD` | `feat(host-sync)` | 待所有权人拍板后启动：`PostToolUseFailure` `<= 50 ms` P95 只读召回与跨仓隔离回归 |
+| Wave 3 (零守护报错主动召回) | `2026-12-30 11:36` | `2026-12-30 12:28` | `pending` | `feat(multi)` (Tier 2) | 完成 `hook/failure-recall.ts`（`391L`）、`runner.ts`（`351L`）`PostToolUseFailure` 接入与 `--self-test` 召回/冷却断言（零新增 DAG 边、惰性 `node:sqlite` `{ readOnly: true, timeout: 35 }`、2-stat 配置缓存、`tier1Tokens` 优先点查、`CTE Top-64` + `stmt.iterate` 流式 `accept` 回退、锚定 `repo_id` 与固定路由/冲突一票否决 `ring-3` 隔离、非标准 JSON 回退提取、`\0` 截断与 `docKey`/内容 `<(?=\s*\/)`/`<untrusted_reference>` 转义、`<= 600t` 封顶），并将 `command-guard.test.ts` 迁入串行批次；`failure-recall.test.ts` `10/10` 全绿（前序全仓 `363/366`、`0` 失败），万级文档 40 次查询实测 `P50=6.32 ms` / `P95=11.95 ms`（`<= 50 ms`） |
 | Wave 4 (零构建 GitHub Pages 门户) | `TBD` | `TBD` | `TBD` | `feat(multi)` | 待所有权人拍板后启动：`docs/site/` + `pages.yml` + 浏览器双主题多视口实机渲染验收 |
 
 ---
