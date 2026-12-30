@@ -9,6 +9,7 @@ import {
   MCP_CONFIG_HOSTS,
   buildShowcaseHostConfig,
 } from '../../docs/site/mcp-presets.js';
+import { I18N_MESSAGES } from '../../docs/site/i18n-data.js';
 import { runCli } from '../../packages/cli/dist/dispatcher.js';
 import { stagePalaceKernelBundle } from '../../scripts/pack-npm-bundle.mjs';
 
@@ -16,7 +17,8 @@ const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..
 const SITE_DIR = path.join(REPO_ROOT, 'docs', 'site');
 const README_BUDGET_BYTES = 12_090;
 const FORBIDDEN_FONT_EXTS = new Set(['.woff2', '.woff', '.ttf', '.otf']);
-const DARK_PALETTE_TOKENS = ['#242426', '#2b2b2e', '#323235', '#3a3a3c'];
+const DARK_PALETTE_TOKENS = ['#141311', '#1c1b18', '#24221e', '#d97757'];
+const LIGHT_PALETTE_TOKENS = ['#f7f5f0', '#fdfcf9', '#efece4', '#a84828'];
 
 const ABSOLUTE_VECTORS = {
   win32: [
@@ -138,6 +140,7 @@ test('docs/site satisfies strict CSP, zero inline/external assets, zero fonts, a
       }
       assert.doesNotMatch(text, /\sstyle\s*=\s*["']/i, `inline style attribute forbidden in ${rel}`);
       assert.doesNotMatch(text, /\son[a-z]+\s*=\s*["']/i, `inline event handler forbidden in ${rel}`);
+      assert.doesNotMatch(text, /\bdata:/i, `data: URI forbidden under strict img-src 'self' CSP in ${rel}`);
       assert.doesNotMatch(
         text,
         /<(?:script|img)\b[^>]*\bsrc\s*=\s*["']https?:\/\//i,
@@ -159,15 +162,33 @@ test('docs/site satisfies strict CSP, zero inline/external assets, zero fonts, a
   const css = fs.readFileSync(path.join(SITE_DIR, 'styles.css'), 'utf8');
   assert.doesNotMatch(css, /filter\s*:\s*[^;]*blur\s*\(/i, 'filter: blur() is forbidden');
   assert.doesNotMatch(css, /url\(\s*['"]?https?:\/\//i, 'external CSS url() is forbidden');
+  assert.doesNotMatch(css, /\bdata:/i, 'data: URI in CSS is forbidden under strict img-src self CSP');
   assert.ok(css.includes('prefers-reduced-motion: reduce'), 'missing prefers-reduced-motion rule');
   for (const hex of DARK_PALETTE_TOKENS) {
-    assert.ok(css.toLowerCase().includes(hex), `missing warm-gray dark token ${hex}`);
+    assert.ok(css.toLowerCase().includes(hex), `missing Monograph dark token ${hex}`);
   }
-  assert.ok(css.toLowerCase().includes('#fafafa'), 'missing light base token #fafafa');
+  for (const hex of LIGHT_PALETTE_TOKENS) {
+    assert.ok(css.toLowerCase().includes(hex), `missing Monograph light token ${hex}`);
+  }
 
   for (const m of indexHtml.matchAll(/\b(?:src|href)\s*=\s*["'](\.\/[^"'#?]+)/gi)) {
     const target = path.resolve(SITE_DIR, m[1]);
     assert.ok(fs.existsSync(target), `missing relative site asset: ${m[1]}`);
+  }
+
+  for (const svgName of ['hero-dark.svg', 'hero-light.svg']) {
+    const svgText = fs.readFileSync(path.join(SITE_DIR, 'assets', svgName), 'utf8').toLowerCase();
+    for (const legacyHex of ['#7e786c', '#7a7467', '#9c6200']) {
+      assert.ok(!svgText.includes(legacyHex), `${svgName} contains low-contrast legacy token ${legacyHex}`);
+    }
+  }
+
+  assert.deepEqual(Object.keys(I18N_MESSAGES.en).sort(), Object.keys(I18N_MESSAGES['zh-CN']).sort());
+  const decodeHtml = (s) => s.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"');
+  for (const m of indexHtml.matchAll(/<([a-z0-9-]+)\b[^>]*\bdata-i18n=["']([^"']+)["'][^>]*>([\s\S]*?)<\/\1>/gi)) {
+    const key = m[2];
+    const actual = decodeHtml(m[3]);
+    assert.equal(actual, I18N_MESSAGES.en[key], `index.html static default mismatch for data-i18n="${key}"`);
   }
 });
 

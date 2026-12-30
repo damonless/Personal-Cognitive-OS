@@ -54,7 +54,7 @@ supersedes: []
 | **物理与打包隔离** | 仅存放在 `docs/site/`（相对路径引用 `./styles.css`、`./app.js` 以兼容 `/Personal-Cognitive-OS/` 子路径）；`scripts/pack-npm-bundle.mjs` 白名单保持排除 `docs/site/`，对 `palacekernel` `.tgz` 体积增量为 **`0 bytes`**。 |
 | **零构建与零二进制字体** | 根 `package.json` **零新增**构建依赖；严禁提交 `.woff2`/`.ttf` 字体二进制入 Git，统一采用 CSS 系统无衬线/等宽回退字体栈，并内联严格 `<meta http-equiv="Content-Security-Policy">` 阻断一切外部运行时 CDN 请求。 |
 | **反巨石与守卫纳入** | `docs/site/**/*.js` 纳入 `scripts/check-file-limits.mjs` 单文件 `<= 600` 物理行门禁；全量 `.html`/`.css`/`.js`/`.svg` 受 `pre-push-guard.mjs` 公开仓模式扫描（示例路径统一使用 `D:/palaces/my-palace` 或 `/opt/palaces/my-palace` 安全占位符，单文件 `<= 2 MB`）。 |
-| **视觉与交互护栏** | 采用 4 阶暖灰暗色（`#242426`→`#3a3a3c`）与 `#fafafa` 亮色变量、单蓝色主强调色、`<head>` 同步无闪烁三态主题切换、`1440×900` 首屏不裁切 CTA 与 3 项 `tabular-nums` 核心指标、实时路径输入驱动 7 宿主 JSON/CLI/IDE 深链生成、禁用 `filter: blur()` 滚动闪烁并完整适配 `prefers-reduced-motion: reduce`；由路径隔离的 `.github/workflows/pages.yml`（`actions/upload-pages-artifact` + `actions/deploy-pages`）独立发布。 |
+| **视觉与交互护栏** | 统一采用方案 B 暖纸墨印（Architectural Monograph）设计系统——暗色火山墨（`#141311`→`#24221e`）与亮色暖档案纸（`#f7f5f0`→`#fdfcf9`）Token、朱砂陶土方印强调色（`#d97757` / `#b85332`·`#a84828`，全阶满足 WCAG AA）、零二进制衬线/无衬线/等宽三栈排印、`<head>` 同步无闪烁三态主题切换、`1440×900` 首屏不裁切 CTA 与 3 项 `tabular-nums` 核心指标、交互式 `PLATE I` AST 漂移实证图版、实时路径驱动 7 宿主 JSON/TOML/CLI/IDE 深链生成台、禁用 `filter: blur()` 滚动闪烁并完整适配 `prefers-reduced-motion: reduce`；由路径隔离的 `.github/workflows/pages.yml`（`actions/upload-pages-artifact` + `actions/deploy-pages`）独立发布。 |
 
 ### 2.2 四事件无守护宿主钩子扩展（零 DAG 增边、只读 `node:sqlite` 报错召回）
 
