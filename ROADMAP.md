@@ -30,7 +30,7 @@ Every capability surfaced across PalaceKernel documentation carries one of four 
 | **`Experimental`** | Behind an explicit opt-in CLI flag or host hook option | Active progress timestamp `YYYY-MM-DD` updated within `<= 14` days |
 | **`Planned`** | Approved top-down design in `PLAN-NNNN` / `ADR-NNNN`, awaiting implementation | Explicitly marked `Target: vX.Y.Z` so docs never misrepresent shipped state |
 
-- **14-Day Stagnation Demotion Rule**: Any `Experimental` or in-progress agenda item without verified repository progress within **14 days** of its `Updated` date automatically reverts to `Planned` (to be mechanically enforced by `tests/tooling/docs-claims.test.mjs` in [`PLAN-0011`](docs/plans/PLAN-0011-showcase-onboarding-and-governance-ratchet.md) Wave 1).
+- **14-Day Stagnation Demotion Rule**: Any `Experimental` or in-progress agenda item without verified repository progress within **14 days** of its `Updated` date automatically reverts to `Planned` (mechanically enforced by `tests/tooling/docs-claims.test.mjs`, shipped in [`PLAN-0011`](docs/plans/PLAN-0011-showcase-onboarding-and-governance-ratchet.md) Wave 1).
 
 ---
 
@@ -49,11 +49,11 @@ Every capability surfaced across PalaceKernel documentation carries one of four 
 
 ## 3. Band 2 — Open Agenda (ROI-Ranked)
 
-Items below are strictly design-initiated or deferred. None are claimed as shipped in `v1.5.0`.
+Items below target upcoming releases (`v1.6.0+`) or remain deferred. None are claimed as shipped in `v1.5.0` GA.
 
 | Priority / ROI | Workstream | Maturity | Target Scope & Invariant Boundary | Governing Plan / Updated |
 | :---: | :--- | :---: | :--- | :--- |
-| **`P0` · `1090`** | **Executable Doc-as-Test, ADR Backflow Fix, Dirty-Tree Guard & Command Safety** | `Planned` | `tests/tooling/docs-claims.test.mjs` (0 dead links, `AGENTS.md <= 45L`, CLI/MCP parity, 14d roadmap freshness), `adr-backflow-check.mjs` numeric heading anchor support (`DEF-043`), `.githooks/pre-push --include-untracked`, and opt-in `PreToolUse` command filter | [`PLAN-0011` Wave 1](docs/plans/PLAN-0011-showcase-onboarding-and-governance-ratchet.md) · `2026-12-30` |
+| **`P0` · `1090`** | **Executable Doc-as-Test, ADR Backflow Fix, Dirty-Tree Guard & Command Safety** | `Experimental` | `tests/tooling/docs-claims.test.mjs` (0 dead links, `AGENTS.md <= 45L`, CLI/MCP parity, 14d roadmap freshness), `adr-backflow-check.mjs` numeric heading anchor support (`DEF-043`), `.githooks/pre-push --include-untracked`, and opt-in `PreToolUse` command filter | [`PLAN-0011` Wave 1](docs/plans/PLAN-0011-showcase-onboarding-and-governance-ratchet.md) · `2026-12-30` |
 | **`P0` · `1080`** | **7-Host One-Click MCP Config/Deeplinks & Desensitized `doctor --issue-report`** | `Planned` | `pcos mcp-config` (Windows/POSIX safe JSON, CLI one-liners, `cursor://` & `vscode:mcp/install?` deeplinks), `.pcos/local.yaml` `install_profile` (`core\|obsidian\|full`), and `@pcos/gatekeeper`-backed `doctor --issue-report` | [`PLAN-0011` Wave 2](docs/plans/PLAN-0011-showcase-onboarding-and-governance-ratchet.md) · `2026-12-30` |
 | **`P1` · `1070`** | **Zero-Daemon `PostToolUseFailure` Local Proactive Recall** | `Planned` | Read-only `node:sqlite` (`timeout: 35ms`, `<= 50 ms` P95) pitfall card injection on build/test failure inside `@pcos/host-sync` with `0` new DAG edges, `JOIN documents` clean metadata + `\0` body stripping, active-mount + `ring-3` `repo_id` isolation, and `<untrusted_reference>` fencing | [`ADR-0003`](docs/adr/ADR-0003-static-showcase-and-event-driven-host-hooks.md) · [`PLAN-0011` Wave 3](docs/plans/PLAN-0011-showcase-onboarding-and-governance-ratchet.md) · `2026-12-30` |
 | **`P1` · `1060`** | **Zero-Build Interactive GitHub Pages Showcase Portal (`docs/site/`)** | `Planned` (`Optional`) | Pure static HTML/CSS/JS/SVG product portal (`0` npm build deps, `0` `.woff2` binaries, `0` external CDNs, `0 bytes` added to `palacekernel` `.tgz`) with 3-way zero-FOUC theme toggle, animated SVG kernel diagram, and live-path 7-host MCP switcher via path-isolated `pages.yml` | [`ADR-0003`](docs/adr/ADR-0003-static-showcase-and-event-driven-host-hooks.md) · [`PLAN-0011` Wave 4](docs/plans/PLAN-0011-showcase-onboarding-and-governance-ratchet.md) · `2026-12-30` |

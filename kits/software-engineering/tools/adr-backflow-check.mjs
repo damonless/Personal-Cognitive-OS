@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const SKIP_DIRS = new Set(['.git', 'node_modules', 'dist', '.pcos', '.agents']);
+const SKIP_DIRS = new Set(['.git', 'node_modules', 'dist', '.pcos', '.agents', '.venv', 'venv']);
 
 function walkMarkdownFiles(rootDir) {
   const results = [];
@@ -87,11 +87,27 @@ function extractAnchors(body) {
   for (const m of body.matchAll(/<a\s+(?:id|name)=["']([^"']+)["'][^>]*>/gi)) {
     if (m[1]) anchors.add(m[1].toLowerCase());
   }
+  let fence = null;
   for (const line of body.split('\n')) {
-    const h = /^#{1,6}\s+(.+)$/.exec(line.trim());
+    const trimmed = line.trim();
+    const fenceMatch = /^(`{3,}|~{3,})/.exec(trimmed);
+    if (fence) {
+      if (fenceMatch && fenceMatch[1][0] === fence.char && fenceMatch[1].length >= fence.len && /^\s*$/.test(trimmed.slice(fenceMatch[1].length))) {
+        fence = null;
+      }
+      continue;
+    }
+    if (fenceMatch) {
+      fence = { char: fenceMatch[1][0], len: fenceMatch[1].length };
+      continue;
+    }
+    const h = /^#{1,6}\s+(.+)$/.exec(trimmed);
     if (!h?.[1]) continue;
     const slug = slugifyHeading(h[1]);
     if (slug) anchors.add(slug);
+    const cleanHeading = h[1].trim().replace(/^[*_`~]+/, '').trim();
+    const secMatch = /^(\d+(?:\.\d+)*)(?:\.(?!\d)|\s|$|[、：:])/.exec(cleanHeading);
+    if (secMatch?.[1]) anchors.add(secMatch[1].toLowerCase());
     for (const tok of h[1].matchAll(/(?:§\d+(?:\.\d+)*|\b(?:[QH]\d+|D\d+|AC-\d+|S\d+)\b)/gi)) {
       anchors.add(tok[0].toLowerCase());
     }
@@ -268,7 +284,50 @@ function runSelfTest() {
     const r5 = checkAdrBackflow({ root_dir: oneWayDir });
     if (r5.ok || r5.violations[0]?.code !== 'missing_prd_backref') throw new Error('Vector 5 (missing backref) failed');
 
-    process.stdout.write('adr-backflow-check --self-test passed (5/5 vectors).\n');
+    const numericDir = path.join(tmp, 'numeric');
+    writeTestDoc(
+      numericDir,
+      'prd.md',
+      [
+        '---',
+        'id: num-prd',
+        'type: prd',
+        '---',
+        '# Numeric PRD',
+        '',
+        '## 4. Ring Isolation',
+        'Backref adr-0006-num.',
+        '',
+        '### 3.2 Essence Distillation',
+        'Backref adr-0006-num.',
+        '',
+        '## 2026-12-30 Release Note',
+        'Date heading must not emit 2026.',
+        '',
+        '```md',
+        '# 9.9 Fake Heading Inside Fence',
+        '```',
+        '',
+      ].join('\n')
+    );
+    writeTestDoc(
+      numericDir,
+      'adr-ok.md',
+      '---\nid: adr-0006-num\ntype: adr\ncaused_by: [num-prd#4, num-prd#3.2]\n---\n# ADR-0006\n'
+    );
+    const r6Ok = checkAdrBackflow({ root_dir: numericDir });
+    if (!r6Ok.ok || r6Ok.backflow_edges.length !== 2) throw new Error('Vector 6 (numeric headings) failed');
+    writeTestDoc(
+      numericDir,
+      'adr-fence.md',
+      '---\nid: adr-0007-fence\ntype: adr\ncaused_by: [num-prd#9.9]\n---\n# ADR-0007\n'
+    );
+    const r6Fence = checkAdrBackflow({ root_dir: numericDir });
+    if (r6Fence.ok || r6Fence.violations[0]?.code !== 'missing_prd_anchor') {
+      throw new Error('Vector 6 (fenced heading exclusion) failed');
+    }
+
+    process.stdout.write('adr-backflow-check --self-test passed (6/6 vectors).\n');
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }

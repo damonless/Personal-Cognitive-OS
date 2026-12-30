@@ -112,5 +112,11 @@ export type {
   L0OverviewOptions,
 } from './hook/context-injector.js';
 
+export {
+  evaluatePreToolUseCommandGuard,
+  extractShellCommandFromPayload,
+} from './hook/command-guard.js';
+export type { CommandGuardOptions, CommandGuardVerdict } from './hook/command-guard.js';
+
 export { handleHookInvocation, resolveHookPalaceRoot, runHookCli } from './hook/runner.js';
 export type { HookEventName, HookOutputPayload, HookRuntimeOptions } from './hook/runner.js';

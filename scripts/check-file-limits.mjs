@@ -152,6 +152,23 @@ function checkIntegrationBoundaryImports(relFile, content, blocks) {
   }
 }
 
+function checkShowcaseSiteImports(relFile, content, blocks) {
+  INTEGRATION_IMPORT_RE.lastIndex = 0;
+  for (const m of content.matchAll(INTEGRATION_IMPORT_RE)) {
+    const rawSpec = m[1] ?? m[2];
+    if (!rawSpec) continue;
+    const spec = rawSpec.replace(/\\/g, '/');
+    if (!(spec.startsWith('./') || spec.startsWith('../'))) {
+      blocks.push(`${relFile}: forbidden non-relative showcase site import "${rawSpec}"`);
+      continue;
+    }
+    const resolved = path.posix.normalize(path.posix.join(path.posix.dirname(relFile), spec));
+    if (!resolved.startsWith('docs/site/')) {
+      blocks.push(`${relFile}: forbidden showcase site import escaping docs/site/ "${rawSpec}"`);
+    }
+  }
+}
+
 function checkEcosystemDirs(root, warnings, blocks) {
   for (const topDir of ['integrations', 'assets-template']) {
     for (const file of walkFiles(path.join(root, topDir), INTEGRATION_CODE_EXTS)) {
@@ -161,6 +178,11 @@ function checkEcosystemDirs(root, warnings, blocks) {
         checkIntegrationBoundaryImports(relFile, fs.readFileSync(file, 'utf8'), blocks);
       }
     }
+  }
+  for (const file of walkFiles(path.join(root, 'docs', 'site'), JS_TS_EXTS)) {
+    checkSingleFileLimit(file, root, warnings, blocks);
+    const relFile = path.relative(root, file).replace(/\\/g, '/');
+    checkShowcaseSiteImports(relFile, fs.readFileSync(file, 'utf8'), blocks);
   }
 }
 
@@ -253,6 +275,31 @@ function runIntegrationSelfTestVectors(tmp) {
   }
 }
 
+function runShowcaseSiteSelfTestVectors(tmp) {
+  const siteDir = path.join(tmp, 'docs', 'site');
+  fs.mkdirSync(siteDir, { recursive: true });
+  fs.writeFileSync(path.join(siteDir, 'diagram.js'), 'export const ok = true;\n', 'utf8');
+  fs.writeFileSync(path.join(siteDir, 'app.js'), `${'export const n = 1;\n'.repeat(601)}`, 'utf8');
+  if (!runLimitsAndDagCheck(tmp).blocks.some((b) => b.includes('docs/site/app.js') && b.includes('hard ceiling'))) {
+    throw new Error('Expected >600L docs/site/app.js to block');
+  }
+  const cases = [
+    ["import { x } from '@pcos/contracts';\n", 'non-relative showcase site import'],
+    ["import 'https://cdn.example.com/lib.js';\n", 'non-relative showcase site import'],
+    ["import { y } from '../../packages/contracts/dist/index.js';\n", 'escaping docs/site/'],
+  ];
+  for (const [code, needle] of cases) {
+    fs.writeFileSync(path.join(siteDir, 'app.js'), code, 'utf8');
+    if (!runLimitsAndDagCheck(tmp).blocks.some((b) => b.includes('docs/site/app.js') && b.includes(needle))) {
+      throw new Error(`Expected docs/site/app.js import "${code.trim()}" to block with "${needle}"`);
+    }
+  }
+  fs.writeFileSync(path.join(siteDir, 'app.js'), "import { ok } from './diagram.js';\nexport { ok };\n", 'utf8');
+  if (runLimitsAndDagCheck(tmp).blocks.some((b) => b.includes('docs/site/'))) {
+    throw new Error('Expected valid ./diagram.js import inside docs/site/ to pass');
+  }
+}
+
 function runSelfTest() {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'pcos-limits-test-'));
   try {
@@ -297,8 +344,9 @@ function runSelfTest() {
       throw new Error('Expected >600L kit tool file to block');
     }
     runIntegrationSelfTestVectors(tmp);
+    runShowcaseSiteSelfTestVectors(tmp);
 
-    process.stdout.write('check-file-limits --self-test passed (14/14 vectors).\n');
+    process.stdout.write('check-file-limits --self-test passed (19/19 vectors).\n');
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }

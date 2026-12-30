@@ -14,7 +14,8 @@ import {
   isReservedPublicEmail as guardIsReservedPublicEmail,
   isValidCnResidentId as guardIsValidCnResidentId,
 } from '../../scripts/guard-patterns.mjs';
-import { validateFiles } from '../../scripts/pre-push-guard.mjs';
+import { assertCleanBundleSourceTree } from '../../scripts/pack-npm-bundle.mjs';
+import { gatherCandidateFiles, validateFiles } from '../../scripts/pre-push-guard.mjs';
 import { validateCommitMessage } from '../../scripts/validate-commit-msg.mjs';
 import {
   PLACEHOLDER_EMAIL_DOMAIN_RE as GK_PLACEHOLDER_EMAIL_RE,
@@ -312,5 +313,58 @@ test('gatekeeper and scripts/guard-patterns maintain 1:1 rule ID, regex, ReDoS s
     }
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('pre-push-guard --include-untracked blocks untracked scratch/ in temp git repo', () => {
+  const tmpRepo = fs.mkdtempSync(path.join(os.tmpdir(), 'pcos-guard-untracked-'));
+  try {
+    execFileSync('git', ['init', '-q'], { cwd: tmpRepo });
+    fs.mkdirSync(path.join(tmpRepo, 'scratch'), { recursive: true });
+    fs.mkdirSync(path.join(tmpRepo, 'docs'), { recursive: true });
+    fs.writeFileSync(path.join(tmpRepo, 'scratch', 'dirty.md'), '# dirty\n', 'utf8');
+    fs.writeFileSync(path.join(tmpRepo, 'docs', 'clean.md'), '# clean\n', 'utf8');
+    const trackedOnly = gatherCandidateFiles(tmpRepo, false);
+    assert.equal(trackedOnly.some((e) => e.rel === 'scratch/dirty.md'), false);
+    const withUntracked = gatherCandidateFiles(tmpRepo, true);
+    assert.equal(withUntracked.some((e) => e.rel === 'scratch/dirty.md'), true);
+    const errs = validateFiles(withUntracked);
+    assert.equal(errs.some((e) => e.includes('Forbidden local/runtime path') && e.includes('scratch/dirty.md')), true);
+  } finally {
+    fs.rmSync(tmpRepo, { recursive: true, force: true });
+  }
+});
+
+test('assertCleanBundleSourceTree blocks root scratch/ and gitignored forbidden files in bundled dirs', () => {
+  const tmpRepo = fs.mkdtempSync(path.join(os.tmpdir(), 'pcos-bundle-clean-'));
+  try {
+    execFileSync('git', ['init', '-q'], { cwd: tmpRepo });
+    fs.writeFileSync(path.join(tmpRepo, '.gitignore'), '*.db\nlocal.yaml\n.pcos/\ntests/.tmp/\n', 'utf8');
+    for (const dir of ['schemas', 'kits', 'palace-template', 'assets-template', '.pcos/dist-npm', 'tests/.tmp']) {
+      fs.mkdirSync(path.join(tmpRepo, dir), { recursive: true });
+    }
+    fs.writeFileSync(path.join(tmpRepo, 'palace-template', 'README.md'), '# Template\n', 'utf8');
+    fs.writeFileSync(path.join(tmpRepo, '.pcos', 'dist-npm', 'ignored.db'), 'ok', 'utf8');
+    fs.writeFileSync(path.join(tmpRepo, 'tests', '.tmp', 'ignored.db'), 'ok', 'utf8');
+    assert.doesNotThrow(() => assertCleanBundleSourceTree(tmpRepo));
+
+    fs.mkdirSync(path.join(tmpRepo, 'scratch'), { recursive: true });
+    fs.writeFileSync(path.join(tmpRepo, 'scratch', 'dirty.md'), '# dirty\n', 'utf8');
+    assert.throws(() => assertCleanBundleSourceTree(tmpRepo), /scratch/i);
+    fs.rmSync(path.join(tmpRepo, 'scratch'), { recursive: true, force: true });
+
+    const leakDb = path.join(tmpRepo, 'palace-template', 'leak.db');
+    fs.writeFileSync(leakDb, 'sqlite', 'utf8');
+    assert.throws(() => assertCleanBundleSourceTree(tmpRepo), /palace-template\/leak\.db/);
+    fs.rmSync(leakDb, { force: true });
+
+    const leakCfg = path.join(tmpRepo, 'kits', 'local.yaml');
+    fs.writeFileSync(leakCfg, 'secret: true\n', 'utf8');
+    assert.throws(() => assertCleanBundleSourceTree(tmpRepo), /kits\/local\.yaml/);
+    fs.rmSync(leakCfg, { force: true });
+
+    assert.doesNotThrow(() => assertCleanBundleSourceTree(tmpRepo));
+  } finally {
+    fs.rmSync(tmpRepo, { recursive: true, force: true });
   }
 });

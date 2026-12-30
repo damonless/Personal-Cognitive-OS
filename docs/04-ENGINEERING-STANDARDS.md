@@ -182,7 +182,7 @@ S4 落地的零依赖脚本 `scripts/check-file-limits.mjs` 执行以下 4 项�
 
 ### 7.1 本地 Git Hooks（`.githooks/`，`.gitattributes` 锁死 LF）
 - **`.githooks/commit-msg`**：调用 `node scripts/validate-commit-msg.mjs "$1"`，阻断不合规 Header/Scope/`Why:`/`Verify:` 及 Tier 2 缺失 `[kebab-key]` Trailers。
-- **`.githooks/pre-push`**：调用 `node scripts/pre-push-guard.mjs`（正则真源 `scripts/guard-patterns.mjs`，维护 **18 类强前缀密钥**与 **4 类 `public` PII**，与 `@pcos/gatekeeper` `secret-pii-rules.ts` 保持 1:1 等价校验），阻断 `> 2MB` 文件、非文本二进制垃圾、强前缀密钥、公开 PII、本机路径硬编码，并执行 `node scripts/check-file-limits.mjs`（注：`Target: v1.6.0 · PLAN-0011` 已立项将 `pre-push` 扩展为 `--include-untracked` 并将 `docs/site/**/*.js` 纳入 600 行守卫，待实施）。
+- **`.githooks/pre-push`**：调用 `node scripts/pre-push-guard.mjs --include-untracked`（正则真源 `scripts/guard-patterns.mjs`，维护 **18 类强前缀密钥**与 **4 类 `public` PII**，与 `@pcos/gatekeeper` `secret-pii-rules.ts` 保持 1:1 等价校验），阻断未跟踪 `scratch/` 脏产物、`> 2MB` 文件、非文本二进制垃圾、强前缀密钥、公开 PII、本机路径硬编码，并执行 `node scripts/check-file-limits.mjs`（含 `docs/site/**/*.js` 600 行与零越界导入守卫）。
 
 ### 7.2 GitHub Actions CI 流水线（`.github/workflows/ci.yml`）
 
@@ -191,7 +191,7 @@ S4 落地的零依赖脚本 `scripts/check-file-limits.mjs` 执行以下 4 项�
 2. **`typecheck`**：运行 `npm run typecheck`（`tsc -b` 严格类型校验）。
 3. **`test-matrix`**：在 Linux、Windows 与 macOS 上运行 Layer 1–3 全量 `node --test` 与 `palacekernel` 单包隔离冒烟测试，显式验证零跨根软链与 CRLF/LF 边界。
 4. **`benchmark-gate`**：运行 `benchmarks/` 10,000 篇 `SLA-1`~`SLA-7` 性能回归基线与 `EXT-003` 防过拟合双语召回准确率基准，超阈值即标红阻断。
-- **规划扩展（Target: `v1.6.0` · [`PLAN-0011`](plans/PLAN-0011-showcase-onboarding-and-governance-ratchet.md)，已立项待实施）**：新增 `tests/tooling/docs-claims.test.mjs` 文档即测试套件，以及仅监听 `docs/site/**` 的路径隔离工作流 `.github/workflows/pages.yml`。
+- **文档即测试与静态门户流水线（[`PLAN-0011`](plans/PLAN-0011-showcase-onboarding-and-governance-ratchet.md)）**：`tests/tooling/docs-claims.test.mjs` 文档即测试套件已在 Wave 1 接入 `test-matrix`；仅监听 `docs/site/**` 的路径隔离工作流 `.github/workflows/pages.yml` 已立项待实施（Target: `v1.6.0` Wave 4）。
 
 ---
 

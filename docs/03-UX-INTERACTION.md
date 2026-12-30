@@ -242,11 +242,12 @@ LIMIT 15
 | `pcos mount` / `unmount` | 绑定仓内/外部 Ring 2 Pack，或执行 7 步零幽灵卸载 | `--id <mount>`、`--rel-path <dir>` / `--path <dir>`、`--mode ro\|gated-rw`、`--purge [--delete-files]` |
 | `pcos bootstrap` | 执行 C3 新仓 5 步接入（`PROFILE` + 实体镜像 + Hooks + 挂载绑定） | `--repo <dir>`、`--kit <id>`、`--mount <id>` |
 | `pcos ingest <path>` | Librarian CLI 入口：预提元信息并按路由触发编目 | `--zone <z>`、`--rel-path <r>`、`--project-slug <s>`、`--auto`、`--visibility <v>`、`--json` |
-| `pcos search` / `inspect` | 本地检索与 `L2` 切片；`--rebuild` 无损重建 `palace.db` | `--ring`、`--type`、`--rebuild`、`--section`、`--json` |
+| `pcos index` / `search` / `inspect` | 本地增量/全量建库（`--rebuild`）、`L0/L1` 检索与 `L2` 切片 | `--rebuild`、`--ring`、`--type`、`--section`、`--json` |
 | `pcos curate <action>` | 运行 `inbox-triage`、`decay-audit`、`anchor-audit`、`reflect-brief`、`restore` | `--dry-run`、`--apply`、`--decay-mode`、`--grace-days`、`--target-mount`、`--json` |
 | `pcos doctor` / `stats` | 按挂载分组诊断（断链/孤儿/过期锚点/`cross_ring_dependency` 告警）与遥测统计 | `--fix`、`--json` |
 | `pcos undo-pref [id]` | 1 秒回滚最近一次或指定 `undo_id` 偏好写入与宿主同步 | `--json` |
-| `pcos sync` | 同步偏好至 `HostAdapter` 及执行 Ring 3 实体镜像（兼容别名 `sync-hosts`） | `--host <id>`、`--check`、`--json` |
+| `pcos sync` / `sync-hosts` | 同步偏好至 `HostAdapter` 及执行 Ring 3 实体镜像（兼容别名 `sync-hosts`） | `--host <id>`、`--check`、`--json` |
+| `pcos migrate` | 旧版知识库与宫殿结构平迁工具 | `--dry-run`、`--json` |
 
 > **`v1.6.0` 零摩擦接入与自助排障交互扩展（Target: `v1.6.0` · [`PLAN-0011`](plans/PLAN-0011-showcase-onboarding-and-governance-ratchet.md) / [`ADR-0003`](adr/ADR-0003-static-showcase-and-event-driven-host-hooks.md)，已立项待实施）**：
 > - `pcos mcp-config`：支持 `--host <cursor|vscode|claude-code|claude-desktop|codex|windsurf|antigravity|generic> --palace <dir> [--mode npx|source] [--deeplink] [--json]`，自动处理 Windows `cmd /c npx`、含空格路径分项 `args[]` 及 Cursor/VS Code 原生一键安装深链。

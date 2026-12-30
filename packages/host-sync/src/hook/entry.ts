@@ -39,9 +39,17 @@ if (isMain) {
   }) as typeof process.emitWarning;
 }
 
+const { evaluatePreToolUseCommandGuard, extractShellCommandFromPayload } = await import('./command-guard.js');
 const { handleHookInvocation, resolveHookPalaceRoot, runHookCli } = await import('./runner.js');
 
-export { handleHookInvocation, resolveHookPalaceRoot, runHookCli };
+export {
+  evaluatePreToolUseCommandGuard,
+  extractShellCommandFromPayload,
+  handleHookInvocation,
+  resolveHookPalaceRoot,
+  runHookCli,
+};
+export type { CommandGuardOptions, CommandGuardVerdict } from './command-guard.js';
 export type { HookEventName, HookOutputPayload, HookRuntimeOptions } from './runner.js';
 
 if (isMain) {

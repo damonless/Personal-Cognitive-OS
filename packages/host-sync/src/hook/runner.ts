@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { evaluatePreToolUseCommandGuard } from './command-guard.js';
 import { composeHookInjection, loadL0PalaceOverview } from './context-injector.js';
 import { probePalaceLazy } from './lazy-probe.js';
 import {
@@ -11,7 +12,8 @@ import {
   type HookConversationState,
 } from './signal-capture.js';
 
-export type HookEventName = 'PreInvocation' | 'Stop';
+export type HookEventName = 'PreInvocation' | 'Stop' | 'PreToolUse' | 'PostToolUseFailure';
+const HOOK_EVENTS = new Set<HookEventName>(['PreInvocation', 'Stop', 'PreToolUse', 'PostToolUseFailure']);
 
 export interface HookRuntimeOptions {
   readonly statePath?: string;
@@ -19,10 +21,13 @@ export interface HookRuntimeOptions {
   readonly notifyDirtyIndex?: boolean;
   readonly includeL0Overview?: boolean;
   readonly activeMountIds?: readonly string[];
+  readonly cwd?: string;
+  readonly allowGitPush?: boolean;
 }
 
 export type HookOutputPayload =
   | { readonly decision: 'allow' }
+  | { readonly decision: 'block'; readonly reason: string }
   | { readonly injectSteps?: readonly { readonly systemMessage: string }[] };
 
 function isBoundaryDir(dirPath: string): boolean {
@@ -126,7 +131,7 @@ function saveHookConvState(statePath: string, conversationId: string, state: Hoo
 }
 
 /**
- * Execute `PreInvocation` or `Stop` Antigravity hook logic without blocking the host IDE.
+ * Execute Antigravity hook logic (`PreInvocation`, `Stop`, `PreToolUse`, `PostToolUseFailure`).
  */
 export async function handleHookInvocation(
   event: HookEventName,
@@ -134,6 +139,16 @@ export async function handleHookInvocation(
   options?: HookRuntimeOptions
 ): Promise<HookOutputPayload> {
   try {
+    if (event === 'PreToolUse') {
+      const verdict = evaluatePreToolUseCommandGuard(payload, {
+        ...(options?.cwd !== undefined ? { cwd: options.cwd } : {}),
+        ...(options?.allowGitPush !== undefined ? { allowGitPush: options.allowGitPush } : {}),
+      });
+      return verdict.blocked ? { decision: 'block', reason: verdict.reason } : {};
+    }
+    if (event === 'PostToolUseFailure') {
+      return {};
+    }
     const conversationId = String(payload['conversationId'] ?? payload['conversation_id'] ?? 'default').trim() || 'default';
     const statePath = resolveStatePath(conversationId, options?.statePath);
     const convState = loadHookConvState(statePath, conversationId);
@@ -254,7 +269,14 @@ async function runHookSelfTest(): Promise<number> {
     const statePath = path.join(tmpDir, 'hook-state.json');
     const pre = await handleHookInvocation('PreInvocation', { palaceRoot: tmpDir, conversationId: 'self-test' }, { statePath });
     const stop = await handleHookInvocation('Stop', { conversationId: 'self-test' }, { statePath });
-    if (!('injectSteps' in pre) || !('decision' in stop) || stop.decision !== 'allow') {
+    const blockRes = await handleHookInvocation('PreToolUse', { tool_name: 'bash', tool_input: { command: 'git commit --no-verify -m "x"' } });
+    const allowRes = await handleHookInvocation('PreToolUse', { tool_name: 'bash', tool_input: { command: 'git status' } });
+    if (
+      !('injectSteps' in pre) ||
+      !('decision' in stop) || stop.decision !== 'allow' ||
+      !('decision' in blockRes) || blockRes.decision !== 'block' ||
+      'decision' in allowRes
+    ) {
       throw new Error('Hook invocation self-test failed');
     }
     process.stdout.write(`pcos-antigravity-hook --self-test passed (${probe.elapsedMs.toFixed(2)}ms).\n`);
@@ -272,22 +294,40 @@ function parsePalaceArg(argv: readonly string[]): string | undefined {
   return undefined;
 }
 
+function parseHookEventArg(argv: readonly string[], payload: Record<string, unknown>): HookEventName {
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i]!;
+    if (arg === '--palace') { i += 1; continue; }
+    if (arg.startsWith('-')) continue;
+    if (HOOK_EVENTS.has(arg as HookEventName)) return arg as HookEventName;
+  }
+  const fromPayload = payload['hook_event_name'] ?? payload['hookEventName'] ?? payload['event'];
+  if (typeof fromPayload === 'string' && HOOK_EVENTS.has(fromPayload as HookEventName)) {
+    return fromPayload as HookEventName;
+  }
+  return 'PreInvocation';
+}
+
 export async function runHookCli(argv: readonly string[] = process.argv.slice(2)): Promise<number> {
   if (argv.includes('--help') || argv.includes('-h') || argv[0] === 'help') {
-    process.stdout.write('Usage: pcos-antigravity-hook [PreInvocation|Stop] [--palace <dir>] [--self-test] [--help]\n');
+    process.stdout.write('Usage: pcos-antigravity-hook [PreInvocation|Stop|PreToolUse|PostToolUseFailure] [--palace <dir>] [--allow-git-push] [--self-test] [--help]\n');
     return 0;
   }
   if (argv.includes('--self-test')) {
     return runHookSelfTest();
   }
-  const event: HookEventName = argv.includes('Stop') ? 'Stop' : 'PreInvocation';
-  const explicitPalace = parsePalaceArg(argv);
   const payload = await readStdinJson();
-  const output = await handleHookInvocation(
-    event,
-    payload,
-    explicitPalace !== undefined ? { palaceRoot: explicitPalace } : undefined
-  );
+  const event = parseHookEventArg(argv, payload);
+  const explicitPalace = parsePalaceArg(argv);
+  const allowGitPush = argv.includes('--allow-git-push');
+  const opts: HookRuntimeOptions | undefined =
+    explicitPalace !== undefined || allowGitPush
+      ? {
+          ...(explicitPalace !== undefined ? { palaceRoot: explicitPalace } : {}),
+          ...(allowGitPush ? { allowGitPush: true } : {}),
+        }
+      : undefined;
+  const output = await handleHookInvocation(event, payload, opts);
   process.stdout.write(`${JSON.stringify(output)}\n`);
   return 0;
 }

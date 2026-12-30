@@ -13,7 +13,7 @@ const MAX_FILE_BYTES = 2 * 1024 * 1024;
 const MAX_TOTAL_BYTES = 50 * 1024 * 1024;
 const SCRIPT_REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
-const FORBIDDEN_EXTS = new Set([
+export const FORBIDDEN_EXTS = new Set([
   '.db', '.db-wal', '.db-shm', '.sqlite', '.sqlite3',
   '.pem', '.key', '.p12', '.pfx',
   '.exe', '.dll', '.zip', '.7z', '.rar',
@@ -75,11 +75,12 @@ function hasPathSegment(normRel, segment) {
   return normRel === segment || normRel.startsWith(`${segment}/`) || normRel.includes(`/${segment}/`);
 }
 
-function isForbiddenRuntimePath(rel) {
+export function isForbiddenRuntimePath(rel) {
   const norm = rel.replace(/\\/g, '/').toLowerCase();
   const base = path.posix.basename(norm);
   if (
     hasPathSegment(norm, '.pcos') ||
+    hasPathSegment(norm, 'scratch') ||
     hasPathSegment(norm, '.venv') ||
     hasPathSegment(norm, 'venv') ||
     hasPathSegment(norm, '__pycache__') ||
@@ -216,6 +217,8 @@ function runCoreSelfTestVectors(tmpDir) {
     ['palace-template/80-Domains/README.md', `dir: ${'C:/Us' + 'ers/alice/vault'}\n`, 'Hardcoded user/employer path'],
     ['docs/acme-private-kb-notes.md', '# clean body\n', 'Privacy regression in filename'],
     ['palace-template/palace.yaml', 'id: my-personal-palace\nrefs: [employer-kb-example, employer_kb_path, legacy-kb-v1]\n', null],
+    ['scratch/notes.md', '# scratch\n', 'Forbidden local/runtime path'],
+    ['packages/cli/scratch/tmp.txt', 'tmp\n', 'Forbidden local/runtime path'],
   ];
   for (const [rel, body, expected] of cases) {
     assertFileCase(tmpDir, rel, body, expected, { privateGuard: syntheticGuard });

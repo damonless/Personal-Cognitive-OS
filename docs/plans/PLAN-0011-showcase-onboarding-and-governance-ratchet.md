@@ -2,7 +2,7 @@
 id: pcos-plan-0011-showcase-onboarding-and-governance-ratchet
 type: plan
 title: PCOS 推进计划书 · PLAN-0011：零构建宣传门户、零摩擦多宿主接入、报错主动召回与工程棘轮演进
-status: draft
+status: active
 updated: 2026-12-30
 summary: 规划 v1.6.0 四波次演进：文档即测试与 1-2-3 缺陷棘轮、7 宿主一键 MCP 接入与脱敏自检、零守护报错主动召回及零构建宣传门户。
 tags:
@@ -18,9 +18,9 @@ editable: human-owned
 
 # PCOS 推进计划书 · PLAN-0011：零构建宣传门户、零摩擦多宿主接入、报错主动召回与工程棘轮演进（Target: `v1.6.0`）
 
-> **计划编号**：`PLAN-0011` · **文件命名**：`docs/plans/PLAN-0011-showcase-onboarding-and-governance-ratchet.md` · **目标版本**：`v1.6.0` · **状态**：`draft`（立项与前置文档已闭环，待所有权人拍板动工）
+> **计划编号**：`PLAN-0011` · **文件命名**：`docs/plans/PLAN-0011-showcase-onboarding-and-governance-ratchet.md` · **目标版本**：`v1.6.0` · **状态**：`active`（Wave 1 已完工验收；Wave 2–4 待按波确认推进）
 > **架构决策依据**：[`ADR-0003`](../adr/ADR-0003-static-showcase-and-event-driven-host-hooks.md) · **基线 Commit**：`02c6003`（post-`v1.5.0` / `PLAN-0010`）
-> **立项时间**：`2026-12-30 00:55 +08:00` · **动工时间**：`TBD (Awaiting Owner Go-Ahead)` · **完工时间**：`TBD`
+> **立项时间**：`2026-12-30 00:55 +08:00` · **动工时间**：`2026-12-30 09:22 +08:00` · **完工时间**：`TBD (In Progress — Wave 1 Closed)`
 
 ---
 
@@ -76,8 +76,8 @@ flowchart LR
 
 | 阶段 | 动工时间 | 完工时间 | Commit SHA | Scope / Tier | 实测结果摘要 |
 | :---: | :--- | :--- | :---: | :--- | :--- |
-| Step 0 (立项与全仓文档闭环) | `2026-12-30 00:55` | `2026-12-30 01:25` | `Pending` | `docs(multi)` (Tier 2) | 完成 `ADR-0003`、`PLAN-0011`、`ROADMAP.md` 及全仓活态设计/规范文档联动更新，通过前置与完工双独立子代理红队审计 |
-| Wave 1 (治理棘轮与命令防呆) | `TBD` | `TBD` | `TBD` | `feat(multi)` | 待所有权人拍板后启动：`docs-claims.test.mjs` + `--include-untracked` + `PreToolUse` 守卫 |
+| Step 0 (立项与全仓文档闭环) | `2026-12-30 00:55` | `2026-12-30 01:25` | `d59194c` | `docs(multi)` (Tier 2) | 完成 `ADR-0003`、`PLAN-0011`、`ROADMAP.md` 及全仓活态设计/规范文档联动更新，通过前置与完工双独立子代理红队审计 |
+| Wave 1 (治理棘轮与命令防呆) | `2026-12-30 09:22` | `2026-12-30 09:55` | `Pending` | `feat(multi)` (Tier 2) | 完成 `docs-claims.test.mjs`、`adr-backflow-check` 数字章节锚点修复（`DEF-043` 闭环，全仓 `13` 边 `0` 违规）、`docs/site/` 行数与导入边界守卫、`pre-push --include-untracked`、`pack-npm-bundle` 脏源树检查及 `@pcos/host-sync` 可选 `PreToolUse` `command-guard.ts`，通过前置与完工双独立子代理审查及全量门禁 |
 | Wave 2 (多宿主一键接入与脱敏自检) | `TBD` | `TBD` | `TBD` | `feat(multi)` | 待所有权人拍板后启动：`pcos mcp-config` + `local.yaml` `install_profile` + `doctor --issue-report` |
 | Wave 3 (零守护报错主动召回) | `TBD` | `TBD` | `TBD` | `feat(host-sync)` | 待所有权人拍板后启动：`PostToolUseFailure` `<= 50 ms` P95 只读召回与跨仓隔离回归 |
 | Wave 4 (零构建 GitHub Pages 门户) | `TBD` | `TBD` | `TBD` | `feat(multi)` | 待所有权人拍板后启动：`docs/site/` + `pages.yml` + 浏览器双主题多视口实机渲染验收 |
