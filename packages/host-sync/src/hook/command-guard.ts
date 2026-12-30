@@ -252,7 +252,7 @@ function isForbiddenAddPath(repoRel: string): boolean {
 
 function runGitQuery(cwd: string, args: readonly string[]): string | null {
   try {
-    return execFileSync('git', [...args], { cwd, timeout: 500, encoding: 'utf8', maxBuffer: 4 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'] });
+    return execFileSync('git', [...args], { cwd, timeout: 3000, encoding: 'utf8', maxBuffer: 4 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'] });
   } catch { return null; }
 }
 
@@ -301,11 +301,11 @@ function checkDirtyGitAdd(subArgs: readonly CmdToken[], gitCwd: string): Command
     }
     pathspecs.push(t);
   }
-  const topRaw = runGitQuery(gitCwd, ['rev-parse', '--show-toplevel']);
-  const prefixRaw = topRaw !== null ? runGitQuery(gitCwd, ['rev-parse', '--show-prefix']) : null;
-  if (topRaw === null || prefixRaw === null) return null;
-  const topLevelAbs = path.resolve(topRaw.trim());
-  const rawPfx = prefixRaw.trim().replace(/\\/g, '/').replace(/^\/+/, '');
+  const revRaw = runGitQuery(gitCwd, ['rev-parse', '--show-toplevel', '--show-prefix']);
+  const [topLine = '', prefixLine = ''] = (revRaw ?? '').split(/\r?\n/);
+  if (revRaw === null || !topLine.trim()) return null;
+  const topLevelAbs = path.resolve(topLine.trim());
+  const rawPfx = prefixLine.trim().replace(/\\/g, '/').replace(/^\/+/, '');
   const normPrefix = rawPfx && !rawPfx.endsWith('/') ? `${rawPfx}/` : rawPfx;
   const resolvedSpecs = pathspecs.map((s) => ({ raw: s, ...normalizeAddSpec(s, normPrefix, topLevelAbs, gitCwd) }));
   for (const item of resolvedSpecs) {
