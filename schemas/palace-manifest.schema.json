@@ -204,6 +204,7 @@
       "properties": {
         "schema_version": { "type": "integer", "const": 1 },
         "machine_id": { "type": "string", "minLength": 2, "maxLength": 64 },
+        "install_profile": { "type": "string", "enum": ["core", "obsidian", "full"], "default": "core" },
         "bindings": {
           "type": "object",
           "propertyNames": { "pattern": "^[A-Za-z][A-Za-z0-9_]{1,63}$" },

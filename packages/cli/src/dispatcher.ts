@@ -5,6 +5,7 @@ import { runDoctorCommand } from './commands/doctor.js';
 import { runIndexCommand, runInspectCommand, runSearchCommand } from './commands/index.js';
 import { runIngestCommand } from './commands/ingest.js';
 import { runInitCommand } from './commands/init.js';
+import { runMcpConfigCommand } from './commands/mcp-config.js';
 import { runMigrateCommand } from './commands/migrate.js';
 import { runMountCommand } from './commands/mount.js';
 import { runStatsCommand } from './commands/stats.js';
@@ -25,7 +26,7 @@ const HELP_TEXT = [
   '',
   'Subcommands:',
   '  init | mount | unmount | index | search | inspect | ingest',
-  '  bootstrap | doctor | stats | curate | sync-hosts (sync) | undo-pref | migrate',
+  '  bootstrap | doctor | stats | curate | sync-hosts (sync) | undo-pref | migrate | mcp-config',
   '',
   'Global Flags:',
   '  --palace <dir>   Override palace root (or PCOS_PALACE_ROOT)',
@@ -50,6 +51,7 @@ const SUBCOMMAND_RUNNERS: Readonly<
   sync: runSyncHostsCommand,
   'undo-pref': runUndoPrefCommand,
   migrate: runMigrateCommand,
+  'mcp-config': runMcpConfigCommand,
 };
 
 /**

@@ -25,9 +25,18 @@ export { runIndexCommand, runInspectCommand, runSearchCommand } from './commands
 export { deriveIngestDocId, runIngestCommand } from './commands/ingest.js';
 export { runBootstrapCommand } from './commands/bootstrap.js';
 export { runDoctorCommand } from './commands/doctor.js';
+export {
+  ISSUE_REPORT_PATH_CATCHALL_REGEXES,
+  buildIssueReportOutcome,
+  evaluateOptionalLayers,
+  resolveCliPackageVersion,
+  type OptionalLayerStatus,
+  type OptionalLayersReport,
+} from './commands/doctor-issue-report.js';
 export { runStatsCommand } from './commands/stats.js';
 export { runCurateCommand } from './commands/curate.js';
 export { runSyncHostsCommand } from './commands/sync-hosts.js';
 export { runUndoPrefCommand } from './commands/undo-pref.js';
+export { MCP_CONFIG_HOSTS, runMcpConfigCommand, type McpConfigHost } from './commands/mcp-config.js';
 export { runMigrateCommand } from './commands/migrate.js';
 export { parseLegacyFrontmatterBlock } from './commands/legacy-evo-parser.js';

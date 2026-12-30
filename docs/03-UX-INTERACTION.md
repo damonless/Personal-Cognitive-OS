@@ -238,21 +238,22 @@ LIMIT 15
 
 | 子命令 | 核心职责 | 关键选项 |
 | :--- | :--- | :--- |
-| `pcos init` | 由 `palace-template/` 初始化 Ring 0 宫殿与 `.pcos/local.yaml` | `--dir <path>`、`--assets-root <path>` |
+| `pcos init` | 由 `palace-template/` 初始化 Ring 0 宫殿与 `.pcos/local.yaml` | `--dir <path>`、`--assets-root <path>`、`--profile <core\|obsidian\|full>` |
 | `pcos mount` / `unmount` | 绑定仓内/外部 Ring 2 Pack，或执行 7 步零幽灵卸载 | `--id <mount>`、`--rel-path <dir>` / `--path <dir>`、`--mode ro\|gated-rw`、`--purge [--delete-files]` |
 | `pcos bootstrap` | 执行 C3 新仓 5 步接入（`PROFILE` + 实体镜像 + Hooks + 挂载绑定） | `--repo <dir>`、`--kit <id>`、`--mount <id>` |
 | `pcos ingest <path>` | Librarian CLI 入口：预提元信息并按路由触发编目 | `--zone <z>`、`--rel-path <r>`、`--project-slug <s>`、`--auto`、`--visibility <v>`、`--json` |
 | `pcos index` / `search` / `inspect` | 本地增量/全量建库（`--rebuild`）、`L0/L1` 检索与 `L2` 切片 | `--rebuild`、`--ring`、`--type`、`--section`、`--json` |
 | `pcos curate <action>` | 运行 `inbox-triage`、`decay-audit`、`anchor-audit`、`reflect-brief`、`restore` | `--dry-run`、`--apply`、`--decay-mode`、`--grace-days`、`--target-mount`、`--json` |
-| `pcos doctor` / `stats` | 按挂载分组诊断（断链/孤儿/过期锚点/`cross_ring_dependency` 告警）与遥测统计 | `--fix`、`--json` |
+| `pcos doctor` / `stats` | 按挂载分组诊断（断链/孤儿/过期锚点/`cross_ring_dependency` 告警）、脱敏自检报告与遥测统计 | `--fix`、`--issue-report`、`--json` |
 | `pcos undo-pref [id]` | 1 秒回滚最近一次或指定 `undo_id` 偏好写入与宿主同步 | `--json` |
 | `pcos sync` / `sync-hosts` | 同步偏好至 `HostAdapter` 及执行 Ring 3 实体镜像（兼容别名 `sync-hosts`） | `--host <id>`、`--check`、`--json` |
 | `pcos migrate` | 旧版知识库与宫殿结构平迁工具 | `--dry-run`、`--json` |
+| `pcos mcp-config` | 生成 7 类宿主与通用 MCP 配置（JSON/TOML）、单行注册 CLI 及 Cursor/VS Code 原生深链 | `--host <id>`、`--palace <dir>`、`--mode npx\|source`、`--deeplink`、`--json` |
 
-> **`v1.6.0` 零摩擦接入与自助排障交互扩展（Target: `v1.6.0` · [`PLAN-0011`](plans/PLAN-0011-showcase-onboarding-and-governance-ratchet.md) / [`ADR-0003`](adr/ADR-0003-static-showcase-and-event-driven-host-hooks.md)，已立项待实施）**：
-> - `pcos mcp-config`：支持 `--host <cursor|vscode|claude-code|claude-desktop|codex|windsurf|antigravity|generic> --palace <dir> [--mode npx|source] [--deeplink] [--json]`，自动处理 Windows `cmd /c npx`、含空格路径分项 `args[]` 及 Cursor/VS Code 原生一键安装深链。
-> - `pcos init --profile <core|obsidian|full>`：将本机选装档位持久化至 `.pcos/local.yaml`（缺省 `"core"`），后续体检自动跳过未选装的可选生态层。
-> - `pcos doctor --issue-report [--json]`：生成隐去本机绝对路径、用户名、主机名与 `18+4` 密钥/PII 的标准化 Markdown 环境自检块，供用户一键复制粘贴至 GitHub Issue。
+> **`v1.6.0` 零摩擦接入与自助排障交互契约（[`PLAN-0011`](plans/PLAN-0011-showcase-onboarding-and-governance-ratchet.md) Wave 2 / [`ADR-0003`](adr/ADR-0003-static-showcase-and-event-driven-host-hooks.md) 已落地）**：
+> - `pcos mcp-config`：支持 `--host <cursor|vscode|claude-code|claude-desktop|codex|windsurf|antigravity|generic> --palace <dir> [--mode npx|source] [--platform <win32|darwin|linux|posix>] [--deeplink] [--json]`，自动处理 Windows `cmd /c npx`、含空格路径分项 `args[]`、Codex TOML 及 Cursor/VS Code 原生一键安装深链（人类模式 `stdout` 纯净输出配置或深链以支持直接重定向）。
+> - `pcos init --profile <core|obsidian|full>`：将本机选装档位持久化至 `.pcos/local.yaml`（缺省 `"core"`），后续 `pcos doctor` 自动按档位跳过未选装的可选生态层。
+> - `pcos doctor --issue-report [--json]`：复用 `@pcos/gatekeeper` 规则集生成隐去本机绝对路径、用户名、主机名、私有挂载名与 `18+4` 密钥/PII 的标准化 Markdown 环境自检块，供用户一键复制粘贴至 GitHub Issue。
 
 ### 5.2 双模输出契约与标准退出码
 

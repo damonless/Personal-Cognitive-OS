@@ -5,6 +5,12 @@ import { resolvePalaceDbPath } from '@pcos/index-engine';
 import { resolveTelemetryDbPath } from '@pcos/telemetry';
 import { getBoolFlag, resolvePalaceRoot, type ParsedCliArgs } from '../args.js';
 import { CLI_EXIT_CODES, formatAsciiTable, type CliCommandOutcome } from '../output.js';
+import {
+  buildIssueReportOutcome,
+  collectOptionalLayerWarnings,
+  evaluateOptionalLayers,
+  type OptionalLayersReport,
+} from './doctor-issue-report.js';
 
 const MAX_BROKEN_LINK_LINES = 20;
 
@@ -61,6 +67,86 @@ function formatCrossRingLines(
   return lines;
 }
 
+function collectHealthWarnings(
+  health: Awaited<ReturnType<CuratorEngine['runHealthScore']>>,
+  installProfile: string,
+  optionalLayers: OptionalLayersReport
+): string[] {
+  const warnings: string[] = [];
+  if (health.broken_links > 0) warnings.push(`${health.broken_links} broken link(s)`);
+  if (health.stale_anchors > 0) warnings.push(`${health.stale_anchors} card(s) with stale code anchors`);
+  if (health.duplicate_pairs > 0) warnings.push(`${health.duplicate_pairs} duplicate pair(s)`);
+  if (health.summary_over_120_count > 0) warnings.push(`${health.summary_over_120_count} summary > 120 chars`);
+  if ((health.cross_ring_dependencies?.length ?? 0) > 0) {
+    warnings.push(`${health.cross_ring_dependencies!.length} cross-ring dependency violation(s)`);
+  }
+  warnings.push(...collectOptionalLayerWarnings(installProfile as 'core' | 'obsidian' | 'full', optionalLayers));
+  return warnings;
+}
+
+function buildStandardDoctorOutcome(input: {
+  readonly health: Awaited<ReturnType<CuratorEngine['runHealthScore']>>;
+  readonly installProfile: string;
+  readonly optionalLayers: OptionalLayersReport;
+  readonly dbIsolated: boolean;
+  readonly palaceDbExists: boolean;
+  readonly telemetryDbExists: boolean;
+  readonly purgedTrash: number;
+  readonly warnings: readonly string[];
+}): CliCommandOutcome {
+  const { health, warnings } = input;
+  return {
+    ok: true,
+    exitCode: CLI_EXIT_CODES.OK,
+    command: 'pcos doctor',
+    code: 'OK',
+    data: {
+      ...health,
+      install_profile: input.installProfile,
+      optional_layers: input.optionalLayers,
+      db_isolated: input.dbIsolated,
+      palace_db_exists: input.palaceDbExists,
+      telemetry_db_exists: input.telemetryDbExists,
+      purged_trash_count: input.purgedTrash,
+    },
+    warnings,
+    humanLines: [
+      `[${warnings.length > 0 ? 'WARN' : 'OK'}] Palace Health Score: ${health.score}/100`,
+      ...formatAsciiTable(
+        ['Metric', 'Value'],
+        [
+          ['install_profile', input.installProfile],
+          ['total_docs', String(health.total_docs)],
+          ['active_docs', String(health.active_docs)],
+          ['inbox_backlog', String(health.inbox_backlog)],
+          ['broken_links', String(health.broken_links)],
+          ['stale_anchors', String(health.stale_anchors)],
+          ['decay_candidates', String(health.decay_candidates)],
+          ['duplicate_pairs', String(health.duplicate_pairs)],
+          ['db_isolated', String(input.dbIsolated)],
+        ]
+      ),
+      ...formatMountStatsLines(health.mount_stats, health.readonly_mount_stats),
+      ...formatBrokenLinkLines(health.broken_link_details),
+      ...formatCrossRingLines(health.cross_ring_dependencies),
+    ],
+  };
+}
+
+function inspectDbStatus(palaceRoot: string): {
+  readonly dbIsolated: boolean;
+  readonly palaceDbExists: boolean;
+  readonly telemetryDbExists: boolean;
+} {
+  const palaceDbPath = resolvePalaceDbPath(palaceRoot);
+  const telemetryDbPath = resolveTelemetryDbPath(palaceRoot);
+  return {
+    dbIsolated: path.resolve(palaceDbPath) !== path.resolve(telemetryDbPath),
+    palaceDbExists: fs.existsSync(palaceDbPath),
+    telemetryDbExists: fs.existsSync(telemetryDbPath),
+  };
+}
+
 /**
  * `pcos doctor` — palace health diagnostics (broken links, stale code anchors, 180d decay, DB isolation).
  */
@@ -68,6 +154,7 @@ export async function runDoctorCommand(args: ParsedCliArgs, cwd: string): Promis
   const palaceRoot = resolvePalaceRoot(args.flags, cwd);
   const fix = getBoolFlag(args.flags, 'fix');
   const includeRo = getBoolFlag(args.flags, 'include-ro');
+  const issueReport = getBoolFlag(args.flags, 'issue-report');
   const curator = CuratorEngine.open(palaceRoot, { enableWatcher: false });
   try {
     let purgedTrash = 0;
@@ -76,51 +163,32 @@ export async function runDoctorCommand(args: ParsedCliArgs, cwd: string): Promis
       await curator.context.index.sync({ fullScan: true });
     }
     const health = await curator.runHealthScore({ include_ro: includeRo });
-    const palaceDbPath = resolvePalaceDbPath(palaceRoot);
-    const telemetryDbPath = resolveTelemetryDbPath(palaceRoot);
-    const dbIsolated = path.resolve(palaceDbPath) !== path.resolve(telemetryDbPath);
-    const warnings: string[] = [];
-    if (health.broken_links > 0) warnings.push(`${health.broken_links} broken link(s)`);
-    if (health.stale_anchors > 0) warnings.push(`${health.stale_anchors} card(s) with stale code anchors`);
-    if (health.duplicate_pairs > 0) warnings.push(`${health.duplicate_pairs} duplicate pair(s)`);
-    if (health.summary_over_120_count > 0) warnings.push(`${health.summary_over_120_count} summary > 120 chars`);
-    if ((health.cross_ring_dependencies?.length ?? 0) > 0) {
-      warnings.push(`${health.cross_ring_dependencies!.length} cross-ring dependency violation(s)`);
+    const dbStatus = inspectDbStatus(palaceRoot);
+    const { config } = curator.context.index.palace;
+    const { installProfile, optionalLayers } = evaluateOptionalLayers(palaceRoot, config.localBinding);
+    const warnings = collectHealthWarnings(health, installProfile, optionalLayers);
+    if (issueReport) {
+      return buildIssueReportOutcome({
+        palaceRoot,
+        manifestPalaceId: config.manifest.palace_id,
+        manifestMounts: config.manifest.mounts,
+        localBinding: config.localBinding,
+        mounts: config.registry.list(),
+        health,
+        installProfile,
+        optionalLayers,
+        rawWarnings: warnings,
+        ...dbStatus,
+      });
     }
-
-    return {
-      ok: true,
-      exitCode: CLI_EXIT_CODES.OK,
-      command: 'pcos doctor',
-      code: 'OK',
-      data: {
-        ...health,
-        db_isolated: dbIsolated,
-        palace_db_exists: fs.existsSync(palaceDbPath),
-        telemetry_db_exists: fs.existsSync(telemetryDbPath),
-        purged_trash_count: purgedTrash,
-      },
+    return buildStandardDoctorOutcome({
+      health,
+      installProfile,
+      optionalLayers,
+      ...dbStatus,
+      purgedTrash,
       warnings,
-      humanLines: [
-        `[${warnings.length > 0 ? 'WARN' : 'OK'}] Palace Health Score: ${health.score}/100`,
-        ...formatAsciiTable(
-          ['Metric', 'Value'],
-          [
-            ['total_docs', String(health.total_docs)],
-            ['active_docs', String(health.active_docs)],
-            ['inbox_backlog', String(health.inbox_backlog)],
-            ['broken_links', String(health.broken_links)],
-            ['stale_anchors', String(health.stale_anchors)],
-            ['decay_candidates', String(health.decay_candidates)],
-            ['duplicate_pairs', String(health.duplicate_pairs)],
-            ['db_isolated', String(dbIsolated)],
-          ]
-        ),
-        ...formatMountStatsLines(health.mount_stats, health.readonly_mount_stats),
-        ...formatBrokenLinkLines(health.broken_link_details),
-        ...formatCrossRingLines(health.cross_ring_dependencies),
-      ],
-    };
+    });
   } finally {
     curator.close();
   }

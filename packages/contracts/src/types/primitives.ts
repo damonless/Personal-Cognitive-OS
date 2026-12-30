@@ -51,6 +51,9 @@ export type MountMode = (typeof MOUNT_MODES)[number];
 export const HOST_IDS = ['antigravity', 'claude-code', 'codex', 'cursor', 'windsurf'] as const;
 export type HostId = (typeof HOST_IDS)[number];
 
+export const INSTALL_PROFILES = ['core', 'obsidian', 'full'] as const;
+export type InstallProfile = (typeof INSTALL_PROFILES)[number];
+
 export type Scalar = string | number | boolean | null;
 export type FlatYamlValue = Scalar | readonly Scalar[];
 
@@ -64,6 +67,7 @@ const RING_SET: ReadonlySet<string> = new Set(RINGS);
 const DOC_STATUS_SET: ReadonlySet<string> = new Set(DOC_STATUSES);
 const DOC_TYPE_SET: ReadonlySet<string> = new Set(DOC_TYPES);
 const VISIBILITY_SET: ReadonlySet<string> = new Set(VISIBILITIES);
+const INSTALL_PROFILE_SET: ReadonlySet<string> = new Set(INSTALL_PROFILES);
 
 export function isRing(value: unknown): value is Ring {
   return typeof value === 'string' && RING_SET.has(value);
@@ -79,4 +83,8 @@ export function isDocType(value: unknown): value is DocType {
 
 export function isVisibility(value: unknown): value is Visibility {
   return typeof value === 'string' && VISIBILITY_SET.has(value);
+}
+
+export function isInstallProfile(value: unknown): value is InstallProfile {
+  return typeof value === 'string' && INSTALL_PROFILE_SET.has(value);
 }

@@ -294,7 +294,7 @@ test('CLI subcommands and 5-tool Meta-MCP docs match runtime 1:1', async () => {
   const code = await runCli(['--help', '--json'], { stdout: (s) => { out += s; }, stderr: () => {} });
   assert.equal(code, 0);
   const runtime = JSON.parse(out).data.subcommands;
-  assert.equal(runtime.length, 15, `Expected 15 runtime subcommands, got ${runtime.length}`);
+  assert.equal(runtime.length, 16, `Expected 16 runtime subcommands, got ${runtime.length}`);
 
   const uxDoc = fs.readFileSync(path.join(REPO_ROOT, 'docs/03-UX-INTERACTION.md'), 'utf8');
   const col1Cmds = parseUxShippedSubcommands(uxDoc);

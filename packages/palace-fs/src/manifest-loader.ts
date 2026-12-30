@@ -7,6 +7,7 @@ import {
   validatePalaceManifest,
   validateSchemaAdapter,
   type LocalBinding,
+  type InstallProfile,
   type MountMode,
   type PalaceManifest,
   type PolicyLevel,
@@ -279,23 +280,34 @@ export function resolveEffectivePolicies<T extends PolicyCard>(
 function mergeLocalBindings(base: LocalBinding | null, override: LocalBinding | null): LocalBinding | null {
   if (!base) return override;
   if (!override) return base;
-  const hostTargets =
+  const mergedHostTargets =
     base.host_targets || override.host_targets
       ? { ...(base.host_targets ?? {}), ...(override.host_targets ?? {}) }
       : undefined;
-  const repoRoots =
+  const hostTargets = mergedHostTargets && Object.keys(mergedHostTargets).length > 0 ? mergedHostTargets : undefined;
+  const mergedRepoRoots =
     base.repo_roots || override.repo_roots
       ? { ...(base.repo_roots ?? {}), ...(override.repo_roots ?? {}) }
       : undefined;
+  const repoRoots = mergedRepoRoots && Object.keys(mergedRepoRoots).length > 0 ? mergedRepoRoots : undefined;
   const watchers = override.enabled_optional_watchers ?? base.enabled_optional_watchers;
+  const installProfile = override.install_profile ?? base.install_profile;
   return {
     schema_version: 1,
     machine_id: override.machine_id,
     bindings: { ...base.bindings, ...override.bindings },
+    ...(installProfile ? { install_profile: installProfile } : {}),
     ...(hostTargets ? { host_targets: hostTargets } : {}),
     ...(repoRoots ? { repo_roots: repoRoots } : {}),
     ...(watchers ? { enabled_optional_watchers: watchers } : {}),
   };
+}
+
+/**
+ * Resolve effective installation profile from `.pcos/local.yaml`, defaulting to `'core'`.
+ */
+export function resolveInstallProfile(localBinding?: LocalBinding | null): InstallProfile {
+  return localBinding?.install_profile ?? 'core';
 }
 
 /**

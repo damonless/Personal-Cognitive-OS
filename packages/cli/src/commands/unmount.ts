@@ -57,6 +57,12 @@ function removeLocalBinding(palaceRoot: string, bindingKey?: string): Record<str
       bindings['ASSETS_ROOT'] = path.join(palaceRoot, '.pcos', 'assets');
     }
     localObj['bindings'] = bindings;
+    for (const key of ['host_targets', 'repo_roots'] as const) {
+      const val = localObj[key];
+      if (val !== null && typeof val === 'object' && !Array.isArray(val) && Object.keys(val).length === 0) {
+        delete localObj[key];
+      }
+    }
     assertValid(validateLocalBinding(localObj), 'Invalid .pcos/local.yaml after unmount');
     fs.writeFileSync(localPath, stringifyPcosYaml(localObj), 'utf8');
   }

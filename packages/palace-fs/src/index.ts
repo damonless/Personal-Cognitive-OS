@@ -192,6 +192,7 @@ export {
   assertPortableManifest,
   loadPalaceConfig,
   resolveEffectivePolicies,
+  resolveInstallProfile,
   type LoadedPalaceConfig,
   type PolicyCard,
   type ResolvedMount,

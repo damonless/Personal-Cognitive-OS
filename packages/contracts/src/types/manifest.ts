@@ -1,4 +1,4 @@
-import type { DocStatus, EditableMode, HostId, MountMode, Ring, Visibility } from './primitives.js';
+import type { DocStatus, EditableMode, HostId, InstallProfile, MountMode, Ring, Visibility } from './primitives.js';
 
 export interface AssetPolicy {
   readonly employer_allowed_schemes: readonly ('local' | 'feishu')[];
@@ -88,6 +88,7 @@ export interface PalaceManifest {
 export interface LocalBinding {
   readonly schema_version: 1;
   readonly machine_id: string;
+  readonly install_profile?: InstallProfile;
   readonly bindings: Readonly<Record<string, string>>;
   readonly host_targets?: Partial<Record<HostId, string>>;
   readonly repo_roots?: Readonly<Record<string, string>>;

@@ -117,7 +117,7 @@ function buildUnifiedBinScript() {
     '    stdout: (s) => {',
     '      if (!isHelp) { process.stdout.write(s); return; }',
     "      if (isJson) { const env = JSON.parse(s); if (Array.isArray(env?.data?.subcommands)) env.data.subcommands.push('mcp', 'init-assets'); process.stdout.write(`${JSON.stringify(env)}\\n`); return; }",
-    "      process.stdout.write(s.replace('undo-pref | migrate', 'undo-pref | migrate | mcp | init-assets'));",
+    "      process.stdout.write(s.replace(/(\\r?\\n\\r?\\nGlobal Flags:)/, ' | mcp | init-assets$1'));",
     '    },',
     '    stderr: (s) => process.stderr.write(s), cwd: process.cwd(),',
     '  });', '  process.exit(code);', '}', '',
@@ -279,11 +279,14 @@ export async function runIsolatedBundleSmokeTest(repoRoot = DEFAULT_REPO_ROOT) {
       [pkBin, 'init-assets', '--verify', assetsDir, '--json'],
       [pcosBin, 'doctor', '--palace', palaceDir, '--json'],
       [pkBin, 'bootstrap', repoDir, '--palace', palaceDir, '--kit', 'software-engineering', '--json'],
+      [pkBin, 'mcp-config', '--host', 'cursor', '--palace', palaceDir, '--deeplink', '--json'],
     ]) {
       const res = spawnSync(process.execPath, args, { cwd: consumerTmp, encoding: 'utf8' });
       if (res.status !== 0) throw new Error(`Smoke CLI failed (${args.slice(1, 3).join(' ')}): ${res.stderr || res.stdout}`);
       if (res.stderr.trim() !== '') throw new Error(`Unexpected stderr noise: ${res.stderr}`);
-      if (JSON.parse(res.stdout.trim()).ok !== true) throw new Error(`Expected ok=true, got: ${res.stdout}`);
+      const parsed = JSON.parse(res.stdout.trim());
+      if (parsed.ok !== true) throw new Error(`Expected ok=true, got: ${res.stdout}`);
+      if (args[1] === 'mcp-config' && !String(parsed.data?.deeplink ?? '').startsWith('cursor://')) throw new Error(`Expected cursor:// deeplink, got: ${res.stdout}`);
     }
     if (!fs.existsSync(path.join(palaceDir, '.gitignore')) || !fs.existsSync(path.join(assetsDir, '.gitignore'))) throw new Error('Expected .gitignore to be preserved and materialized in initialized palace and assets vault');
     const mcp = await runMcpHandshake(pkBin, palaceDir, consumerTmp);

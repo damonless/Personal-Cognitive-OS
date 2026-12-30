@@ -2,10 +2,19 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { PcosError, assertValid, validateLocalBinding, validatePalaceManifest } from '@pcos/contracts';
+import {
+  INSTALL_PROFILES,
+  PcosError,
+  assertValid,
+  isInstallProfile,
+  validateLocalBinding,
+  validatePalaceManifest,
+  type InstallProfile,
+  type LocalBinding,
+} from '@pcos/contracts';
 import { CuratorEngine } from '@pcos/curator';
 import { assertPortableManifest, loadPalaceConfig, parsePcosYaml, stringifyPcosYaml } from '@pcos/palace-fs';
-import { getStringFlag, type ParsedCliArgs } from '../args.js';
+import { getStringFlag, type FlagValue, type ParsedCliArgs } from '../args.js';
 import { CLI_EXIT_CODES, formatAsciiTable, type CliCommandOutcome } from '../output.js';
 
 function copyTemplateTree(srcDir: string, dstDir: string, created: string[]): void {
@@ -96,58 +105,95 @@ function scaffoldAssetsVaultIfBundled(assetsRoot: string, vaultId: string): void
   }
 }
 
-/**
- * `pcos init` — initialize a Ring 0 palace from `palace-template/` and `.pcos/local.yaml`.
- */
-export async function runInitCommand(args: ParsedCliArgs, cwd: string): Promise<CliCommandOutcome> {
-  const rawDir = getStringFlag(args.flags, 'dir', 'palace') ?? args.positionals[0] ?? cwd;
-  const palaceRoot = path.resolve(cwd, rawDir);
-  const templateDir = resolveTemplateDir(getStringFlag(args.flags, 'template-dir'));
-  const palaceId = sanitizeId(getStringFlag(args.flags, 'palace-id') ?? path.basename(palaceRoot), 'my-personal-palace');
-  const machineId = sanitizeId(getStringFlag(args.flags, 'machine-id') ?? os.hostname(), 'local-machine');
-  const assetsRoot = path.resolve(
-    cwd,
-    getStringFlag(args.flags, 'assets-root') ?? path.join(palaceRoot, '.pcos', 'assets')
-  );
+function parseInstallProfileFlag(flags: Readonly<Record<string, FlagValue>>): InstallProfile | undefined {
+  if (!('profile' in flags)) return undefined;
+  const raw = flags['profile'];
+  if (typeof raw !== 'string') {
+    throw new PcosError('PCOS_ERR_SCHEMA_INVALID', `--profile must be one of: ${INSTALL_PROFILES.join(', ')}`);
+  }
+  const trimmed = raw.trim();
+  if (!isInstallProfile(trimmed)) {
+    throw new PcosError(
+      'PCOS_ERR_SCHEMA_INVALID',
+      `Invalid --profile "${trimmed}". Expected one of: ${INSTALL_PROFILES.join(', ')}`
+    );
+  }
+  return trimmed;
+}
 
-  const createdFiles: string[] = [];
-  copyTemplateTree(templateDir, palaceRoot, createdFiles);
-  fs.mkdirSync(path.join(palaceRoot, '.pcos', 'trash'), { recursive: true });
-  scaffoldAssetsVaultIfBundled(assetsRoot, `${palaceId}-assets`);
+function upsertInitLocalBinding(
+  localPath: string,
+  machineId: string,
+  assetsRoot: string,
+  explicitProfile?: InstallProfile
+): LocalBinding {
+  const existing = fs.existsSync(localPath) ? parsePcosYaml(fs.readFileSync(localPath, 'utf8')) : {};
+  const existingBindings =
+    existing['bindings'] && typeof existing['bindings'] === 'object' && !Array.isArray(existing['bindings'])
+      ? (existing['bindings'] as Record<string, string>)
+      : {};
+  const hostTargets = existing['host_targets'];
+  const repoRoots = existing['repo_roots'];
+  const watchers = existing['enabled_optional_watchers'];
+  const hasHostTargets =
+    hostTargets !== null && typeof hostTargets === 'object' && !Array.isArray(hostTargets) && Object.keys(hostTargets).length > 0;
+  const hasRepoRoots =
+    repoRoots !== null && typeof repoRoots === 'object' && !Array.isArray(repoRoots) && Object.keys(repoRoots).length > 0;
+  const hasWatchers = Array.isArray(watchers) && watchers.length > 0;
+  const installProfile = explicitProfile ?? (existing['install_profile'] !== undefined ? existing['install_profile'] : 'core');
+  const candidate: Record<string, unknown> = {
+    schema_version: 1,
+    machine_id: machineId,
+    install_profile: installProfile,
+    bindings: { ...existingBindings, ASSETS_ROOT: assetsRoot },
+    ...(hasHostTargets ? { host_targets: hostTargets } : {}),
+    ...(hasRepoRoots ? { repo_roots: repoRoots } : {}),
+    ...(hasWatchers ? { enabled_optional_watchers: watchers } : {}),
+  };
+  const validated = assertValid(validateLocalBinding(candidate), 'Invalid .pcos/local.yaml');
+  fs.writeFileSync(localPath, stringifyPcosYaml(validated as unknown as Record<string, unknown>), 'utf8');
+  return validated;
+}
 
-  const manifestPath = path.join(palaceRoot, 'palace.yaml');
+async function indexInitializedPalace(palaceRoot: string): Promise<number> {
+  const ring0Root = loadPalaceConfig(palaceRoot).registry.get('ring0').root_path;
+  fs.mkdirSync(path.join(ring0Root, '05-Inbox', 'incoming'), { recursive: true });
+  const curator = CuratorEngine.open(palaceRoot, { enableWatcher: false });
+  try {
+    await curator.context.index.sync({ fullScan: true });
+    return curator.context.index.stats().documents;
+  } finally {
+    curator.close();
+  }
+}
+
+function writeManifestPalaceId(manifestPath: string, palaceId: string): void {
   const rawYaml = fs.readFileSync(manifestPath, 'utf8');
   const parsedManifest = parsePcosYaml(rawYaml);
   assertPortableManifest(rawYaml, parsedManifest);
   parsedManifest['palace_id'] = palaceId;
   assertValid(validatePalaceManifest(parsedManifest), 'Invalid palace.yaml');
   fs.writeFileSync(manifestPath, stringifyPcosYaml(parsedManifest), 'utf8');
+}
 
-  const localPath = path.join(palaceRoot, '.pcos', 'local.yaml');
-  const localBinding = assertValid(
-    validateLocalBinding({
-      schema_version: 1,
-      machine_id: machineId,
-      bindings: {
-        ASSETS_ROOT: assetsRoot,
-      },
-    }),
-    'Invalid .pcos/local.yaml'
-  );
-  fs.writeFileSync(localPath, stringifyPcosYaml(localBinding as unknown as Record<string, unknown>), 'utf8');
-
-  const ring0Root = loadPalaceConfig(palaceRoot).registry.get('ring0').root_path;
-  fs.mkdirSync(path.join(ring0Root, '05-Inbox', 'incoming'), { recursive: true });
-
-  const curator = CuratorEngine.open(palaceRoot, { enableWatcher: false });
-  let totalDocs = 0;
-  try {
-    await curator.context.index.sync({ fullScan: true });
-    totalDocs = curator.context.index.stats().documents;
-  } finally {
-    curator.close();
-  }
-
+/**
+ * `pcos init` — initialize a Ring 0 palace from `palace-template/` and `.pcos/local.yaml`.
+ */
+export async function runInitCommand(args: ParsedCliArgs, cwd: string): Promise<CliCommandOutcome> {
+  const explicitProfile = parseInstallProfileFlag(args.flags);
+  const palaceRoot = path.resolve(cwd, getStringFlag(args.flags, 'dir', 'palace') ?? args.positionals[0] ?? cwd);
+  const templateDir = resolveTemplateDir(getStringFlag(args.flags, 'template-dir'));
+  const palaceId = sanitizeId(getStringFlag(args.flags, 'palace-id') ?? path.basename(palaceRoot), 'my-personal-palace');
+  const machineId = sanitizeId(getStringFlag(args.flags, 'machine-id') ?? os.hostname(), 'local-machine');
+  const assetsRoot = path.resolve(cwd, getStringFlag(args.flags, 'assets-root') ?? path.join(palaceRoot, '.pcos', 'assets'));
+  const createdFiles: string[] = [];
+  copyTemplateTree(templateDir, palaceRoot, createdFiles);
+  fs.mkdirSync(path.join(palaceRoot, '.pcos', 'trash'), { recursive: true });
+  scaffoldAssetsVaultIfBundled(assetsRoot, `${palaceId}-assets`);
+  writeManifestPalaceId(path.join(palaceRoot, 'palace.yaml'), palaceId);
+  const localBinding = upsertInitLocalBinding(path.join(palaceRoot, '.pcos', 'local.yaml'), machineId, assetsRoot, explicitProfile);
+  const installProfile = localBinding.install_profile ?? 'core';
+  const totalDocs = await indexInitializedPalace(palaceRoot);
   return {
     ok: true,
     exitCode: CLI_EXIT_CODES.OK,
@@ -157,20 +203,14 @@ export async function runInitCommand(args: ParsedCliArgs, cwd: string): Promise<
       palace_root: palaceRoot,
       palace_id: palaceId,
       machine_id: machineId,
+      install_profile: installProfile,
       assets_root: assetsRoot,
       created_files_count: createdFiles.length,
       indexed_docs: totalDocs,
     },
     humanLines: [
       `[OK] Initialized palace "${palaceId}" at ${palaceRoot}`,
-      ...formatAsciiTable(
-        ['Key', 'Value'],
-        [
-          ['palace_id', palaceId],
-          ['assets_root', assetsRoot],
-          ['indexed_docs', String(totalDocs)],
-        ]
-      ),
+      ...formatAsciiTable(['Key', 'Value'], [['palace_id', palaceId], ['install_profile', installProfile], ['assets_root', assetsRoot], ['indexed_docs', String(totalDocs)]]),
     ],
   };
 }

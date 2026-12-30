@@ -6,6 +6,15 @@ import { assertPortableManifest, normalizePortableRelPath, parsePcosYaml, resolv
 import { getListFlag, getStringFlag, resolvePalaceRoot, type ParsedCliArgs } from '../args.js';
 import { CLI_EXIT_CODES, type CliCommandOutcome } from '../output.js';
 
+function stripEmptyOptionalMaps(localObj: Record<string, unknown>): void {
+  for (const key of ['host_targets', 'repo_roots'] as const) {
+    const val = localObj[key];
+    if (val !== null && typeof val === 'object' && !Array.isArray(val) && Object.keys(val).length === 0) {
+      delete localObj[key];
+    }
+  }
+}
+
 function normalizeOptionalSubdir(raw: string | undefined): string | undefined {
   if (!raw) return undefined;
   const norm = normalizePortableRelPath(raw);
@@ -108,6 +117,7 @@ export async function runMountCommand(args: ParsedCliArgs, cwd: string): Promise
     bindings['ASSETS_ROOT'] = bindings['ASSETS_ROOT'] ?? path.join(palaceRoot, '.pcos', 'assets');
     bindings[bindingKey] = mountDir;
     localObj['bindings'] = bindings;
+    stripEmptyOptionalMaps(localObj);
     assertValid(validateLocalBinding(localObj), 'Invalid .pcos/local.yaml after mount');
     fs.writeFileSync(localPath, stringifyPcosYaml(localObj), 'utf8');
   }
