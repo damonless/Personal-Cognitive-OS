@@ -1,6 +1,6 @@
 # 文档路线图与自顶向下阅读索引
 
-> **开发铁律**：严格自顶向下推进——`v1.0.0`（S1–S18）、`v1.0.1` 缺陷修复与迁移、`v1.2.0`（`PLAN-0001` 四层生态与开源就绪）、`v1.3.0`（`ADR-0001` & `PLAN-0004` 单仓多环与业务胶囊架构）、`v1.4.0`（`ADR-0002`、`PLAN-0005`–`PLAN-0007` 正交四环、精炼融合与万级 `SLA-3` 修复）、`v1.4.1`（`PLAN-0008` 索引同步、门禁精度与出口密钥加固）、`v1.5.0`（`PLAN-0009` 认知飞轮、召回准确率基准、分层密钥/PII 与 L1 热路径演进）及 `PLAN-0010`（`palacekernel` 单包 `npx` 分发、私词外置脱钩与三系统 CI）均已闭环落地；`v1.6.0`（`ADR-0003` & `PLAN-0011` 零构建宣传门户、零摩擦多宿主接入、报错主动召回与治理棘轮）已完成 Wave 1–3（治理棘轮与命令防呆、七宿主一键接入与脱敏诊断、`PostToolUseFailure` 零守护本地报错召回）落地，Wave 4 待按波推进。
+> **开发铁律**：严格自顶向下推进——`v1.0.0`（S1–S18）、`v1.0.1` 缺陷修复与迁移、`v1.2.0`（`PLAN-0001` 四层生态与开源就绪）、`v1.3.0`（`ADR-0001` & `PLAN-0004` 单仓多环与业务胶囊架构）、`v1.4.0`（`ADR-0002`、`PLAN-0005`–`PLAN-0007` 正交四环、精炼融合与万级 `SLA-3` 修复）、`v1.4.1`（`PLAN-0008` 索引同步、门禁精度与出口密钥加固）、`v1.5.0`（`PLAN-0009` 认知飞轮、召回准确率基准、分层密钥/PII 与 L1 热路径演进）及 `PLAN-0010`（`palacekernel` 单包 `npx` 分发、私词外置脱钩与三系统 CI）均已闭环落地；`v1.6.0`（`ADR-0003` & `PLAN-0011` 零构建宣传门户、零摩擦多宿主接入、报错主动召回与治理棘轮）已完成 Wave 1–4（治理棘轮与命令防呆、七宿主一键接入与脱敏诊断、`PostToolUseFailure` 零守护本地报错召回、零构建静态门户 `docs/site/` 与 `pages.yml`）落地。
 
 ## 1. 自顶向下文档矩阵
 
@@ -32,7 +32,7 @@ flowchart LR
 | **09** | `PLAN` | [`09-REMEDIATION-AND-MIGRATION-PLAN.md`](09-REMEDIATION-AND-MIGRATION-PLAN.md) | **已落地（`v1.0.1` · R1–R6 & M1–M5 完成）** | `v1.0.1` 全量缺陷根因分析与修复（D-01~D-17，D-10 DEFER）、存量知识库与 9 个 `.evo` 源迁移台账、时间戳与验证闭环 |
 | **10** | `PRD / ARCH` | [`10-SYSTEM-CONCEPT-AND-BLUEPRINT.md`](10-SYSTEM-CONCEPT-AND-BLUEPRINT.md) | **已定稿（EC-01 ~ EC-07 拍板）** | 四层生态全景概念（工作台 × 微内核 × 编目加工台 × 原件库）、角色边界与可替换性矩阵、外部依赖分层与母仓预留结构 |
 | **Plans** | `PLAN` | [`plans/README.md`](plans/README.md) | **已启用（长期演进总索引）** | 后续所有 PCOS 内核修复与演进计划书统一索引（含 `PLAN-0001`–`PLAN-0011`）及标准可追溯模板（[`0000-change-plan-template.md`](plans/0000-change-plan-template.md)） |
-| **ADR** | `ADR` | [`adr/README.md`](adr/README.md) | **已启用（含 `ADR-0001`–`ADR-0003`）** | 架构决策记录库（含 `0000-template.md`、`ADR-0001` 单仓多环、`ADR-0002` 正交四环与双层精华提炼、`ADR-0003`［`draft`］静态门户隔离与四事件无守护钩子及 `caused_by` 反向回流协议） |
+| **ADR** | `ADR` | [`adr/README.md`](adr/README.md) | **已启用（含 `ADR-0001`–`ADR-0003`）** | 架构决策记录库（含 `0000-template.md`、`ADR-0001` 单仓多环、`ADR-0002` 正交四环与双层精华提炼、`ADR-0003`［`active`］静态门户隔离与四事件无守护钩子及 `caused_by` 反向回流协议） |
 | **Release** | `RELEASE` | [`releases/RELEASE-v1.3.0.md`](releases/RELEASE-v1.3.0.md) | **已发布（`v1.3.0`）** | `v1.3.0` 版本验收报告：涵盖 `PLAN-0002`、`PLAN-0003`、`ADR-0001` 与 `PLAN-0004` 单仓多环及零残留实证 |
 | **Release** | `RELEASE` | [`releases/RELEASE-v1.4.0.md`](releases/RELEASE-v1.4.0.md) | **已发布（`v1.4.0`）** | `v1.4.0` 版本验收报告：涵盖 `ADR-0002`、`PLAN-0005`–`PLAN-0007` 正交四环、精炼融合管道、红队加固与万级 `SLA-3` 增量边解析实证 |
 | **Release** | `RELEASE` | [`releases/RELEASE-v1.4.1.md`](releases/RELEASE-v1.4.1.md) | **已发布（`v1.4.1`）** | `v1.4.1` 补丁发布报告：涵盖 `PLAN-0008`（`DEF-034`–`DEF-038 Part ①` + `WIKI-01`）索引同步、门禁精度与出口密钥加固实证 |
@@ -61,7 +61,7 @@ flowchart LR
 > 1. **活态真源 vs 时间轴快照**：`PRD`、`ARCH`、`STD / SOP` 为活态真源；`PLAN`、`ADR`、`RELEASE`、`POSTMORTEM` 为按编号或版本累加的时间轴快照，完工即冻结，严禁将新需求硬塞进旧计划书。
 > 2. **运行态指针隔离**：`PROJECT_STATE.md` 属于会话级运行态交接指针（用完即覆写），不归入上述 7 类长期文档。
 > 3. **历史路径零破坏**：既有 `docs/00`–`10` 与 `docs/plans/0001-ecosystem-workbench-master-plan.md` 保持原文件路径以保护历史链接与 Commit 引用；自 **`PLAN-0002`** 及所有新增文档起严格执行 `PLAN-NNNN-<slug>.md`、`ADR-NNNN-<slug>.md`、`RELEASE-vX.Y.Z.md`、`PM-YYYYMMDD-<slug>.md` 等统一命名契约。
-> 4. **公开门面派生导航视图**：仓库根 `ROADMAP.md` 与规划中的零构建静态宣传站 `docs/site/`（`PLAN-0011`）属于对 `RELEASE` + `PLAN` 的公开门面派生导航视图，并非第 8 类独立工程真源，权威审计台账始终以 `docs/plans/README.md` 为准。
+> 4. **公开门面派生导航视图**：仓库根 `ROADMAP.md` 与零构建静态宣传站 `docs/site/`（`PLAN-0011`）属于对 `RELEASE` + `PLAN` 的公开门面派生导航视图，并非第 8 类独立工程真源，权威审计台账始终以 `docs/plans/README.md` 为准。
 
 ---
 

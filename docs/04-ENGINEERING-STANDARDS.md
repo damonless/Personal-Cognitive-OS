@@ -191,7 +191,7 @@ S4 落地的零依赖脚本 `scripts/check-file-limits.mjs` 执行以下 4 项�
 2. **`typecheck`**：运行 `npm run typecheck`（`tsc -b` 严格类型校验）。
 3. **`test-matrix`**：在 Linux、Windows 与 macOS 上运行 Layer 1–3 全量 `node --test` 与 `palacekernel` 单包隔离冒烟测试，显式验证零跨根软链与 CRLF/LF 边界。
 4. **`benchmark-gate`**：运行 `benchmarks/` 10,000 篇 `SLA-1`~`SLA-7` 性能回归基线与 `EXT-003` 防过拟合双语召回准确率基准，超阈值即标红阻断。
-- **文档即测试与静态门户流水线（[`PLAN-0011`](plans/PLAN-0011-showcase-onboarding-and-governance-ratchet.md)）**：`tests/tooling/docs-claims.test.mjs` 文档即测试套件已在 Wave 1 接入 `test-matrix`；仅监听 `docs/site/**` 的路径隔离工作流 `.github/workflows/pages.yml` 已立项待实施（Target: `v1.6.0` Wave 4）。
+- **文档即测试与静态门户流水线（[`PLAN-0011`](plans/PLAN-0011-showcase-onboarding-and-governance-ratchet.md)）**：`tests/tooling/docs-claims.test.mjs` 文档即测试套件已在 Wave 1 接入 `test-matrix`；仅监听 `docs/site/**` 的路径隔离工作流 `.github/workflows/pages.yml` 已在 Wave 4 落地启用。
 
 ---
 

@@ -1,0 +1,274 @@
+import {
+  DEFAULT_PLACEHOLDER_PATHS,
+  MCP_CONFIG_HOSTS,
+  buildShowcaseHostConfig,
+} from './mcp-presets.js';
+import { I18N_MESSAGES } from './i18n-data.js';
+
+const THEME_KEY = 'pcos-theme';
+const LANG_KEY = 'pcos-lang';
+const COPY_RESET_MS = 1600;
+
+function detectInitialPlatform() {
+  const hint = ((navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || navigator.userAgent || '').toLowerCase();
+  if (hint.includes('win')) return 'win32';
+  if (hint.includes('mac') || hint.includes('darwin')) return 'darwin';
+  return 'linux';
+}
+
+function writeStorage(key, value) {
+  try { window.localStorage.setItem(key, value); } catch { /* ignore storage errors */ }
+}
+
+function resolveEffectiveTheme(mode) {
+  if (mode === 'dark' || mode === 'light') return mode;
+  const media = typeof window.matchMedia === 'function' ? window.matchMedia('(prefers-color-scheme: light)') : null;
+  return media && media.matches ? 'light' : 'dark';
+}
+
+function copyTextFallback(text) {
+  const area = document.createElement('textarea');
+  area.value = text;
+  area.className = 'sr-copy-buffer';
+  area.setAttribute('readonly', '');
+  document.body.appendChild(area);
+  area.select();
+  let ok = false;
+  try { ok = document.execCommand('copy'); } catch { ok = false; }
+  document.body.removeChild(area);
+  return ok;
+}
+
+async function copyText(text) {
+  if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+    try { await navigator.clipboard.writeText(text); return true; } catch { return copyTextFallback(text); }
+  }
+  return copyTextFallback(text);
+}
+
+const getDict = (lang) => I18N_MESSAGES[lang] || I18N_MESSAGES.en;
+
+function applyTranslations(lang) {
+  const dict = getDict(lang);
+  document.documentElement.dataset.lang = lang;
+  document.documentElement.lang = lang;
+  for (const el of document.querySelectorAll('[data-i18n]')) {
+    if (dict[el.dataset.i18n] !== undefined) el.textContent = dict[el.dataset.i18n];
+  }
+  for (const el of document.querySelectorAll('[data-i18n-aria]')) {
+    if (dict[el.dataset.i18nAria] !== undefined) el.setAttribute('aria-label', dict[el.dataset.i18nAria]);
+  }
+  for (const el of document.querySelectorAll('[data-i18n-title]')) {
+    if (dict[el.dataset.i18nTitle] !== undefined) el.setAttribute('title', dict[el.dataset.i18nTitle]);
+  }
+}
+
+function setToggleState(selector, attr, activeValue, isTab) {
+  for (const btn of document.querySelectorAll(selector)) {
+    const active = btn.dataset[attr] === activeValue;
+    btn.setAttribute(isTab ? 'aria-selected' : 'aria-pressed', active ? 'true' : 'false');
+    if (isTab) btn.setAttribute('tabindex', active ? '0' : '-1');
+  }
+}
+
+function updateCopyLabel(btn, copied, dict) {
+  btn.dataset.copied = copied ? 'true' : 'false';
+  const label = btn.querySelector('.copy-label');
+  if (label) label.textContent = copied ? dict.copiedLabel : dict.copyLabel;
+}
+
+function setCopyTarget(btn, value, enabled) {
+  btn.dataset.copyValue = value;
+  btn.disabled = !enabled;
+}
+
+function renderDeeplink(refs, result, dict) {
+  const supported = refs.state.host === 'cursor' || refs.state.host === 'vscode';
+  refs.deeplinkBtn.hidden = !supported;
+  if (!supported) {
+    refs.deeplinkBtn.setAttribute('href', '#palace-path-input');
+    refs.deeplinkBtn.setAttribute('aria-disabled', 'true');
+    refs.deeplinkNote.hidden = true;
+    return;
+  }
+  refs.deeplinkLabel.textContent = refs.state.host === 'cursor' ? dict.deeplinkCursor : dict.deeplinkVscode;
+  const ready = result.ok && !result.is_placeholder && Boolean(result.data.deeplink);
+  refs.deeplinkBtn.setAttribute('href', ready ? result.data.deeplink : '#palace-path-input');
+  refs.deeplinkBtn.setAttribute('aria-disabled', ready ? 'false' : 'true');
+  refs.deeplinkNote.hidden = ready;
+}
+
+function renderErrorState(refs, result, dict) {
+  refs.status.dataset.state = 'error';
+  refs.status.textContent = dict[result.messageKey] || result.message;
+  refs.pathInput.setAttribute('aria-invalid', 'true');
+  refs.configHint.textContent = '—';
+  refs.configFormat.textContent = '—';
+  refs.configOutput.textContent = dict.invalidConfigNotice;
+  refs.hostCliWrap.hidden = true;
+  refs.hostCliCode.textContent = '';
+  refs.localCliCode.textContent = '';
+  refs.hookCliCode.textContent = '';
+  setCopyTarget(refs.copyConfigBtn, '', false);
+  setCopyTarget(refs.copyHostCliBtn, '', false);
+  setCopyTarget(refs.copyLocalCliBtn, '', false);
+  setCopyTarget(refs.copyHookCliBtn, '', false);
+  renderDeeplink(refs, result, dict);
+}
+
+function renderSuccessState(refs, result, dict) {
+  const data = result.data;
+  const hasHostCli = Boolean(data.cli_command);
+  refs.pathInput.setAttribute('aria-invalid', 'false');
+  refs.status.dataset.state = result.is_placeholder ? 'placeholder' : 'valid';
+  refs.status.textContent = result.is_placeholder ? dict.statusPlaceholder : dict.statusValid;
+  refs.configHint.textContent = data.config_path_hint;
+  refs.configFormat.textContent = data.config_format.toUpperCase();
+  refs.configOutput.textContent = data.config_text;
+  refs.hostCliWrap.hidden = !hasHostCli;
+  refs.hostCliCode.textContent = data.cli_command || '';
+  refs.localCliCode.textContent = result.local_generator_cli;
+  refs.hookCliCode.textContent = data.hook.cli_command;
+  setCopyTarget(refs.copyConfigBtn, data.config_text, true);
+  setCopyTarget(refs.copyHostCliBtn, data.cli_command || '', hasHostCli);
+  setCopyTarget(refs.copyLocalCliBtn, result.local_generator_cli, true);
+  setCopyTarget(refs.copyHookCliBtn, data.hook.cli_command, true);
+  renderDeeplink(refs, result, dict);
+}
+
+function renderSwitcher(refs) {
+  const dict = getDict(refs.state.lang);
+  refs.pathInput.placeholder = refs.state.platform === 'win32' ? dict.pathPlaceholderWin : dict.pathPlaceholderPosix;
+  setToggleState('.os-btn', 'os', refs.state.platform, false);
+  setToggleState('.host-tab', 'host', refs.state.host, true);
+  const result = buildShowcaseHostConfig({
+    host: refs.state.host, platform: refs.state.platform,
+    rawInput: refs.pathInput.value, allowEmptyPlaceholder: true,
+  });
+  if (!result.ok) renderErrorState(refs, result, dict);
+  else renderSuccessState(refs, result, dict);
+}
+
+function wireCopyButton(btn, refs, timers) {
+  btn.addEventListener('click', async () => {
+    const value = btn.dataset.copyValue || '';
+    if (!value || btn.disabled || !(await copyText(value))) return;
+    updateCopyLabel(btn, true, getDict(refs.state.lang));
+    const prev = timers.get(btn);
+    if (prev) window.clearTimeout(prev);
+    timers.set(btn, window.setTimeout(() => updateCopyLabel(btn, false, getDict(refs.state.lang)), COPY_RESET_MS));
+  });
+}
+
+function wireHostControls(refs) {
+  for (const btn of document.querySelectorAll('.os-btn')) {
+    btn.addEventListener('click', () => {
+      const os = btn.dataset.os;
+      if (os !== 'win32' && os !== 'darwin' && os !== 'linux') return;
+      refs.state.platform = os;
+      renderSwitcher(refs);
+    });
+  }
+  for (const btn of document.querySelectorAll('.host-tab')) {
+    btn.addEventListener('click', () => {
+      refs.state.host = btn.dataset.host || 'cursor';
+      renderSwitcher(refs);
+    });
+  }
+  const tablist = document.getElementById('host-tablist');
+  if (!tablist) return;
+  tablist.addEventListener('keydown', (event) => {
+    const idx = MCP_CONFIG_HOSTS.indexOf(refs.state.host);
+    const map = { ArrowRight: (idx + 1) % 8, ArrowLeft: (idx + 7) % 8, Home: 0, End: 7 };
+    if (map[event.key] === undefined) return;
+    event.preventDefault();
+    refs.state.host = MCP_CONFIG_HOSTS[map[event.key]];
+    renderSwitcher(refs);
+    const nextBtn = tablist.querySelector(`[data-host="${refs.state.host}"]`);
+    if (nextBtn) nextBtn.focus();
+  });
+}
+
+function wireHeaderControls(refs) {
+  for (const btn of document.querySelectorAll('.theme-btn')) {
+    btn.addEventListener('click', () => {
+      const mode = btn.dataset.themeChoice;
+      if (mode !== 'system' && mode !== 'dark' && mode !== 'light') return;
+      refs.state.themeMode = mode;
+      document.documentElement.dataset.themeMode = mode;
+      document.documentElement.dataset.theme = resolveEffectiveTheme(mode);
+      writeStorage(THEME_KEY, mode);
+      setToggleState('.theme-btn', 'themeChoice', mode, false);
+    });
+  }
+  for (const btn of document.querySelectorAll('.lang-btn')) {
+    btn.addEventListener('click', () => {
+      const lang = btn.dataset.langChoice;
+      if (lang !== 'en' && lang !== 'zh-CN') return;
+      refs.state.lang = lang;
+      writeStorage(LANG_KEY, lang);
+      applyTranslations(lang);
+      setToggleState('.lang-btn', 'langChoice', lang, false);
+      renderSwitcher(refs);
+    });
+  }
+}
+
+function wirePathAndActions(refs, timers) {
+  refs.pathInput.addEventListener('input', () => renderSwitcher(refs));
+  refs.fillBtn.addEventListener('click', () => {
+    refs.pathInput.value = DEFAULT_PLACEHOLDER_PATHS[refs.state.platform];
+    refs.pathInput.focus();
+    renderSwitcher(refs);
+  });
+  refs.clearBtn.addEventListener('click', () => {
+    refs.pathInput.value = '';
+    refs.pathInput.focus();
+    renderSwitcher(refs);
+  });
+  refs.deeplinkBtn.addEventListener('click', (event) => {
+    if (refs.deeplinkBtn.getAttribute('aria-disabled') === 'true') {
+      event.preventDefault();
+      refs.pathInput.focus();
+    }
+  });
+  for (const btn of [refs.copyConfigBtn, refs.copyHostCliBtn, refs.copyLocalCliBtn, refs.copyHookCliBtn]) {
+    wireCopyButton(btn, refs, timers);
+  }
+}
+
+function collectRefs() {
+  const root = document.documentElement;
+  const byId = (id) => document.getElementById(id);
+  return {
+    state: {
+      themeMode: root.dataset.themeMode || 'system',
+      lang: root.dataset.lang === 'zh-CN' ? 'zh-CN' : 'en',
+      platform: detectInitialPlatform(),
+      host: 'cursor',
+    },
+    pathInput: byId('palace-path-input'), fillBtn: byId('fill-placeholder-btn'),
+    clearBtn: byId('clear-path-btn'), status: byId('path-status'),
+    configHint: byId('config-path-hint'), configFormat: byId('config-format-badge'),
+    configOutput: byId('config-output'), copyConfigBtn: byId('copy-config-btn'),
+    hostCliWrap: byId('host-cli-wrap'), hostCliCode: byId('host-cli-code'),
+    copyHostCliBtn: byId('copy-host-cli-btn'), localCliCode: byId('local-cli-code'),
+    copyLocalCliBtn: byId('copy-local-cli-btn'), hookCliCode: byId('hook-cli-code'),
+    copyHookCliBtn: byId('copy-hook-cli-btn'), deeplinkBtn: byId('deeplink-btn'),
+    deeplinkLabel: byId('deeplink-label'), deeplinkNote: byId('deeplink-note'),
+  };
+}
+
+function boot() {
+  const refs = collectRefs();
+  const timers = new WeakMap();
+  applyTranslations(refs.state.lang);
+  setToggleState('.theme-btn', 'themeChoice', refs.state.themeMode, false);
+  setToggleState('.lang-btn', 'langChoice', refs.state.lang, false);
+  wireHeaderControls(refs);
+  wireHostControls(refs);
+  wirePathAndActions(refs, timers);
+  renderSwitcher(refs);
+}
+
+boot();

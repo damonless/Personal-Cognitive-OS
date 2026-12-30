@@ -91,7 +91,7 @@ editable: human-owned
 | **AC-23** | Ring 1 套件与客户查询 | `software-engineering`、`research-learning`、`embedded-power-firmware`（含 `kb_lookup_customer`）及 `deliverable-qa` E2E 通过 | `S15`–`S16` | Layer 2–3 |
 | **AC-24** | 多宿主与 `gdrive://` 联邦 | Claude/Codex/Cursor/Windsurf（≤6,000 字符）E2E 通过；个人 `gdrive://` 二级联邦只读 L1 返回、零污染 `palace.db` | `S17` | Layer 2–3 |
 
-### 2.7 `v1.6.0` 零摩擦接入、主动召回、文档即测试与静态门户验收矩阵（AC-25 ~ AC-28 · Target `PLAN-0011`，已立项待实施）
+### 2.7 `v1.6.0` 零摩擦接入、主动召回、文档即测试与静态门户验收矩阵（AC-25 ~ AC-28 · Target `PLAN-0011`，Wave 1–4 已落地验证）
 
 | AC 编号 | 验收项 | 量化断言与硬阈值 | 目标阶段 | 测试层 |
 | :--- | :--- | :--- | :---: | :---: |

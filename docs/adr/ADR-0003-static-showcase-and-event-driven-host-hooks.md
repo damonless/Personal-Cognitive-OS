@@ -2,7 +2,7 @@
 id: pcos-adr-0003-static-showcase-and-event-driven-host-hooks
 type: adr
 title: ADR-0003：确立零构建静态宣传门户隔离、四事件无守护钩子与本机生态档位契约
-status: draft
+status: active
 updated: 2026-12-30
 summary: 界定 Q10-A 零构建静态门户与微内核物理隔离，扩展无守护四事件宿主钩子（报错只读召回与命令防呆）及 local.yaml 档位契约。
 tags:
@@ -23,7 +23,7 @@ supersedes: []
 
 # ADR-0003：确立零构建静态宣传门户隔离、四事件无守护钩子与本机生态档位契约
 
-- **状态**：`draft`（立项设计冻结，随 [`PLAN-0011`](../plans/PLAN-0011-showcase-onboarding-and-governance-ratchet.md) 落地后切换为 `active`）
+- **状态**：`active`（随 [`PLAN-0011`](../plans/PLAN-0011-showcase-onboarding-and-governance-ratchet.md) Wave 1–4 全量落地生效）
 - **日期**：2026-12-30
 - **目标版本**：`v1.6.0`
 - **Commit 关联 Key**：`[showcase-zero-kernel-and-tarball-coupling]`, `[hook-failure-recall-readonly-zero-dag]`, `[local-install-profile-and-issue-scrub]`

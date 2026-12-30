@@ -6,4 +6,4 @@
   2. **Typecheck**：`npm run typecheck` 严格模式零报错。
   3. **Test Matrix（Ubuntu + Windows + macOS）**：在三大操作系统运行 `node --test` 全量单元测试、跨包集成测试、E2E 测试与单包冒烟测试。
   4. **Benchmark & Recall Gate**：运行 10,000 篇文档 `SLA-1`~`SLA-7` 性能压测与 `EXT-003` 防过拟合双语召回准确率基准。
-- **已立项待实施工作流（Target: `v1.6.0` · [`PLAN-0011`](../../docs/plans/PLAN-0011-showcase-onboarding-and-governance-ratchet.md)）**：新增路径隔离的 `pages.yml`（仅监听 `docs/site/**` 与 `workflow_dispatch`），通过 `actions/upload-pages-artifact` + `actions/deploy-pages` 独立部署零构建静态宣传门户。
+- **独立静态门户部署工作流（已随 `pages.yml` 启用 · [`PLAN-0011`](../../docs/plans/PLAN-0011-showcase-onboarding-and-governance-ratchet.md)）**：新增路径隔离的 `pages.yml`（仅监听 `docs/site/**` 与 `workflow_dispatch`），通过 `actions/upload-pages-artifact` + `actions/deploy-pages` 独立部署零构建静态宣传门户。

@@ -1,0 +1,315 @@
+<!doctype html>
+<html lang="en" data-theme-mode="system">
+<head>
+  <meta charset="utf-8" />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; connect-src 'none'; font-src 'none'; object-src 'none'; media-src 'none'; worker-src 'none'; child-src 'none'"
+  />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="description" content="PalaceKernel: local-first plain-Markdown cognitive microkernel with zero runtime dependencies and 7-host MCP setup." />
+  <title>PalaceKernel — Local-First Cognitive Microkernel</title>
+  <link rel="icon" type="image/svg+xml" href="./assets/mark.svg" />
+  <script src="./theme-init.js"></script>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand-link" href="#hero">
+        <img class="brand-mark" src="./assets/mark.svg" alt="" width="24" height="24" />
+        <span data-i18n="brandName">PalaceKernel</span>
+      </a>
+      <nav class="site-nav-links" aria-label="Primary">
+        <a href="#switcher" data-i18n="navSwitcher">7-Host Setup</a>
+        <a href="#architecture" data-i18n="navArchitecture">Architecture</a>
+        <a href="#cli-faq" data-i18n="navFaq">CLI &amp; FAQ</a>
+      </nav>
+      <div class="header-controls">
+        <div class="segmented" role="group" data-i18n-aria="themeGroupAria" aria-label="Color theme">
+          <button type="button" class="seg-btn theme-btn" data-theme-choice="system" aria-pressed="true" data-i18n-aria="themeSystem" data-i18n-title="themeSystem" aria-label="System" title="System">
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><rect x="2" y="2.5" width="12" height="8.5" rx="1.2" /><path d="M5.5 13.5h5M8 11v2.5" /></svg>
+            <span class="seg-label" data-i18n="themeSystem">System</span>
+          </button>
+          <button type="button" class="seg-btn theme-btn" data-theme-choice="dark" aria-pressed="false" data-i18n-aria="themeDark" data-i18n-title="themeDark" aria-label="Dark" title="Dark">
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M13 9.8A5.5 5.5 0 0 1 6.2 3a5.5 5.5 0 1 0 6.8 6.8Z" /></svg>
+            <span class="seg-label" data-i18n="themeDark">Dark</span>
+          </button>
+          <button type="button" class="seg-btn theme-btn" data-theme-choice="light" aria-pressed="false" data-i18n-aria="themeLight" data-i18n-title="themeLight" aria-label="Light" title="Light">
+            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><circle cx="8" cy="8" r="3" /><path d="M8 1.5v1.6M8 12.9v1.6M1.5 8h1.6M12.9 8h1.6M3.4 3.4l1.1 1.1M11.5 11.5l1.1 1.1M12.6 3.4l-1.1 1.1M4.5 11.5l-1.1 1.1" /></svg>
+            <span class="seg-label" data-i18n="themeLight">Light</span>
+          </button>
+        </div>
+        <div class="segmented" role="group" data-i18n-aria="langGroupAria" aria-label="Display language">
+          <button type="button" class="seg-btn lang-btn" data-lang-choice="en" aria-pressed="true">EN</button>
+          <button type="button" class="seg-btn lang-btn" data-lang-choice="zh-CN" aria-pressed="false">中文</button>
+        </div>
+        <a class="icon-link" href="https://github.com/damonless/Personal-Cognitive-OS" target="_blank" rel="noopener noreferrer" aria-label="GitHub">
+          <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38v-1.35c-2.22.48-2.69-1.07-2.69-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.8.06 1.23.83 1.23.83.71 1.22 1.87.87 2.33.66.07-.52.28-.87.5-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.22 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.28.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 8 0Z" /></svg>
+          <span class="github-label" data-i18n="githubLabel">GitHub</span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section id="hero" class="hero">
+      <div class="container">
+        <div class="hero-grid">
+          <div class="hero-copy">
+            <span class="eyebrow" data-i18n="eyebrow">v1.5.0+ · Local-First Cognitive Microkernel · MIT</span>
+            <h1 data-i18n="heroTitle">Plain-Markdown memory with deterministic verification.</h1>
+            <p class="hero-lead" data-i18n="heroLead">Zero-dependency Node 22.5+ microkernel that mounts local Markdown palaces into 7 AI coding hosts via 5 Meta-MCP tools and 4-event hooks.</p>
+            <div class="cta-row">
+              <a class="btn btn-primary" href="#switcher" data-i18n="ctaPrimary">60s 7-Host Setup</a>
+              <a class="btn" href="#cli-faq" data-i18n="ctaSecondary">CLI &amp; FAQ</a>
+              <a class="btn" href="https://github.com/damonless/Personal-Cognitive-OS" target="_blank" rel="noopener noreferrer" data-i18n="ctaGithub">View on GitHub</a>
+            </div>
+            <div class="kpi-grid">
+              <div class="kpi-card">
+                <div class="kpi-value" data-i18n="kpi1Value">2.19 ms</div>
+                <div class="kpi-label" data-i18n="kpi1Label">10k-doc L1 FTS5 P95</div>
+              </div>
+              <div class="kpi-card">
+                <div class="kpi-value" data-i18n="kpi2Value">649t</div>
+                <div class="kpi-label" data-i18n="kpi2Label">Cold-start Meta-MCP</div>
+              </div>
+              <div class="kpi-card">
+                <div class="kpi-value" data-i18n="kpi3Value">0 deps</div>
+                <div class="kpi-label" data-i18n="kpi3Label">Node &gt;= 22.5 runtime</div>
+              </div>
+            </div>
+          </div>
+          <div class="hero-visual">
+            <svg class="flow-svg" viewBox="0 0 520 380" role="img" aria-label="PalaceKernel microkernel signal flow diagram">
+              <text x="20" y="26" class="flow-meta" data-i18n="flowHeader">MICROKERNEL SIGNAL FLOW</text>
+              <rect x="348" y="10" width="152" height="22" rx="11" class="flow-chip" />
+              <text x="424" y="25" text-anchor="middle" class="flow-accent-text" data-i18n="flowBadge">node:sqlite · local only</text>
+
+              <line x1="260" y1="106" x2="260" y2="128" class="flow-line" />
+              <line x1="260" y1="106" x2="260" y2="128" class="flow-pulse" />
+              <line x1="260" y1="194" x2="260" y2="216" class="flow-line" />
+              <line x1="260" y1="194" x2="260" y2="216" class="flow-pulse" />
+              <line x1="260" y1="282" x2="260" y2="304" class="flow-line" />
+              <line x1="260" y1="282" x2="260" y2="304" class="flow-pulse" />
+
+              <rect x="20" y="42" width="480" height="64" rx="10" class="flow-panel" />
+              <circle cx="48" cy="74" r="10" class="flow-node" />
+              <circle cx="48" cy="74" r="4" class="flow-node-ring" />
+              <text x="72" y="70" class="flow-title" data-i18n="flow1Title">Markdown Palace (Ring 0-3)</text>
+              <text x="72" y="88" class="flow-sub" data-i18n="flow1Sub">SSOT on disk · YAML + frontmatter</text>
+              <text x="480" y="78" text-anchor="end" class="flow-accent-text">01</text>
+
+              <rect x="20" y="130" width="480" height="64" rx="10" class="flow-panel" />
+              <circle cx="48" cy="162" r="10" class="flow-node" />
+              <circle cx="48" cy="162" r="4" class="flow-node-ring" />
+              <text x="72" y="158" class="flow-title" data-i18n="flow2Title">Dual-FTS5 + AST Verify</text>
+              <text x="72" y="176" class="flow-sub" data-i18n="flow2Sub">SHA-256 freshness · line drift checks</text>
+              <text x="480" y="166" text-anchor="end" class="flow-accent-text">02</text>
+
+              <rect x="20" y="218" width="480" height="64" rx="10" class="flow-panel" />
+              <circle cx="48" cy="250" r="10" class="flow-node" />
+              <circle cx="48" cy="250" r="4" class="flow-node-ring" />
+              <text x="72" y="246" class="flow-title" data-i18n="flow3Title">5-Tool Meta-MCP &amp; 4-Event Hooks</text>
+              <text x="72" y="264" class="flow-sub" data-i18n="flow3Sub">&lt;= 50 ms failure recall · zero daemon</text>
+              <text x="480" y="254" text-anchor="end" class="flow-accent-text">03</text>
+
+              <rect x="20" y="306" width="480" height="64" rx="10" class="flow-panel" />
+              <circle cx="48" cy="338" r="10" class="flow-node" />
+              <circle cx="48" cy="338" r="4" class="flow-node-ring" />
+              <text x="72" y="334" class="flow-title" data-i18n="flow4Title">8-Stage Gatekeeper &amp; &lt; 1s Undo</text>
+              <text x="72" y="352" class="flow-sub" data-i18n="flow4Sub">palace.db | telemetry.db physical split</text>
+              <text x="480" y="342" text-anchor="end" class="flow-accent-text">04</text>
+            </svg>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="switcher" class="section">
+      <div class="container">
+        <div class="section-head">
+          <div class="section-kicker" data-i18n="switcherEyebrow">INTERACTIVE GENERATOR</div>
+          <h2 data-i18n="switcherTitle">One-click MCP config &amp; deeplinks</h2>
+          <p class="section-desc" data-i18n="switcherDesc">Generate exact host configs for 7 AI coding hosts plus a generic stdio template. Every rule runs locally in your browser with zero network requests.</p>
+        </div>
+
+        <div class="switcher-card">
+          <div class="os-row" role="group" data-i18n-aria="osGroupAria" aria-label="Target operating system">
+            <button type="button" class="os-btn" data-os="win32" aria-pressed="false" data-i18n="osWin">Windows (cmd /c npx)</button>
+            <button type="button" class="os-btn" data-os="darwin" aria-pressed="false" data-i18n="osMac">macOS (npx)</button>
+            <button type="button" class="os-btn" data-os="linux" aria-pressed="false" data-i18n="osLinux">Linux (npx)</button>
+          </div>
+
+          <div class="path-group">
+            <label class="field-label" for="palace-path-input" data-i18n="pathLabel">Absolute palace directory</label>
+            <div class="path-row">
+              <input id="palace-path-input" class="path-input" type="text" autocomplete="off" spellcheck="false" placeholder="e.g. D:\palaces\my-palace" />
+              <div class="path-actions">
+                <button type="button" id="fill-placeholder-btn" class="path-btn" data-i18n="btnSample">Use placeholder</button>
+                <button type="button" id="clear-path-btn" class="path-btn" data-i18n="btnClear">Clear</button>
+              </div>
+            </div>
+            <div id="path-status" class="status-banner" data-state="placeholder" role="status" aria-live="polite">Preview uses a safe placeholder path.</div>
+          </div>
+
+          <div id="host-tablist" class="host-tabs" role="tablist" data-i18n-aria="hostGroupAria" aria-label="AI coding host">
+            <button type="button" class="host-tab" role="tab" data-host="cursor" aria-selected="true" tabindex="0" data-i18n="hostCursor">Cursor</button>
+            <button type="button" class="host-tab" role="tab" data-host="vscode" aria-selected="false" tabindex="-1" data-i18n="hostVscode">VS Code</button>
+            <button type="button" class="host-tab" role="tab" data-host="claude-code" aria-selected="false" tabindex="-1" data-i18n="hostClaudeCode">Claude Code</button>
+            <button type="button" class="host-tab" role="tab" data-host="claude-desktop" aria-selected="false" tabindex="-1" data-i18n="hostClaudeDesktop">Claude Desktop</button>
+            <button type="button" class="host-tab" role="tab" data-host="codex" aria-selected="false" tabindex="-1" data-i18n="hostCodex">Codex</button>
+            <button type="button" class="host-tab" role="tab" data-host="windsurf" aria-selected="false" tabindex="-1" data-i18n="hostWindsurf">Windsurf</button>
+            <button type="button" class="host-tab" role="tab" data-host="antigravity" aria-selected="false" tabindex="-1" data-i18n="hostAntigravity">Antigravity</button>
+            <button type="button" class="host-tab" role="tab" data-host="generic" aria-selected="false" tabindex="-1" data-i18n="hostGeneric">Generic</button>
+          </div>
+
+          <div class="output-panel">
+            <div class="panel-head">
+              <div class="panel-meta">
+                <span class="meta-key" data-i18n="configFileLabel">Config path</span>
+                <code id="config-path-hint" class="config-path-hint">.cursor/mcp.json</code>
+                <span id="config-format-badge" class="format-badge">JSON</span>
+              </div>
+              <button type="button" id="copy-config-btn" class="copy-btn" data-copied="false">
+                <svg class="icon-copy" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><rect x="5" y="5" width="8.5" height="8.5" rx="1.4" /><path d="M11 5V3.5A1.5 1.5 0 0 0 9.5 2h-6A1.5 1.5 0 0 0 2 3.5v6A1.5 1.5 0 0 0 3.5 11H5" /></svg>
+                <svg class="icon-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 8.5 6.5 12 13 4.5" /></svg>
+                <span class="copy-label" data-i18n="copyLabel">Copy</span>
+              </button>
+            </div>
+            <pre class="code-pre"><code id="config-output"></code></pre>
+          </div>
+
+          <div class="deeplink-row">
+            <a id="deeplink-btn" class="btn btn-primary" href="#palace-path-input" aria-disabled="true">
+              <span id="deeplink-label" data-i18n="deeplinkCursor">Open in Cursor</span>
+            </a>
+            <span id="deeplink-note" class="deeplink-note" data-i18n="deeplinkGuardedNote">Enter a real absolute path above to unlock the IDE deeplink.</span>
+          </div>
+
+          <div id="host-cli-wrap" class="output-panel" hidden>
+            <div class="panel-head">
+              <span class="meta-key" data-i18n="hostCliLabel">Host native CLI command</span>
+              <button type="button" id="copy-host-cli-btn" class="copy-btn" data-copied="false">
+                <svg class="icon-copy" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><rect x="5" y="5" width="8.5" height="8.5" rx="1.4" /><path d="M11 5V3.5A1.5 1.5 0 0 0 9.5 2h-6A1.5 1.5 0 0 0 2 3.5v6A1.5 1.5 0 0 0 3.5 11H5" /></svg>
+                <svg class="icon-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 8.5 6.5 12 13 4.5" /></svg>
+                <span class="copy-label" data-i18n="copyLabel">Copy</span>
+              </button>
+            </div>
+            <pre class="code-pre"><code id="host-cli-code" class="cli-code"></code></pre>
+          </div>
+
+          <div class="output-panel">
+            <div class="panel-head">
+              <span class="meta-key" data-i18n="localCliLabel">Generate locally via CLI</span>
+              <button type="button" id="copy-local-cli-btn" class="copy-btn" data-copied="false">
+                <svg class="icon-copy" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><rect x="5" y="5" width="8.5" height="8.5" rx="1.4" /><path d="M11 5V3.5A1.5 1.5 0 0 0 9.5 2h-6A1.5 1.5 0 0 0 2 3.5v6A1.5 1.5 0 0 0 3.5 11H5" /></svg>
+                <svg class="icon-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 8.5 6.5 12 13 4.5" /></svg>
+                <span class="copy-label" data-i18n="copyLabel">Copy</span>
+              </button>
+            </div>
+            <pre class="code-pre"><code id="local-cli-code" class="cli-code"></code></pre>
+          </div>
+
+          <details id="hook-details" class="disclosure">
+            <summary data-i18n="hookSummary">Optional: 4-event zero-daemon hook command</summary>
+            <div class="disclosure-body">
+              <p data-i18n="hookDesc">Wire PreInvocation, Stop, PreToolUse, and PostToolUseFailure for &lt;= 50 ms failure recall without a background daemon.</p>
+              <div class="output-panel">
+                <div class="panel-head">
+                  <span class="meta-key">PreInvocation · Stop · PreToolUse · PostToolUseFailure</span>
+                  <button type="button" id="copy-hook-cli-btn" class="copy-btn" data-copied="false">
+                    <svg class="icon-copy" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><rect x="5" y="5" width="8.5" height="8.5" rx="1.4" /><path d="M11 5V3.5A1.5 1.5 0 0 0 9.5 2h-6A1.5 1.5 0 0 0 2 3.5v6A1.5 1.5 0 0 0 3.5 11H5" /></svg>
+                    <svg class="icon-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 8.5 6.5 12 13 4.5" /></svg>
+                    <span class="copy-label" data-i18n="copyLabel">Copy</span>
+                  </button>
+                </div>
+                <pre class="code-pre"><code id="hook-cli-code" class="cli-code"></code></pre>
+              </div>
+            </div>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <section id="architecture" class="section">
+      <div class="container">
+        <div class="section-head">
+          <div class="section-kicker" data-i18n="archEyebrow">DETERMINISTIC GUARANTEES</div>
+          <h2 data-i18n="archTitle">Four-layer architecture, zero lock-in</h2>
+          <p class="section-desc" data-i18n="archDesc">Strict separation keeps your notes readable in plain text while optional tooling stays completely outside the core tarball.</p>
+        </div>
+        <div class="arch-grid">
+          <article class="arch-card">
+            <div class="arch-tag" data-i18n="arch1Tag">LAYER A · CORE</div>
+            <h3 data-i18n="arch1Title">AST Drift Immunity</h3>
+            <p data-i18n="arch1Body">Every verified memory card carries SHA-256 and code anchor metadata. Inspecting stale references surfaces drift immediately before bad context reaches your model.</p>
+          </article>
+          <article class="arch-card">
+            <div class="arch-tag" data-i18n="arch2Tag">LAYER A · CORE</div>
+            <h3 data-i18n="arch2Title">8-Stage Gatekeeper &amp; Split DBs</h3>
+            <p data-i18n="arch2Body">Proposals pass schema, safety, and optimistic-lock checks before touching Markdown. Rebuildable palace.db never mixes with telemetry.db audit logs.</p>
+          </article>
+          <article class="arch-card">
+            <div class="arch-tag" data-i18n="arch3Tag">LAYER A · CORE</div>
+            <h3 data-i18n="arch3Title">4-Event Zero-Daemon Hooks</h3>
+            <p data-i18n="arch3Body">Hooks fire on PreInvocation, Stop, PreToolUse, and PostToolUseFailure to inject relevant memory and recall prior tool failures in &lt;= 50 ms.</p>
+          </article>
+          <article class="arch-card">
+            <div class="arch-tag" data-i18n="arch4Tag">OPTIONAL LAYERS B &amp; C</div>
+            <h3 data-i18n="arch4Title">Modular Ecosystem Boundaries</h3>
+            <p data-i18n="arch4Body">Optional Layer B (integrations/obsidian/) ships pure vault presets. Optional Layer C (integrations/cataloging-workbench/) isolates media tooling outside core npm packages.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section id="cli-faq" class="section">
+      <div class="container">
+        <div class="section-head">
+          <div class="section-kicker" data-i18n="faqEyebrow">CLI &amp; FAQ</div>
+          <h2 data-i18n="faqTitle">Operations, safety, and common questions</h2>
+        </div>
+        <div class="faq-list">
+          <details class="disclosure">
+            <summary data-i18n="faq1Q">Initialize a new palace with optional profiles</summary>
+            <div class="disclosure-body"><p data-i18n="faq1A">Run pcos init --profile core for a minimal Markdown palace, or pick obsidian / full to add optional workspace scaffolding without touching the core runtime.</p></div>
+          </details>
+          <details class="disclosure">
+            <summary data-i18n="faq2Q">Generate host configs and deeplinks offline</summary>
+            <div class="disclosure-body"><p data-i18n="faq2A">Use npx -y palacekernel mcp-config --host cursor --palace ./my-palace to resolve relative paths locally, or append --deeplink for Cursor and VS Code one-click URIs.</p></div>
+          </details>
+          <details class="disclosure">
+            <summary data-i18n="faq3Q">Diagnostics, issue reports, and safe unmount</summary>
+            <div class="disclosure-body"><p data-i18n="faq3A">Run pcos doctor --issue-report to collect desensitized health checks before filing a bug. Remove host bindings cleanly with pcos unmount --purge without deleting notes.</p></div>
+          </details>
+          <details class="disclosure">
+            <summary data-i18n="faq4Q">Curate knowledge and roll back preferences in &lt; 1s</summary>
+            <div class="disclosure-body"><p data-i18n="faq4A">Promote verified findings through pcos curate (or the pcos_curate Meta-MCP tool) with expected_sha256 locking. Undo any preference edit with pcos undo-pref.</p></div>
+          </details>
+          <details class="disclosure">
+            <summary data-i18n="faq5Q">Why does this portal refuse relative paths?</summary>
+            <div class="disclosure-body"><p data-i18n="faq5A">Browsers cannot read your terminal cwd. Rejecting relative paths prevents silent misconfiguration across Windows, macOS, and Linux. Run the local CLI command if you want cwd expansion.</p></div>
+          </details>
+          <details class="disclosure">
+            <summary data-i18n="faq6Q">Does this site send telemetry or load external assets?</summary>
+            <div class="disclosure-body"><p data-i18n="faq6A">No. Strict inline CSP blocks connect, font, object, and media requests. All config generation, validation, and theme persistence run offline inside your browser.</p></div>
+          </details>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span data-i18n="footerNote">PalaceKernel · MIT License · Zero-build static portal (0 external requests)</span>
+      <div class="footer-links">
+        <a href="https://github.com/damonless/Personal-Cognitive-OS/blob/main/docs/INSTALL.md" target="_blank" rel="noopener noreferrer" data-i18n="footerDocs">Install Guide</a>
+        <a href="https://github.com/damonless/Personal-Cognitive-OS" target="_blank" rel="noopener noreferrer" data-i18n="footerRepo">Source Repository</a>
+      </div>
+    </div>
+  </footer>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

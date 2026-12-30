@@ -3,7 +3,7 @@ id: pcos-install
 type: reference
 title: Installation & Four-Layer Ecosystem Setup
 status: active
-updated: 2026-12-28
+updated: 2026-12-30
 summary: Extended installation guide covering offline tarball bundling, from-source build, direct MCP JSON configuration, Obsidian Workbench presets, Python Cataloging Workbench, and Layer A/B/C dependency boundaries.
 tags:
   - install
@@ -71,6 +71,33 @@ uv run pcos-catalog catalog <file> --assets ../../../my-assets --palace ../../..
 ```
 
 > **Windows PowerShell Note**: Invoke `node ...` or `npm.cmd ...` directly to avoid `ExecutionPolicy` blocks on `npm.ps1`.
+
+---
+
+## One-Click Multi-Host MCP Setup & Issue Diagnostics
+
+Use the interactive [Showcase Portal](https://damonless.github.io/Personal-Cognitive-OS/) or run `mcp-config` locally to generate OS-safe JSON / Codex TOML snippets, single-line CLI commands, and native IDE deeplinks without hand-editing backslash escapes:
+
+```bash
+# 1. Generate OS-safe MCP config (handles spaces & Windows cmd /c npx)
+npx -y palacekernel mcp-config --host <cursor|vscode|claude-code|claude-desktop|codex|windsurf|antigravity|generic> --palace ./my-palace
+
+# 2. Emit native 1-click IDE deeplink (Cursor Base64 or VS Code URL-encoded schema)
+npx -y palacekernel mcp-config --host cursor --palace ./my-palace --deeplink
+npx -y palacekernel mcp-config --host vscode --palace ./my-palace --deeplink
+
+# 3. From-source mode (points directly to packages/mcp-server/dist/cli-entry.js)
+node packages/cli/dist/bin.js mcp-config --host cursor --mode source --palace ../my-palace
+
+# 4. Persist machine-local ecosystem profile in .pcos/local.yaml (core | obsidian | full)
+npx -y palacekernel init --dir ./my-palace --profile core
+
+# 5. Redacted zero-leak diagnostics ready to paste into a GitHub Issue
+npx -y palacekernel doctor --palace ./my-palace --issue-report
+```
+
+- `install_profile` is stored strictly in git-ignored `.pcos/local.yaml` (`core` by default) so `palace.yaml` stays portable across machines and `doctor --issue-report` suppresses warnings for uninstalled optional Layer B/C toolchains.
+- `doctor --issue-report` reuses `@pcos/gatekeeper` secret/PII scrubbing rules and strips machine-local paths, homedir, username, hostname, and `local.yaml` bindings before printing.
 
 ---
 

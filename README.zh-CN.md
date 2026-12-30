@@ -19,7 +19,7 @@
 </p>
 
 <p align="center">
-  <a href="#快速上手">快速上手</a> ·
+  <a href="#快速上手">快速上手</a> · <a href="https://damonless.github.io/Personal-Cognitive-OS/">在线门户</a> ·
   <a href="#性能与召回实测">性能基准</a> ·
   <a href="#四层生态架构">架构总览</a> ·
   <a href="docs/COMPARISONS.md">竞品对比</a> ·
@@ -38,7 +38,7 @@
 
 ## 为什么选择 PalaceKernel？
 
-主流 AI 记忆方案往往陷入两难：塞进黑盒向量库，代码一重构便沦为幻觉毒药；全量灌入静态 Markdown，上下文预算瞬间爆表。PalaceKernel 以纯文本 Markdown 作为 10–30 年唯一事实源，并基于 Node 内置 `node:sqlite` 提供确定性索引、AST 验鲜与写入门禁。
+主流 AI 记忆方案常在代码重构后失真或撑爆上下文。PalaceKernel 以纯文本 Markdown 为唯一事实源，基于内置 `node:sqlite` 提供确定性索引、AST 验鲜与写入门禁。
 
 | 核心能力 | 为编码 Agent 带来的确定性收益 |
 | :--- | :--- |
@@ -52,7 +52,7 @@
 
 ## 快速上手
 
-仅需 **Node.js `>= 22.5`**（零 C++ 原生编译，核心微内核零第三方运行时 npm 依赖）：
+仅需 **Node.js `>= 22.5`**（零原生编译，零运行时 npm 依赖）：
 
 ```bash
 npx -y palacekernel init --dir ./my-palace --assets-root ./my-assets
@@ -60,20 +60,15 @@ npx -y palacekernel doctor --palace ./my-palace
 npx -y palacekernel search --palace ./my-palace --level L0
 ```
 
-接入 **Claude Code**、**Claude Desktop**、**Cursor**、**Windsurf**、**Antigravity** 或 **Codex**：
+接入 **Cursor**、**VS Code**、**Claude Code**、**Claude Desktop**、**Codex**、**Windsurf** 或 **Antigravity**：
 
-```json
-{
-  "mcpServers": {
-    "palacekernel": {
-      "command": "npx",
-      "args": ["-y", "palacekernel", "mcp", "--palace", "/absolute/path/to/my-palace"]
-    }
-  }
-}
+```bash
+# 生成跨平台安全配置（Cursor / VS Code 可加 --deeplink）与脱敏诊断
+npx -y palacekernel mcp-config --host cursor --palace ./my-palace
+npx -y palacekernel doctor --palace ./my-palace --issue-report
 ```
 
-> 需要源码编译、离线 `.tgz` 单包安装、可选 Obsidian 工作台或 Python L1/L2/L3 异构编目加工台？详见 [`docs/INSTALL.md`](docs/INSTALL.md)。
+> 源码构建、离线 `.tgz`、可选 Obsidian / 编目加工台 → [`docs/INSTALL.md`](docs/INSTALL.md)。
 
 ---
 

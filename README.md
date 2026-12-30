@@ -19,7 +19,7 @@
 </p>
 
 <p align="center">
-  <a href="#quickstart">Quickstart</a> ·
+  <a href="#quickstart">Quickstart</a> · <a href="https://damonless.github.io/Personal-Cognitive-OS/">Showcase</a> ·
   <a href="#benchmarks">Benchmarks</a> ·
   <a href="#architecture">Architecture</a> ·
   <a href="docs/COMPARISONS.md">Comparisons</a> ·
@@ -38,7 +38,7 @@
 
 ## Why PalaceKernel?
 
-AI memory tools either rot inside opaque vector databases when code refactors, or flood prompts with static Markdown. PalaceKernel keeps plain Markdown as your 10–30 year source of truth and runs deterministic indexing, drift checks, and write gates on Node's built-in `node:sqlite`.
+AI memory either rots in vector DBs after refactors or floods prompts. PalaceKernel keeps plain Markdown as the source of truth with deterministic `node:sqlite` indexing, drift checks, and write gates.
 
 | Capability | What it gives your coding agent |
 | :--- | :--- |
@@ -52,7 +52,7 @@ AI memory tools either rot inside opaque vector databases when code refactors, o
 
 ## Quickstart
 
-Requires **Node.js `>= 22.5`** (zero native builds, zero third-party runtime npm dependencies):
+Requires **Node.js `>= 22.5`** (0 native builds, 0 runtime npm deps):
 
 ```bash
 npx -y palacekernel init --dir ./my-palace --assets-root ./my-assets
@@ -60,20 +60,15 @@ npx -y palacekernel doctor --palace ./my-palace
 npx -y palacekernel search --palace ./my-palace --level L0
 ```
 
-Connect **Claude Code**, **Claude Desktop**, **Cursor**, **Windsurf**, **Antigravity**, or **Codex**:
+Connect **Cursor**, **VS Code**, **Claude Code**, **Claude Desktop**, **Codex**, **Windsurf**, or **Antigravity**:
 
-```json
-{
-  "mcpServers": {
-    "palacekernel": {
-      "command": "npx",
-      "args": ["-y", "palacekernel", "mcp", "--palace", "/absolute/path/to/my-palace"]
-    }
-  }
-}
+```bash
+# OS-safe config (or --deeplink for Cursor / VS Code) & redacted diagnostics
+npx -y palacekernel mcp-config --host cursor --palace ./my-palace
+npx -y palacekernel doctor --palace ./my-palace --issue-report
 ```
 
-> Need a from-source build, offline `.tgz` bundle, optional Obsidian presets, or the Python L1/L2/L3 cataloging workbench? See [`docs/INSTALL.md`](docs/INSTALL.md).
+> Source build, `.tgz` bundle, optional Obsidian/cataloging → [`docs/INSTALL.md`](docs/INSTALL.md).
 
 ---
 
