@@ -34,10 +34,11 @@ Every capability surfaced across PalaceKernel documentation carries one of four 
 
 ---
 
-## 2. Band 1 — Delivered Ship-Log (`v1.0.0` → `v1.5.0`)
+## 2. Band 1 — Delivered Ship-Log (`v1.0.0` → `v1.6.0`)
 
 | Milestone | Status | Core Capabilities Shipped | Verified Proof & Ledger |
 | :--- | :---: | :--- | :--- |
+| **`v1.6.0` GA**<br>(`2026-12-30`) | `Available` / `Optional` | Executable doc-as-test (`docs-claims.test.mjs`) & `DEF-043` ADR backflow fix, dirty-tree `pre-push` & opt-in `PreToolUse` command guard, 7-host `pcos mcp-config` (OS-safe JSON/TOML/CLI + Cursor & VS Code deeplinks), `.pcos/local.yaml` `install_profile` & redacted `doctor --issue-report`, zero-daemon `PostToolUseFailure` local pitfall recall (`<= 50 ms` P95, `0` new DAG edges), and zero-build GitHub Pages showcase portal (`docs/site/`, `0 bytes` bundle delta) | [`ADR-0003`](docs/adr/ADR-0003-static-showcase-and-event-driven-host-hooks.md) · [`PLAN-0011`](docs/plans/PLAN-0011-showcase-onboarding-and-governance-ratchet.md) · [`RELEASE-v1.6.0`](docs/releases/RELEASE-v1.6.0.md) · CI `52764158213` (6/6 PASS) |
 | **`v1.5.0` Post-GA**<br>(`2026-12-28`) | `Available` | Zero-dependency single-package `npx -y palacekernel` bundler (`414.4 KB`), externalized private-word guard, 3-OS CI matrix (`ubuntu` × `windows` × `macos`), bilingual storefronts & [`COMPARISONS.md`](docs/COMPARISONS.md) | [`PLAN-0010`](docs/plans/PLAN-0010-palacekernel-npm-bundle-and-public-launch.md) · CI `52212130881` (6/6 PASS) |
 | **`v1.5.0` GA**<br>(`2026-12-27`) | `Available` | Zero-API-key `reflect_brief` cognitive flywheel, anti-overfitting bilingual recall benchmark (`oov_holdout Hit@1 = 1.00`, `FPR = 0.00`), 18-secret + 4-PII 1:1 gate parity, L1 search hot-path (`2.19 ms` Linux / `6.41 ms` Windows P95 at 10k docs) | [`PLAN-0009`](docs/plans/PLAN-0009-cognitive-flywheel-and-recall-bench.md) · [`RELEASE-v1.5.0`](docs/releases/RELEASE-v1.5.0.md) |
 | **`v1.4.0` – `v1.4.1`**<br>(`2026-12-21..24`) | `Available` | Orthogonal Ring 0–3 (`Mount × effective_ring`), raw-assets zero-FTS isolation, mechanical `Fact-Ledger` comparator fidelity gate, incremental edge resolution (`SLA-3` `1.40 ms` P95) | [`ADR-0002`](docs/adr/ADR-0002-orthogonal-rings-and-essence-distillation.md) · [`PLAN-0005`..`0008`](docs/plans/README.md) · [`RELEASE-v1.4.0`](docs/releases/RELEASE-v1.4.0.md) / [`v1.4.1`](docs/releases/RELEASE-v1.4.1.md) |
@@ -49,14 +50,10 @@ Every capability surfaced across PalaceKernel documentation carries one of four 
 
 ## 3. Band 2 — Open Agenda (ROI-Ranked)
 
-Items below target upcoming releases (`v1.6.0+`) or remain deferred. None are claimed as shipped in `v1.5.0` GA.
+Items below target upcoming releases (`v1.7.0+`) or remain deferred. None are claimed as shipped in `v1.6.0` GA.
 
 | Priority / ROI | Workstream | Maturity | Target Scope & Invariant Boundary | Governing Plan / Updated |
 | :---: | :--- | :---: | :--- | :--- |
-| **`P0` · `1090`** | **Executable Doc-as-Test, ADR Backflow Fix, Dirty-Tree Guard & Command Safety** | `Experimental` | `tests/tooling/docs-claims.test.mjs` (0 dead links, `AGENTS.md <= 45L`, CLI/MCP parity, 14d roadmap freshness), `adr-backflow-check.mjs` numeric heading anchor support (`DEF-043`), `.githooks/pre-push --include-untracked`, and opt-in `PreToolUse` command filter | [`PLAN-0011` Wave 1](docs/plans/PLAN-0011-showcase-onboarding-and-governance-ratchet.md) · `2026-12-30` |
-| **`P0` · `1080`** | **7-Host One-Click MCP Config/Deeplinks & Desensitized `doctor --issue-report`** | `Experimental` | `pcos mcp-config` (Windows/POSIX safe JSON/TOML, CLI one-liners, `cursor://` & `vscode:mcp/install?` deeplinks), `.pcos/local.yaml` `install_profile` (`core\|obsidian\|full`), and `@pcos/gatekeeper`-backed `doctor --issue-report` | [`PLAN-0011` Wave 2](docs/plans/PLAN-0011-showcase-onboarding-and-governance-ratchet.md) · `2026-12-30` |
-| **`P1` · `1070`** | **Zero-Daemon `PostToolUseFailure` Local Proactive Recall** | `Experimental` | Read-only `node:sqlite` (`timeout: 35ms`, `<= 50 ms` P95) pitfall card injection on build/test failure inside `@pcos/host-sync` with `0` new DAG edges, `JOIN documents` clean metadata + `\0` body stripping, active-mount + `ring-3` `repo_id` isolation, and `<untrusted_reference>` fencing | [`ADR-0003`](docs/adr/ADR-0003-static-showcase-and-event-driven-host-hooks.md) · [`PLAN-0011` Wave 3](docs/plans/PLAN-0011-showcase-onboarding-and-governance-ratchet.md) · `2026-12-30` |
-| **`P1` · `1060`** | **Zero-Build Interactive GitHub Pages Showcase Portal (`docs/site/`)** | `Optional` | Pure static HTML/CSS/JS/SVG product portal (`0` npm build deps, `0` `.woff2` binaries, `0` external CDNs, `0 bytes` added to `palacekernel` `.tgz`) with 3-way zero-FOUC theme toggle, animated SVG kernel diagram, and live-path 7-host MCP switcher via path-isolated `pages.yml` | [`ADR-0003`](docs/adr/ADR-0003-static-showcase-and-event-driven-host-hooks.md) · [`PLAN-0011` Wave 4](docs/plans/PLAN-0011-showcase-onboarding-and-governance-ratchet.md) · `2026-12-30` |
 | **`P2` · `1040`** | **Post-Agent Human-Edit Diff Candidate Mining** | `Planned` (Deferred) | Extract high-signal human post-edit diff patterns into `05-Inbox/` preference/rule candidates (100% subject to 8-stage Gatekeeper & explicit human approval; zero silent auto-writes) | Deferred post-`PLAN-0011` · `2026-12-30` |
 | **`P3` · `1020`** | **Conditional On-Demand 1-Hop `caused_by` Expansion** | `Planned` (Deferred) | Low-hit (`1 <= hits <= 2`) `<80t` 1-hop `caused_by` slot once cross-ring connectivity exceeds 30% without risking `SLA-4` hub explosion | Deferred (`EXT-001`) · `2026-12-24` |
 

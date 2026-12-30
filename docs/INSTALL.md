@@ -34,10 +34,10 @@ If installing offline or before public registry sync, build the self-contained z
 
 ```bash
 npm run build && npm run pack:bundle
-npm install -g ./.pcos/dist-npm/palacekernel-1.5.0.tgz
+npm install -g ./.pcos/dist-npm/palacekernel-1.6.0.tgz
 ```
 
-This produces `.pcos/dist-npm/palacekernel-1.5.0.tgz` with zero third-party runtime dependencies.
+This produces `.pcos/dist-npm/palacekernel-1.6.0.tgz` with zero third-party runtime dependencies.
 
 ---
 

@@ -13,7 +13,7 @@
 
 <p align="center">
   <a href="https://github.com/damonless/Personal-Cognitive-OS/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/damonless/Personal-Cognitive-OS/ci.yml?style=flat-square&label=CI&color=6a997c&labelColor=1c1b18" alt="CI" /></a>
-  <img src="https://img.shields.io/badge/release-v1.5.0-2b2925?style=flat-square&labelColor=1c1b18" alt="v1.5.0" />
+  <img src="https://img.shields.io/badge/release-v1.6.0-2b2925?style=flat-square&labelColor=1c1b18" alt="v1.6.0" />
   <img src="https://img.shields.io/badge/node-%3E%3D22.5-2b2925?style=flat-square&labelColor=1c1b18" alt="Node >=22.5" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-2b2925?style=flat-square&labelColor=1c1b18" alt="MIT" /></a>
 </p>
@@ -29,7 +29,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/assets/palacekernel-hero-10s.gif" alt="PalaceKernel v1.5.0 live AST drift detection and sub-3ms retrieval" width="760" />
+  <img src="docs/assets/palacekernel-hero-10s.gif" alt="PalaceKernel v1.6.0 live AST drift detection and sub-3ms retrieval" width="760" />
   <br />
   <sub><em>Dogfooded daily by <a href="https://github.com/damonless">@damonless</a> across 10 repos · 536 cards · 352 cold assets · 1,078+ real MCP retrievals.</em></sub>
 </p>
@@ -99,7 +99,7 @@ Full Linux/Windows SLA matrix → [`benchmarks/README.md`](benchmarks/README.md)
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/hero-dark.svg" />
     <source media="(prefers-color-scheme: light)" srcset="docs/assets/hero-light.svg" />
-    <img src="docs/assets/hero-light.svg" alt="PalaceKernel v1.5.0 four-layer ecosystem architecture" width="100%" />
+    <img src="docs/assets/hero-light.svg" alt="PalaceKernel v1.6.0 four-layer ecosystem architecture" width="100%" />
   </picture>
 </p>
 
@@ -112,6 +112,6 @@ Full Linux/Windows SLA matrix → [`benchmarks/README.md`](benchmarks/README.md)
 
 ## Docs & License
 
-[Documentation Index](docs/README.md) · [Architecture](docs/02-ARCHITECTURE.md) · [Ecosystem Blueprint](docs/10-SYSTEM-CONCEPT-AND-BLUEPRINT.md) · [Release v1.5.0](docs/releases/RELEASE-v1.5.0.md) · [Contributing](CONTRIBUTING.md) · [Agents](AGENTS.md)
+[Documentation Index](docs/README.md) · [Architecture](docs/02-ARCHITECTURE.md) · [Ecosystem Blueprint](docs/10-SYSTEM-CONCEPT-AND-BLUEPRINT.md) · [Release v1.6.0](docs/releases/RELEASE-v1.6.0.md) · [Contributing](CONTRIBUTING.md) · [Agents](AGENTS.md)
 
 Designed and maintained by [@damonless](https://github.com/damonless) · Released under the [MIT License](LICENSE).

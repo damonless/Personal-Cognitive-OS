@@ -2,7 +2,7 @@
 id: pcos-plan-0011-showcase-onboarding-and-governance-ratchet
 type: plan
 title: PCOS 推进计划书 · PLAN-0011：零构建宣传门户、零摩擦多宿主接入、报错主动召回与工程棘轮演进
-status: active
+status: archived
 updated: 2026-12-30
 summary: 规划 v1.6.0 四波次演进：文档即测试与 1-2-3 缺陷棘轮、7 宿主一键 MCP 接入与脱敏自检、零守护报错主动召回及零构建宣传门户。
 tags:
@@ -18,9 +18,9 @@ editable: human-owned
 
 # PCOS 推进计划书 · PLAN-0011：零构建宣传门户、零摩擦多宿主接入、报错主动召回与工程棘轮演进（Target: `v1.6.0`）
 
-> **计划编号**：`PLAN-0011` · **文件命名**：`docs/plans/PLAN-0011-showcase-onboarding-and-governance-ratchet.md` · **目标版本**：`v1.6.0` · **状态**：`active`（Wave 1–4 已完工验收，待 `v1.6.0` 发版收口）
+> **计划编号**：`PLAN-0011` · **文件命名**：`docs/plans/PLAN-0011-showcase-onboarding-and-governance-ratchet.md` · **目标版本**：`v1.6.0` · **状态**：`archived`（`v1.6.0` GA 正式发布，详见 [`RELEASE-v1.6.0.md`](../releases/RELEASE-v1.6.0.md)）
 > **架构决策依据**：[`ADR-0003`](../adr/ADR-0003-static-showcase-and-event-driven-host-hooks.md) · **基线 Commit**：`02c6003`（post-`v1.5.0` / `PLAN-0010`）
-> **立项时间**：`2026-12-30 00:55 +08:00` · **动工时间**：`2026-12-30 09:22 +08:00` · **完工时间**：`2026-12-30 17:37 +08:00`（Wave 1–4 全部闭环，待 `v1.6.0` 发版归档）
+> **立项时间**：`2026-12-30 00:55 +08:00` · **动工时间**：`2026-12-30 09:22 +08:00` · **完工时间**：`2026-12-30 22:05 +08:00`（`v1.6.0` 正式归档）
 
 ---
 
@@ -81,6 +81,8 @@ flowchart LR
 | Wave 2 (多宿主一键接入与脱敏自检) | `2026-12-30 10:21` | `2026-12-30 11:15` | `7530605` | `feat(multi)` (Tier 2) | 完成 `pcos mcp-config` 七宿主与通用 JSON/Codex TOML/单行 CLI/Cursor Base64 与 VS Code URL 原生深链（同步对齐 `pack-npm-bundle` 帮助锚点与 16 子命令 `docs-claims` 门禁）、`.pcos/local.yaml` `install_profile`（`init`/`mergeLocalBindings`/`mount`/`unmount` 全链路保真）及复用 `@pcos/gatekeeper` `18+4` 规则集的 `pcos doctor --issue-report` 零隐私泄漏诊断（`353/356` 单测 0 失败、`422.9 KB` 单包冒烟通过、前后双独立子代理 `PASS`） |
 | Wave 3 (零守护报错主动召回) | `2026-12-30 11:36` | `2026-12-30 12:28` | `49fb183` | `feat(multi)` (Tier 2) | 完成 `hook/failure-recall.ts`（`391L`）、`runner.ts`（`351L`）`PostToolUseFailure` 接入与 `--self-test` 召回/冷却断言（零新增 DAG 边、惰性 `node:sqlite` `{ readOnly: true, timeout: 35 }`、2-stat 配置缓存、`tier1Tokens` 优先点查、`CTE Top-64` + `stmt.iterate` 流式 `accept` 回退、锚定 `repo_id` 与固定路由/冲突一票否决 `ring-3` 隔离、非标准 JSON 回退提取、`\0` 截断与 `docKey`/内容 `<(?=\s*\/)`/`<untrusted_reference>` 转义、`<= 600t` 封顶），并将 `command-guard.test.ts` 迁入串行批次；`failure-recall.test.ts` `10/10` 全绿（前序全仓 `363/366`、`0` 失败），万级文档 40 次查询实测 `P50=6.32 ms` / `P95=11.95 ms`（`<= 50 ms`） |
 | Wave 4 (零构建 GitHub Pages 门户) | `2026-12-30 15:04` | `2026-12-30 17:37` | `3675d02` / `d283ab8` | `feat(multi)` / `refactor(multi)` | 完成零构建静态门户 `docs/site/`（11 文件，暖纸墨印方案 B 统一视觉与叙事，单 JS `<= 334L`、单函数 `<= 30L`）、路径隔离 `.github/workflows/pages.yml`、双语 `README*.md`（合计 `11,986B <= 12,090B`）与 `docs/INSTALL.md` 一键接入升级、`ADR-0003` 转 `active` 与全仓台账收口，以及 `tests/tooling/showcase-site.test.mjs`（`112` 组 `mcp-presets` × `pcos mcp-config` 1:1 矩阵对拍、严格 CSP/零外链/零 `.woff2` 断言）；`pack-npm-bundle --smoke-test` 实测 `443,958B`（`433.6 KB`，`docs/site/` 增量 `0 bytes`），`browser` 实机核验 `1440×900` / `375×812` 双主题双语 `6/6 PASS`，前置与完工双独立红队审查 `PASS` |
+| CI 验收加固 (`command-guard`) | `2026-12-30 21:50` | `2026-12-30 21:58` | `08eeefb` | `fix(host-sync)` (Tier 1) | 远端首跑 `windows-latest` 检出 `command-guard.ts` `500 ms` Git 子进程超时偶发误放行，合并 `rev-parse --show-toplevel --show-prefix` 并将超时提至 `3000 ms` 后，远端三系统 CI Run `52764158213` 达成 **6/6 PASS**（10k `SLA-4 P95=1.613 ms`，`EXT-003 4/4 PASS`）且 Pages Run `52761657125` 线上实机抽检 0 报错 |
+| `v1.6.0` 版本锁步与归档 | `2026-12-30 21:59` | `2026-12-30 22:05` | `3c5eb48` (`v1.6.0`) | `chore(multi)` (Tier 2) | 18 处 `[monorepo-version-lockstep]` 统一升至 `1.6.0`，发布 100% 脱敏 [`RELEASE-v1.6.0.md`](../releases/RELEASE-v1.6.0.md)，同步 `README*.md`、`docs/site/index.html`、`docs/INSTALL.md`、`ROADMAP.md` 与全仓索引并归档 `PLAN-0011` |
 
 ---
 

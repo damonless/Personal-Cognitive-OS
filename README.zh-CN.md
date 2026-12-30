@@ -13,7 +13,7 @@
 
 <p align="center">
   <a href="https://github.com/damonless/Personal-Cognitive-OS/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/damonless/Personal-Cognitive-OS/ci.yml?style=flat-square&label=CI&color=6a997c&labelColor=1c1b18" alt="CI" /></a>
-  <img src="https://img.shields.io/badge/release-v1.5.0-2b2925?style=flat-square&labelColor=1c1b18" alt="v1.5.0" />
+  <img src="https://img.shields.io/badge/release-v1.6.0-2b2925?style=flat-square&labelColor=1c1b18" alt="v1.6.0" />
   <img src="https://img.shields.io/badge/node-%3E%3D22.5-2b2925?style=flat-square&labelColor=1c1b18" alt="Node >=22.5" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-2b2925?style=flat-square&labelColor=1c1b18" alt="MIT" /></a>
 </p>
@@ -29,7 +29,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/assets/palacekernel-hero-10s.gif" alt="PalaceKernel v1.5.0 实时 AST 漂移捕获与亚 3ms 检索演示" width="760" />
+  <img src="docs/assets/palacekernel-hero-10s.gif" alt="PalaceKernel v1.6.0 实时 AST 漂移捕获与亚 3ms 检索演示" width="760" />
   <br />
   <sub><em>由 <a href="https://github.com/damonless">@damonless</a> 在日常生产研发中持续自举：10 个代码仓 · 536 张知识卡片 · 352 份冷原件 · 1,078+ 次真实 MCP 检索。</em></sub>
 </p>
@@ -99,7 +99,7 @@ npx -y palacekernel doctor --palace ./my-palace --issue-report
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/hero-dark.svg" />
     <source media="(prefers-color-scheme: light)" srcset="docs/assets/hero-light.svg" />
-    <img src="docs/assets/hero-light.svg" alt="PalaceKernel v1.5.0 四层解耦生态架构图" width="100%" />
+    <img src="docs/assets/hero-light.svg" alt="PalaceKernel v1.6.0 四层解耦生态架构图" width="100%" />
   </picture>
 </p>
 
@@ -112,6 +112,6 @@ npx -y palacekernel doctor --palace ./my-palace --issue-report
 
 ## 文档导航与协议
 
-[文档路线图](docs/README.md) · [技术架构](docs/02-ARCHITECTURE.md) · [四层生态蓝图](docs/10-SYSTEM-CONCEPT-AND-BLUEPRINT.md) · [v1.5.0 发布实证](docs/releases/RELEASE-v1.5.0.md) · [贡献指南](CONTRIBUTING.md) · [Agent 规约](AGENTS.md)
+[文档路线图](docs/README.md) · [技术架构](docs/02-ARCHITECTURE.md) · [四层生态蓝图](docs/10-SYSTEM-CONCEPT-AND-BLUEPRINT.md) · [v1.6.0 发布实证](docs/releases/RELEASE-v1.6.0.md) · [贡献指南](CONTRIBUTING.md) · [Agent 规约](AGENTS.md)
 
 由 [@damonless](https://github.com/damonless) 设计与维护 · 基于 [MIT License](LICENSE) 开源。

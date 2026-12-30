@@ -1,6 +1,6 @@
 # 文档路线图与自顶向下阅读索引
 
-> **开发铁律**：严格自顶向下推进——`v1.0.0`（S1–S18）、`v1.0.1` 缺陷修复与迁移、`v1.2.0`（`PLAN-0001` 四层生态与开源就绪）、`v1.3.0`（`ADR-0001` & `PLAN-0004` 单仓多环与业务胶囊架构）、`v1.4.0`（`ADR-0002`、`PLAN-0005`–`PLAN-0007` 正交四环、精炼融合与万级 `SLA-3` 修复）、`v1.4.1`（`PLAN-0008` 索引同步、门禁精度与出口密钥加固）、`v1.5.0`（`PLAN-0009` 认知飞轮、召回准确率基准、分层密钥/PII 与 L1 热路径演进）及 `PLAN-0010`（`palacekernel` 单包 `npx` 分发、私词外置脱钩与三系统 CI）均已闭环落地；`v1.6.0`（`ADR-0003` & `PLAN-0011` 零构建宣传门户、零摩擦多宿主接入、报错主动召回与治理棘轮）已完成 Wave 1–4（治理棘轮与命令防呆、七宿主一键接入与脱敏诊断、`PostToolUseFailure` 零守护本地报错召回、零构建静态门户 `docs/site/` 与 `pages.yml`）落地。
+> **开发铁律**：严格自顶向下推进——`v1.0.0`（S1–S18）、`v1.0.1` 缺陷修复与迁移、`v1.2.0`（`PLAN-0001` 四层生态与开源就绪）、`v1.3.0`（`ADR-0001` & `PLAN-0004` 单仓多环与业务胶囊架构）、`v1.4.0`（`ADR-0002`、`PLAN-0005`–`PLAN-0007` 正交四环、精炼融合与万级 `SLA-3` 修复）、`v1.4.1`（`PLAN-0008` 索引同步、门禁精度与出口密钥加固）、`v1.5.0`（`PLAN-0009` 认知飞轮、召回准确率基准、分层密钥/PII 与 L1 热路径演进）、`PLAN-0010`（`palacekernel` 单包 `npx` 分发、私词外置脱钩与三系统 CI）及 `v1.6.0`（`ADR-0003` & `PLAN-0011` 零构建宣传门户、零摩擦多宿主接入、报错主动召回与治理棘轮）均已闭环发布。
 
 ## 1. 自顶向下文档矩阵
 
@@ -37,8 +37,9 @@ flowchart LR
 | **Release** | `RELEASE` | [`releases/RELEASE-v1.4.0.md`](releases/RELEASE-v1.4.0.md) | **已发布（`v1.4.0`）** | `v1.4.0` 版本验收报告：涵盖 `ADR-0002`、`PLAN-0005`–`PLAN-0007` 正交四环、精炼融合管道、红队加固与万级 `SLA-3` 增量边解析实证 |
 | **Release** | `RELEASE` | [`releases/RELEASE-v1.4.1.md`](releases/RELEASE-v1.4.1.md) | **已发布（`v1.4.1`）** | `v1.4.1` 补丁发布报告：涵盖 `PLAN-0008`（`DEF-034`–`DEF-038 Part ①` + `WIKI-01`）索引同步、门禁精度与出口密钥加固实证 |
 | **Release** | `RELEASE` | [`releases/RELEASE-v1.5.0.md`](releases/RELEASE-v1.5.0.md) | **已发布（`v1.5.0`）** | `v1.5.0` 版本验收报告：涵盖 `PLAN-0009`（`EXT-003`–`EXT-007` + `DEF-039` + `SBX-P3`）认知飞轮、召回精度基准、分层密钥/PII 与 L1 热路径降延实证 |
+| **Release** | `RELEASE` | [`releases/RELEASE-v1.6.0.md`](releases/RELEASE-v1.6.0.md) | **已发布（`v1.6.0`）** | `v1.6.0` 版本验收报告：涵盖 `ADR-0003` & `PLAN-0011` Wave 1–4 治理棘轮、7 宿主一键接入、脱敏自检、报错主动召回与零构建 GitHub Pages 门户实证 |
 | **Comparisons** | `REF` | [`COMPARISONS.md`](COMPARISONS.md) | **已发布（`v1.5.0`）** | 与 MemPalace、Mem0、Basic Memory 及 Raw Vector RAG 的 7 维能力对比矩阵、架构取舍理由与双平台 `SLA-4` 实证 |
-| **Install** | `SOP` | [`INSTALL.md`](INSTALL.md) | **已发布（`v1.5.0`）** | 扩展安装与四层生态手册：离线 tarball 打包、源码构建、直连 MCP JSON 配置、Obsidian 预设、Python 编目工作台与 A/B/C 依赖边界 |
+| **Install** | `SOP` | [`INSTALL.md`](INSTALL.md) | **已发布（`v1.6.0`）** | 扩展安装与四层生态手册：离线 tarball 打包、源码构建、7 宿主 `mcp-config`/深链与 `doctor --issue-report`、Obsidian 预设、Python 编目工作台与 A/B/C 依赖边界 |
 | **Roadmap** | `REF` | [`../ROADMAP.md`](../ROADMAP.md) | **已启用（公开双带路线图）** | 基于 `RELEASE` 与 `PLAN-NNNN` 派生的公开双带导航视图（已交付实证带 + 按 ROI 排序的开放议程带、4 态成熟度标签与 14 天停滞降级纪律） |
 
 ---
