@@ -41,7 +41,8 @@
         <a href="#benchmarks" data-i18n="nav03">03 Benchmarks</a>
         <a href="#architecture" data-i18n="nav04">04 Layers</a>
         <a href="#switcher" data-i18n="nav05">05 Setup</a>
-        <a href="#cli-faq" data-i18n="nav06">06 FAQ</a>
+        <a href="#obsidian-claude-desktop" data-i18n="nav06">06 Obsidian</a>
+        <a href="#cli-faq" data-i18n="nav07">07 FAQ</a>
       </nav>
       <div class="masthead-controls">
         <div class="ctrl-group" role="group" data-i18n-aria="themeGroupAria" aria-label="Color theme">
@@ -605,10 +606,127 @@ AssertionError: hot-key priorityFloor skipped; victim stayed null</code></pre>
       </div>
     </section>
 
+    <section id="obsidian-claude-desktop" class="chapter">
+      <div class="container chapter-grid">
+        <aside class="margin-rail">
+          <span class="eyebrow" data-i18n="obsRail">06 / OBSIDIAN + CLAUDE DESKTOP</span>
+          <p class="rail-note" data-i18n="obsNote">Standalone onboarding flow for plain-Markdown vaults paired with Claude Desktop over local MCP stdio.</p>
+        </aside>
+        <div class="chapter-body">
+          <h2 data-i18n="obsTitle">Obsidian + Claude Desktop setup.</h2>
+          <p class="chapter-desc" data-i18n="obsLead">Use Obsidian as your visual editor while PalaceKernel serves plain Markdown, Dual-FTS5 recall, and optimistic-lock writes to Claude Desktop over local stdio.</p>
+
+          <div class="obs-prereq" role="note">
+            <span class="obs-prereq-tag" data-i18n="obsPrereqTag">PREREQUISITES</span>
+            <p data-i18n="obsPrereqText">Node.js &gt;= 22.5 required · ~2-minute one-time terminal setup · No built-in GUI (Obsidian stays your visual editor; PalaceKernel runs headless over local MCP stdio).</p>
+          </div>
+
+          <div class="obs-steps">
+            <article class="obs-step">
+              <div class="obs-step-num" data-i18n="obsStep1Tag">STEP 01</div>
+              <div class="obs-step-body">
+                <h3 data-i18n="obsStep1Title">Initialize an Obsidian-profile palace with starter card</h3>
+                <p data-i18n="obsStep1Body">Creates plain Markdown folders plus the bilingual starter welcome card. Running npx -y palacekernel doctor --palace ./my-palace returns 0 WARN even before you open the vault in Obsidian (pending_first_open status, zero .obsidian/graph.json Git pollution).</p>
+                <div class="console-pane obs-cmd-pane">
+                  <div class="pane-head">
+                    <span class="meta-key" data-i18n="obsStep1CmdLabel">INIT · OBSIDIAN PROFILE</span>
+                    <button type="button" id="copy-obs-init-btn" class="stamp-btn" data-copied="false" data-copy-value="npx -y palacekernel init --palace ./my-palace --profile obsidian --starter">
+                      <span class="copy-dot" aria-hidden="true"></span>
+                      <span class="copy-label" data-i18n="copyLabel">Copy</span>
+                    </button>
+                  </div>
+                  <pre class="code-pre"><code class="cli-code">npx -y palacekernel init --palace ./my-palace --profile obsidian --starter</code></pre>
+                </div>
+              </div>
+            </article>
+
+            <article class="obs-step">
+              <div class="obs-step-num" data-i18n="obsStep2Tag">STEP 02</div>
+              <div class="obs-step-body">
+                <h3 data-i18n="obsStep2Title">Open ./my-palace as an Obsidian vault (Optional Layer B)</h3>
+                <p data-i18n="obsStep2Body">Every note remains readable plain Markdown with YAML frontmatter. Optional Bases views and CSS presets live under integrations/obsidian/ with zero coupling to core npm packages.</p>
+              </div>
+            </article>
+
+            <article class="obs-step">
+              <div class="obs-step-num" data-i18n="obsStep3Tag">STEP 03</div>
+              <div class="obs-step-body">
+                <h3 data-i18n="obsStep3Title">Connect Claude Desktop via local MCP stdio</h3>
+                <p data-i18n="obsStep3Body">Jump to tab 04 / Claude Desktop in section 05 to preview claude_desktop_config.json, or run the local CLI generator below to print the exact config.</p>
+                <div class="obs-step-actions">
+                  <a id="jump-claude-desktop-btn" class="btn btn-seal" href="#switcher" data-select-host="claude-desktop" data-i18n="obsJumpBtn">Open 04 / Claude Desktop in Setup ↑</a>
+                </div>
+                <div class="console-pane obs-cmd-pane">
+                  <div class="pane-head">
+                    <span class="meta-key" data-i18n="obsStep3CmdLabel">CLI · CLAUDE DESKTOP CONFIG</span>
+                    <button type="button" id="copy-obs-mcp-btn" class="stamp-btn" data-copied="false" data-copy-value="npx -y palacekernel mcp-config --host claude-desktop --palace ./my-palace">
+                      <span class="copy-dot" aria-hidden="true"></span>
+                      <span class="copy-label" data-i18n="copyLabel">Copy</span>
+                    </button>
+                  </div>
+                  <pre class="code-pre"><code class="cli-code">npx -y palacekernel mcp-config --host claude-desktop --palace ./my-palace</code></pre>
+                </div>
+              </div>
+            </article>
+          </div>
+
+          <div class="console-pane obs-specimen">
+            <div class="pane-head">
+              <div class="pane-meta">
+                <span class="meta-key" data-i18n="obsCardLabel">SPECIMEN · NON-CODE COLD-ASSET CARD</span>
+                <code class="config-path-hint">50-Research/kv-cache-episode-notes.md</code>
+                <span class="format-tag" data-i18n="obsCardFormat">MARKDOWN</span>
+              </div>
+            </div>
+            <pre class="code-pre"><code>---
+id: kv-cache-episode-notes
+type: research
+title: KV-cache paper takeaways &amp; Episode 04 script links
+status: active
+updated: 2026-12-31
+summary: Plain-Markdown research notes pointing to off-Git PDF and episode script assets via immutable SHA-256 digests.
+visibility: personal
+asset_refs:
+  - local://${ASSETS_ROOT}/10-Documents/kv-cache-paper.pdf
+  - local://${ASSETS_ROOT}/60-Media/episode-04-notes.md
+---
+
+# Cold-asset pointers (off-Git under ${ASSETS_ROOT})
+- kv-cache-paper.pdf · sha256: 9f82a4c1…e7d3c41a · PDF reference
+- episode-04-notes.md · sha256: 4b17e9a0…5c28d820 · Episode script notes
+
+## Takeaways
+- Keep heavy PDFs and raw media out of Git; recall this card at 648t cold-start.
+- Use expected_sha256 optimistic locks before editing from Claude Desktop.</code></pre>
+          </div>
+          <p class="obs-specimen-caption" data-i18n="obsCardCaption">What non-code vaults actually get: 648t progressive disclosure, Dual-FTS5 Chinese/English search, expected_sha256 optimistic locks, Ring 0–3 isolation, and immutable SHA-256 pointers to off-Git PDFs and media notes.</p>
+
+          <div class="truth-grid">
+            <article class="truth-cell">
+              <div class="cell-code" data-i18n="obsTb1Code">NO AST DRIFT ON NON-CODE</div>
+              <p data-i18n="obsTb1Body">AST signature checks apply to source code only. PDFs, essays, research notes, and video scripts do not trigger AST drift checks.</p>
+            </article>
+            <article class="truth-cell">
+              <div class="cell-code" data-i18n="obsTb2Code">NO CORE PDF / VIDEO AI</div>
+              <p data-i18n="obsTb2Body">No built-in PDF parsing or video understanding in core. Optional offline cataloging lives outside npm under integrations/cataloging-workbench/ (Layer C).</p>
+            </article>
+            <article class="truth-cell">
+              <div class="cell-code" data-i18n="obsTb3Code">NO VECTOR / FUZZY SEARCH</div>
+              <p data-i18n="obsTb3Body">Local Dual-FTS5 lexical and CJK recall only. No embeddings, no cosine similarity, no fuzzy chat retrieval, and 0 API keys.</p>
+            </article>
+            <article class="truth-cell">
+              <div class="cell-code" data-i18n="obsTb4Code">NO BUILT-IN GUI</div>
+              <p data-i18n="obsTb4Body">Requires Node.js &gt;= 22.5 and ~2-minute CLI setup. PalaceKernel runs headless over stdio; Obsidian provides your visual editing UI.</p>
+            </article>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <section id="cli-faq" class="chapter">
       <div class="container chapter-grid">
         <aside class="margin-rail">
-          <span class="eyebrow" data-i18n="sec6Rail">06 / APPENDIX</span>
+          <span class="eyebrow" data-i18n="sec6Rail">07 / APPENDIX</span>
           <p class="rail-note" data-i18n="sec6Note">Zero-install npx commands (Node.js &gt;= 22.5), isolation, and honest FAQ.</p>
         </aside>
         <div class="chapter-body">

@@ -350,8 +350,8 @@ test('showcase portal enforces 100% i18n coverage, idiomatic zh-CN, raw metrics,
 
   assert.ok(findBarePcosCommands('运行pcos search --level L0').length > 0, 'bare pcos ratchet must catch CJK adjacent commands');
   const faqSlice = (/<section id="cli-faq"[\s\S]*?<\/section>/i.exec(indexHtml)?.[0] ?? '');
-  assert.ok(faqSlice.includes('npx -y palacekernel'), 'Section 06 must use npx -y palacekernel');
-  assert.deepEqual(findBarePcosCommands(faqSlice), [], 'Section 06 must not contain bare pcos commands');
+  assert.ok(faqSlice.includes('npx -y palacekernel'), 'Section 07 (#cli-faq) must use npx -y palacekernel');
+  assert.deepEqual(findBarePcosCommands(faqSlice), [], 'Section 07 (#cli-faq) must not contain bare pcos commands');
   for (const lang of ['en', 'zh-CN']) {
     for (const key of ['idx1A', 'idx2A', 'idx3A']) {
       assert.ok(I18N_MESSAGES[lang][key].includes('npx -y palacekernel'), `${lang}.${key} must use npx -y palacekernel`);
@@ -424,6 +424,60 @@ test('PLATE I exposes 4-act interactive sandbox tabs, matching tabpanels, action
   assert.doesNotMatch(i18nSandbox, /PCOS_ERR_SECRET_LEAK/, 'use real Gatekeeper code PCOS_ERR_CONFIDENTIALITY_BLOCK');
   assert.ok(i18nSandbox.includes('PCOS_ERR_CONFIDENTIALITY_BLOCK'), 'missing PCOS_ERR_CONFIDENTIALITY_BLOCK');
   assert.ok(i18nSandbox.includes('target_rel_path'), 'pcos_propose example must use real target_rel_path param');
+});
+
+test('obsidian-claude-desktop landing section exposes prereqs, npx quickstart, jump link, cold-asset card, and truth bounds', () => {
+  const indexHtml = fs.readFileSync(path.join(SITE_DIR, 'index.html'), 'utf8');
+  const appJs = fs.readFileSync(path.join(SITE_DIR, 'app.js'), 'utf8');
+  const i18nObsRaw = fs.readFileSync(path.join(SITE_DIR, 'i18n-obsidian.js'), 'utf8');
+
+  const switcherPos = indexHtml.indexOf('<section id="switcher"');
+  const obsPos = indexHtml.indexOf('<section id="obsidian-claude-desktop"');
+  const faqPos = indexHtml.indexOf('<section id="cli-faq"');
+  assert.ok(switcherPos >= 0 && obsPos > switcherPos && faqPos > obsPos, 'section order must be switcher -> obsidian-claude-desktop -> cli-faq');
+  assert.match(indexHtml, /<a href="#obsidian-claude-desktop" data-i18n="nav06">06 Obsidian<\/a>/);
+  assert.match(indexHtml, /<a href="#cli-faq" data-i18n="nav07">07 FAQ<\/a>/);
+
+  const obsSlice = (/<section id="obsidian-claude-desktop"[\s\S]*?<\/section>/i.exec(indexHtml)?.[0] ?? '');
+  assert.ok(obsSlice.length > 0, 'missing #obsidian-claude-desktop section');
+  assert.deepEqual(findBarePcosCommands(obsSlice), [], '#obsidian-claude-desktop must not contain bare pcos commands');
+  assert.deepEqual(findBarePcosCommands(i18nObsRaw), [], 'i18n-obsidian.js must not contain bare pcos commands');
+  assert.doesNotMatch(i18nObsRaw, /\b(?:24\.3|18\.0|18|8\.4)\s*[×x]/i, 'i18n-obsidian.js contains speedup multiplier');
+
+  for (const snippet of [
+    'id="copy-obs-init-btn"',
+    'data-copy-value="npx -y palacekernel init --palace ./my-palace --profile obsidian --starter"',
+    'npx -y palacekernel doctor --palace ./my-palace',
+    '0 WARN',
+    'pending_first_open',
+    '.obsidian/graph.json',
+    'id="jump-claude-desktop-btn"',
+    'href="#switcher"',
+    'data-select-host="claude-desktop"',
+    'id="copy-obs-mcp-btn"',
+    'data-copy-value="npx -y palacekernel mcp-config --host claude-desktop --palace ./my-palace"',
+    'local://${ASSETS_ROOT}/10-Documents/kv-cache-paper.pdf',
+    'local://${ASSETS_ROOT}/60-Media/episode-04-notes.md',
+    'sha256:',
+  ]) {
+    assert.ok(obsSlice.includes(snippet), `#obsidian-claude-desktop missing required snippet: ${snippet}`);
+  }
+  assert.match(appJs, /data-select-host/, 'app.js must wire [data-select-host] jump links');
+  assert.match(appJs, /scrollIntoView/, 'app.js jump links must scroll target section into view even on repeat hash clicks');
+  assert.match(appJs, /focus\(\{\s*preventScroll:\s*true\s*\}\)/, 'app.js jump links must transfer focus to selected host tab');
+  assert.match(appJs, /copy-obs-init-btn/, 'app.js must wire #copy-obs-init-btn');
+  assert.match(appJs, /copy-obs-mcp-btn/, 'app.js must wire #copy-obs-mcp-btn');
+
+  for (const lang of ['en', 'zh-CN']) {
+    const dict = I18N_MESSAGES[lang];
+    assert.match(dict.obsPrereqText, /Node\.js >= 22\.5/, `${lang}.obsPrereqText must note Node.js >= 22.5`);
+    assert.match(dict.obsPrereqText, /2/, `${lang}.obsPrereqText must note ~2-min CLI setup`);
+    assert.match(dict.obsPrereqText, /GUI/i, `${lang}.obsPrereqText must note no built-in GUI`);
+    assert.match(dict.obsTb1Code, /AST/i, `${lang}.obsTb1Code must state non-AST boundary`);
+    assert.match(dict.obsTb2Code, /PDF/i, `${lang}.obsTb2Code must state non-PDF boundary`);
+    assert.match(dict.obsTb3Code, /vector|向量/i, `${lang}.obsTb3Code must state non-vector boundary`);
+    assert.match(dict.obsTb4Code, /GUI/i, `${lang}.obsTb4Code must state no built-in GUI`);
+  }
 });
 
 test('showcase site, examples, and .github are excluded from npm bundle and README byte budget holds', () => {

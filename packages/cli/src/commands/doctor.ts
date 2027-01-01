@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import type { InstallProfile } from '@pcos/contracts';
 import { CuratorEngine } from '@pcos/curator';
 import { resolvePalaceDbPath } from '@pcos/index-engine';
 import { resolveTelemetryDbPath } from '@pcos/telemetry';
@@ -70,7 +71,7 @@ function formatCrossRingLines(
 
 function collectHealthWarnings(
   health: Awaited<ReturnType<CuratorEngine['runHealthScore']>>,
-  installProfile: string,
+  installProfile: InstallProfile,
   optionalLayers: OptionalLayersReport
 ): string[] {
   const warnings: string[] = [];
@@ -81,7 +82,7 @@ function collectHealthWarnings(
   if ((health.cross_ring_dependencies?.length ?? 0) > 0) {
     warnings.push(`${health.cross_ring_dependencies!.length} cross-ring dependency violation(s)`);
   }
-  warnings.push(...collectOptionalLayerWarnings(installProfile as 'core' | 'obsidian' | 'full', optionalLayers));
+  warnings.push(...collectOptionalLayerWarnings(installProfile, optionalLayers));
   return warnings;
 }
 
@@ -140,6 +141,9 @@ function buildStandardDoctorOutcome(input: {
       `[${warnings.length > 0 ? 'WARN' : 'OK'}] Palace Health Score: ${health.score}/100`,
       ...formatAsciiTable(['Metric', 'Value'], buildDoctorMetricRows(health, docCounts, input.installProfile, input.dbIsolated)),
       ...formatMountStatsLines(health.mount_stats, health.readonly_mount_stats),
+      ...(input.optionalLayers.obsidian.status === 'pending_first_open'
+        ? ['Info: Optional Layer B (.obsidian/) is pending first open — open this palace folder in Obsidian as a vault to initialize .obsidian/.']
+        : []),
       ...formatBrokenLinkLines(health.broken_link_details),
       ...formatCrossRingLines(health.cross_ring_dependencies),
     ],

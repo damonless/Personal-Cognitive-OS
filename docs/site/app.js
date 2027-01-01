@@ -241,6 +241,28 @@ function wireHeaderControls(refs) {
   }
 }
 
+function wireJumpHostLinks(refs) {
+  for (const link of document.querySelectorAll('[data-select-host]')) {
+    link.addEventListener('click', (event) => {
+      const targetHost = link.dataset.selectHost;
+      if (!targetHost || !MCP_CONFIG_HOSTS.includes(targetHost)) return;
+      refs.state.host = targetHost;
+      renderSwitcher(refs);
+      const href = link.getAttribute('href') || '';
+      if (!href.startsWith('#') || href.length <= 1) return;
+      const section = document.getElementById(href.slice(1));
+      if (!section) return;
+      event.preventDefault();
+      try {
+        if (window.location.hash !== href) window.history.pushState(null, '', href);
+      } catch { window.location.hash = href; }
+      section.scrollIntoView({ block: 'start' });
+      const activeTab = document.querySelector(`#host-tablist .host-tab[data-host="${targetHost}"]`);
+      if (activeTab) activeTab.focus({ preventScroll: true });
+    });
+  }
+}
+
 function wirePathAndActions(refs, timers) {
   refs.pathInput.addEventListener('input', () => renderSwitcher(refs));
   refs.fillBtn.addEventListener('click', () => {
@@ -262,6 +284,7 @@ function wirePathAndActions(refs, timers) {
   const copyBtns = [
     refs.copyInitBtn, refs.copyDemoBtn, refs.copyReproBtn, refs.copyConfigBtn,
     refs.copyHostCliBtn, refs.copyLocalCliBtn, refs.copyHookCliBtn,
+    refs.copyObsInitBtn, refs.copyObsMcpBtn,
   ];
   for (const btn of copyBtns) wireCopyButton(btn, refs, timers);
 }
@@ -280,6 +303,7 @@ function collectRefs() {
     ...collectSandboxRefs(byId),
     copyInitBtn: byId('copy-init-btn'), copyDemoBtn: byId('copy-demo-btn'),
     copyReproBtn: byId('copy-repro-btn'),
+    copyObsInitBtn: byId('copy-obs-init-btn'), copyObsMcpBtn: byId('copy-obs-mcp-btn'),
     pathInput: byId('palace-path-input'), fillBtn: byId('fill-placeholder-btn'),
     clearBtn: byId('clear-path-btn'), status: byId('path-status'),
     configHint: byId('config-path-hint'), configFormat: byId('config-format-badge'),
@@ -304,6 +328,7 @@ function boot() {
   wireHeaderControls(refs);
   wireSandboxControls(refs, getDict);
   wireHostControls(refs);
+  wireJumpHostLinks(refs);
   wirePathAndActions(refs, timers);
   renderSwitcher(refs);
 }

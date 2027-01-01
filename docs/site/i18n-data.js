@@ -1,11 +1,12 @@
 import { SANDBOX_I18N_EN, SANDBOX_I18N_ZH } from './i18n-sandbox.js';
+import { OBSIDIAN_I18N_EN, OBSIDIAN_I18N_ZH } from './i18n-obsidian.js';
 
 export const I18N_MESSAGES = Object.freeze({
   en: Object.freeze({
     pageTitle: 'PalaceKernel — Plain-Markdown Anti-Rot Memory Across 7 AI Tools',
     navAria: 'Sections',
     nav01: '01 Dilemma', nav02: '02 Scenes', nav03: '03 Benchmarks',
-    nav04: '04 Layers', nav05: '05 Setup', nav06: '06 FAQ',
+    nav04: '04 Layers', nav05: '05 Setup', nav06: '06 Obsidian', nav07: '07 FAQ',
     themeSystem: 'Auto', themeDark: 'Ink', themeLight: 'Paper',
     themeGroupAria: 'Color theme', langGroupAria: 'Display language',
     heroEyebrow: 'LOCAL-FIRST COGNITIVE MICROKERNEL · 7 AI TOOLS + STDIO',
@@ -120,7 +121,7 @@ export const I18N_MESSAGES = Object.freeze({
     errWinCmdMeta: 'Path contains cmd.exe metacharacters (& | < > ^ %) incompatible with npx mode on Windows.',
     errTarget: 'Select a supported host and operating system.',
     invalidConfigNotice: 'Fix the palace path above to render a valid configuration.',
-    sec6Rail: '06 / APPENDIX',
+    sec6Rail: '07 / APPENDIX',
     sec6Note: 'Zero-install npx commands (Node.js >= 22.5), isolation, and honest FAQ.',
     faqTitle: 'Quickstart CLI, safety, and FAQ.',
     idx1Q: 'Initialize a palace and run redacted health checks',
@@ -140,12 +141,13 @@ export const I18N_MESSAGES = Object.freeze({
     footerNote: '@damonless · MIT License · Zero-build static portal (0 external requests)',
     footerDocs: 'INSTALL.md', footerCompare: 'COMPARISONS.md', footerRepo: 'Repository ↗',
     ...SANDBOX_I18N_EN,
+    ...OBSIDIAN_I18N_EN,
   }),
   'zh-CN': Object.freeze({
     pageTitle: 'PalaceKernel — 跨 7 款 AI 工具的纯 Markdown 防腐烂记忆层',
     navAria: '页面导航',
     nav01: '01 痛点', nav02: '02 场景', nav03: '03 基准',
-    nav04: '04 架构', nav05: '05 配置', nav06: '06 附录',
+    nav04: '04 架构', nav05: '05 配置', nav06: '06 Obsidian', nav07: '07 附录',
     themeSystem: '自动', themeDark: '墨黑', themeLight: '暖纸',
     themeGroupAria: '配色主题', langGroupAria: '界面语言',
     heroEyebrow: '本地优先认知微内核 · 7 款 AI 工具 + 通用 STDIO',
@@ -260,7 +262,7 @@ export const I18N_MESSAGES = Object.freeze({
     errWinCmdMeta: '路径含 Windows npx 模式不兼容的 cmd.exe 元字符（& | < > ^ %）。',
     errTarget: '请选择受支持的宿主与操作系统。',
     invalidConfigNotice: '请先修正上方宫殿路径，再输出合法配置。',
-    sec6Rail: '06 / 附录与命令',
+    sec6Rail: '07 / 附录与命令',
     sec6Note: '免安装 npx 命令（需 Node.js >= 22.5）、隔离卸载与常见问题。',
     faqTitle: '快速上手、安全机制与常见问题。',
     idx1Q: '初始化宫殿并执行脱敏自检',
@@ -280,5 +282,6 @@ export const I18N_MESSAGES = Object.freeze({
     footerNote: '@damonless · MIT 协议 · 零构建静态页面（零外部请求）',
     footerDocs: 'INSTALL.md', footerCompare: 'COMPARISONS.md', footerRepo: '源码仓库 ↗',
     ...SANDBOX_I18N_ZH,
+    ...OBSIDIAN_I18N_ZH,
   }),
 });

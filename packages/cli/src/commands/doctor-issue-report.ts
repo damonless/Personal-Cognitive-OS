@@ -1,18 +1,27 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { pathToFileURL } from 'node:url';
 import type { InstallProfile, LocalBinding, MountEntry } from '@pcos/contracts';
 import type { HealthScoreReport } from '@pcos/curator';
 import { PUBLIC_PII_RULES, STRONG_PREFIX_SECRET_RULES, isReservedPublicEmail, isValidCnResidentId, scrubLocalUserPaths } from '@pcos/gatekeeper';
-import { resolveInstallProfile, type ResolvedMount } from '@pcos/palace-fs';
+import type { ResolvedMount } from '@pcos/palace-fs';
 import { CLI_EXIT_CODES, type CliCommandOutcome } from '../output.js';
+import {
+  collectOptionalLayerWarnings,
+  evaluateOptionalLayers,
+  resolveCliPackageVersion,
+  type OptionalLayerStatus,
+  type OptionalLayersReport,
+} from './doctor-optional-layers.js';
 
-export type OptionalLayerStatus = 'present' | 'missing' | 'skipped_by_profile';
-export interface OptionalLayersReport {
-  readonly obsidian: { readonly layer: 'layer-b'; readonly status: OptionalLayerStatus };
-  readonly cataloging_assets: { readonly layer: 'layer-c'; readonly status: OptionalLayerStatus };
-}
+export {
+  collectOptionalLayerWarnings,
+  evaluateOptionalLayers,
+  resolveCliPackageVersion,
+  type OptionalLayerStatus,
+  type OptionalLayersReport,
+};
 interface ScrubberContext {
   readonly scrub: (text: string) => string; readonly scrubRef: (ref: string) => string;
   readonly scrubDocKey: (docKey: string) => string; readonly anonymizeMountId: (mountId: string) => string;
@@ -43,54 +52,6 @@ const NEW_REF_HEAD_RE = /^(?:[A-Za-z][A-Za-z0-9+.-]*:\/\/|[A-Za-z]:[\\/]|\\\\|<[
 const escapeRegExp = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const boundedRe = (token: string, flags: string): RegExp => new RegExp(`(?<![A-Za-z0-9_-])${escapeRegExp(token)}(?![A-Za-z0-9_-])`, flags);
 const sortByLenDesc = (values: Iterable<string>): string[] => [...values].sort((a, b) => b.length - a.length);
-
-/** Resolve CLI package version from bundle root or relative `package.json`. */
-export function resolveCliPackageVersion(): string {
-  const envRoot = process.env['PCOS_PACKAGE_ROOT']?.trim();
-  const candidates = [
-    ...(envRoot ? [path.join(envRoot, 'package.json')] : []),
-    fileURLToPath(new URL('../../package.json', import.meta.url)),
-    fileURLToPath(new URL('../../../../package.json', import.meta.url)),
-  ];
-  for (const file of candidates) {
-    if (!fs.existsSync(file)) continue;
-    try {
-      const parsed = JSON.parse(fs.readFileSync(file, 'utf8')) as { version?: unknown };
-      if (typeof parsed.version === 'string' && parsed.version.trim()) return parsed.version.trim();
-    } catch { /* Try next candidate manifest. */ }
-  }
-  return 'unknown';
-}
-
-/** Evaluate optional Layer B/C presence based on `.pcos/local.yaml` `install_profile`. */
-export function evaluateOptionalLayers(
-  palaceRoot: string,
-  localBinding?: LocalBinding | null
-): { readonly installProfile: InstallProfile; readonly optionalLayers: OptionalLayersReport } {
-  const installProfile = resolveInstallProfile(localBinding);
-  const obsidianStatus: OptionalLayerStatus =
-    installProfile === 'core' ? 'skipped_by_profile' : fs.existsSync(path.join(palaceRoot, '.obsidian')) ? 'present' : 'missing';
-  let assetsStatus: OptionalLayerStatus = 'skipped_by_profile';
-  if (installProfile === 'full') {
-    const rawAssets = localBinding?.bindings?.['ASSETS_ROOT'];
-    const assetsRoot = rawAssets ? path.resolve(palaceRoot, rawAssets) : path.join(palaceRoot, '.pcos', 'assets');
-    assetsStatus = fs.existsSync(path.join(assetsRoot, 'manifest.yaml')) ? 'present' : 'missing';
-  }
-  return {
-    installProfile,
-    optionalLayers: {
-      obsidian: { layer: 'layer-b', status: obsidianStatus },
-      cataloging_assets: { layer: 'layer-c', status: assetsStatus },
-    },
-  };
-}
-
-export function collectOptionalLayerWarnings(installProfile: InstallProfile, layers: OptionalLayersReport): string[] {
-  const warnings: string[] = [];
-  if (layers.obsidian.status === 'missing') warnings.push(`Optional Layer B (.obsidian/) is missing for install_profile "${installProfile}"`);
-  if (layers.cataloging_assets.status === 'missing') warnings.push(`Optional Layer C (ASSETS_ROOT/manifest.yaml) is missing for install_profile "${installProfile}"`);
-  return warnings;
-}
 
 function collectMountMap(
   mounts: readonly ResolvedMount[],

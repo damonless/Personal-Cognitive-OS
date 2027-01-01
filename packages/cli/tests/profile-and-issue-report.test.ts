@@ -217,47 +217,105 @@ describe('@pcos/cli install_profile & doctor --issue-report', () => {
     }
   });
 
-  it('emits profile-aware optional layer warnings for core, obsidian, and full profiles', async () => {
+  it('emits profile-aware optional layer statuses and zero-WARN first-run for obsidian/full profiles', async () => {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'pcos-profile-doctor-'));
-    const palaceDir = path.join(tmp, 'palace');
+    const coreDir = path.join(tmp, 'palace-core');
+    const obsStarterDir = path.join(tmp, 'palace-obs-starter');
+    const fullDir = path.join(tmp, 'palace-full');
     try {
-      await execCli(['init', '--dir', palaceDir, '--profile', 'core', '--json'], tmp);
-      const coreDoc = await execCli(['doctor', '--palace', palaceDir, '--json'], tmp);
+      await execCli(['init', '--dir', coreDir, '--profile', 'core', '--json'], tmp);
+      const coreDoc = await execCli(['doctor', '--palace', coreDir, '--json'], tmp);
       assert.equal(coreDoc.code, CLI_EXIT_CODES.OK);
       assert.deepEqual(coreDoc.json?.data['optional_layers'], {
         obsidian: { layer: 'layer-b', status: 'skipped_by_profile' },
         cataloging_assets: { layer: 'layer-c', status: 'skipped_by_profile' },
       });
-      assert.equal((coreDoc.json?.meta?.warnings ?? []).filter((w) => w.includes('Optional Layer')).length, 0);
+      assert.equal((coreDoc.json?.meta?.warnings ?? []).length, 0);
 
-      const localPath = path.join(palaceDir, '.pcos', 'local.yaml');
-      const cfg = parsePcosYaml(fs.readFileSync(localPath, 'utf8'));
-      cfg['install_profile'] = 'obsidian';
-      fs.writeFileSync(localPath, stringifyPcosYaml(cfg), 'utf8');
-      const obsMissing = await execCli(['doctor', '--palace', palaceDir, '--json'], tmp);
-      assert.equal((obsMissing.json?.data['optional_layers'] as Record<string, { status: string }>)['obsidian']?.status, 'missing');
-      assert.equal((obsMissing.json?.data['optional_layers'] as Record<string, { status: string }>)['cataloging_assets']?.status, 'skipped_by_profile');
-      assert.ok((obsMissing.json?.meta?.warnings ?? []).some((w) => w.includes('Layer B')));
-      assert.ok(!(obsMissing.json?.meta?.warnings ?? []).some((w) => w.includes('Layer C')));
+      for (const extraArgs of [[], ['--starter']] as const) {
+        const usePalaceFlag = extraArgs.length > 0;
+        const target = usePalaceFlag ? obsStarterDir : path.join(tmp, 'palace-obs');
+        const dirFlag = usePalaceFlag ? '--palace' : '--dir';
+        const initRes = await execCli(['init', dirFlag, target, '--profile', 'obsidian', ...extraArgs, '--json'], tmp);
+        assert.equal(initRes.code, CLI_EXIT_CODES.OK);
+        assert.equal(fs.existsSync(path.join(target, '.obsidian')), false);
+        assert.match(fs.readFileSync(path.join(target, '.gitignore'), 'utf8'), /\.obsidian\/graph\.json/);
 
-      fs.mkdirSync(path.join(palaceDir, '.obsidian'), { recursive: true });
-      const obsPresent = await execCli(['doctor', '--palace', palaceDir, '--json'], tmp);
+        const obsJson = await execCli(['doctor', '--palace', target, '--json'], tmp);
+        assert.equal(obsJson.code, CLI_EXIT_CODES.OK);
+        assert.deepEqual(obsJson.json?.data['optional_layers'], {
+          obsidian: { layer: 'layer-b', status: 'pending_first_open' },
+          cataloging_assets: { layer: 'layer-c', status: 'skipped_by_profile' },
+        });
+        assert.deepEqual(obsJson.json?.meta?.warnings ?? [], []);
+
+        const obsHuman = await execCli(['doctor', '--palace', target], tmp);
+        assert.equal(obsHuman.code, CLI_EXIT_CODES.OK);
+        assert.match(obsHuman.stdout, /^\[OK\] Palace Health Score: 100\/100/m);
+        assert.equal(obsHuman.stdout.includes('[WARN]'), false);
+        assert.equal(obsHuman.stderr, '');
+        assert.match(obsHuman.stdout, /Info: Optional Layer B \(\.obsidian\/\) is pending first open/);
+        assert.equal(fs.existsSync(path.join(target, '.obsidian')), false);
+
+        const obsReportJson = await execCli(['doctor', '--palace', target, '--issue-report', '--json'], tmp);
+        assert.equal(obsReportJson.code, CLI_EXIT_CODES.OK);
+        assert.equal((obsReportJson.json?.data['optional_layers'] as Record<string, { status: string }>)['obsidian']?.status, 'pending_first_open');
+        assert.deepEqual(obsReportJson.json?.data['sanitized_warnings'], []);
+        const obsReportMd = await execCli(['doctor', '--palace', target, '--issue-report'], tmp);
+        assert.equal(obsReportMd.code, CLI_EXIT_CODES.OK);
+        assert.equal(obsReportMd.stderr, '');
+        assert.match(obsReportMd.stdout, /\| obsidian \| layer-b \| pending_first_open \|/);
+        assert.match(obsReportMd.stdout, /## Warnings\r?\n- none/);
+      }
+
+      const obsidianPath = path.join(obsStarterDir, '.obsidian');
+      fs.writeFileSync(obsidianPath, 'blocking file', 'utf8');
+      const obsCollision = await execCli(['doctor', '--palace', obsStarterDir, '--json'], tmp);
+      assert.equal((obsCollision.json?.data['optional_layers'] as Record<string, { status: string }>)['obsidian']?.status, 'missing');
+      assert.ok((obsCollision.json?.meta?.warnings ?? []).some((w) => /Layer B \(\.obsidian\/\) is not an accessible directory/.test(w)));
+      const obsCollisionHuman = await execCli(['doctor', '--palace', obsStarterDir], tmp);
+      assert.match(obsCollisionHuman.stdout, /^\[WARN\]/m);
+      assert.match(obsCollisionHuman.stderr, /Layer B \(\.obsidian\/\) is not an accessible directory/);
+      assert.equal(obsCollisionHuman.stdout.includes('pending first open'), false);
+
+      fs.rmSync(obsidianPath);
+      const linkedVaultDir = path.join(tmp, 'external-obsidian-cfg');
+      fs.mkdirSync(linkedVaultDir, { recursive: true });
+      fs.symlinkSync(linkedVaultDir, obsidianPath, process.platform === 'win32' ? 'junction' : 'dir');
+      const obsLinked = await execCli(['doctor', '--palace', obsStarterDir, '--json'], tmp);
+      assert.equal((obsLinked.json?.data['optional_layers'] as Record<string, { status: string }>)['obsidian']?.status, 'present');
+      assert.deepEqual(obsLinked.json?.meta?.warnings ?? [], []);
+
+      fs.rmSync(linkedVaultDir, { recursive: true, force: true });
+      const obsBrokenLink = await execCli(['doctor', '--palace', obsStarterDir, '--json'], tmp);
+      assert.equal((obsBrokenLink.json?.data['optional_layers'] as Record<string, { status: string }>)['obsidian']?.status, 'missing');
+      assert.ok((obsBrokenLink.json?.meta?.warnings ?? []).some((w) => /Layer B \(\.obsidian\/\) is not an accessible directory/.test(w)));
+
+      fs.rmSync(obsidianPath);
+      fs.mkdirSync(obsidianPath, { recursive: true });
+      const obsPresent = await execCli(['doctor', '--palace', obsStarterDir, '--json'], tmp);
       assert.equal((obsPresent.json?.data['optional_layers'] as Record<string, { status: string }>)['obsidian']?.status, 'present');
-      assert.equal((obsPresent.json?.meta?.warnings ?? []).filter((w) => w.includes('Optional Layer')).length, 0);
+      assert.deepEqual(obsPresent.json?.meta?.warnings ?? [], []);
+      const obsPresentHuman = await execCli(['doctor', '--palace', obsStarterDir], tmp);
+      assert.equal(obsPresentHuman.stdout.includes('pending first open'), false);
 
-      cfg['install_profile'] = 'full';
-      fs.writeFileSync(localPath, stringifyPcosYaml(cfg), 'utf8');
-      const assetsManifest = path.join(palaceDir, '.pcos', 'assets', 'manifest.yaml');
-      if (fs.existsSync(assetsManifest)) fs.rmSync(assetsManifest);
-      const fullMissing = await execCli(['doctor', '--palace', palaceDir, '--json'], tmp);
-      assert.equal((fullMissing.json?.data['optional_layers'] as Record<string, { status: string }>)['cataloging_assets']?.status, 'missing');
+      await execCli(['init', '--dir', fullDir, '--profile', 'full', '--json'], tmp);
+      const fullInit = await execCli(['doctor', '--palace', fullDir, '--json'], tmp);
+      assert.deepEqual(fullInit.json?.data['optional_layers'], {
+        obsidian: { layer: 'layer-b', status: 'pending_first_open' },
+        cataloging_assets: { layer: 'layer-c', status: 'present' },
+      });
+      assert.deepEqual(fullInit.json?.meta?.warnings ?? [], []);
+
+      const assetsManifest = path.join(fullDir, '.pcos', 'assets', 'manifest.yaml');
+      fs.rmSync(assetsManifest);
+      const fullMissing = await execCli(['doctor', '--palace', fullDir, '--json'], tmp);
+      assert.deepEqual(fullMissing.json?.data['optional_layers'], {
+        obsidian: { layer: 'layer-b', status: 'pending_first_open' },
+        cataloging_assets: { layer: 'layer-c', status: 'missing' },
+      });
       assert.ok((fullMissing.json?.meta?.warnings ?? []).some((w) => w.includes('Layer C')));
-
-      fs.mkdirSync(path.dirname(assetsManifest), { recursive: true });
-      fs.writeFileSync(assetsManifest, 'vault_id: demo-assets\n', 'utf8');
-      const fullPresent = await execCli(['doctor', '--palace', palaceDir, '--json'], tmp);
-      assert.equal((fullPresent.json?.data['optional_layers'] as Record<string, { status: string }>)['cataloging_assets']?.status, 'present');
-      assert.equal((fullPresent.json?.meta?.warnings ?? []).filter((w) => w.includes('Optional Layer')).length, 0);
+      assert.ok(!(fullMissing.json?.meta?.warnings ?? []).some((w) => w.includes('Layer B')));
     } finally {
       fs.rmSync(tmp, { recursive: true, force: true });
     }
