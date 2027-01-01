@@ -1,7 +1,7 @@
 {
   "name": "personal-cognitive-os",
   "private": true,
-  "version": "1.6.0",
+  "version": "1.7.0",
   "description": "PalaceKernel — One plain-Markdown memory layer across your AI tools that catches stale notes before your agent trusts them. Zero-dependency node:sqlite FTS5, live AST drift checks, and 5-tool Meta-MCP (with optional Obsidian workbench and cold-assets cataloging).",
   "license": "MIT",
   "repository": {
