@@ -18,7 +18,7 @@ editable: human-owned
 
 # PCOS 推进计划书 · PLAN-0012：发布前口径统一、防漂移工程棘轮、60 秒 Aha 闭环与分阶段破圈（Target: `v1.7.0`）
 
-> **计划编号**：`PLAN-0012` · **文件命名**：`docs/plans/PLAN-0012-launch-readiness-unified-narrative-and-aha-experience.md` · **目标版本**：`v1.7.0`（单一发版；Wave 1–2 不单发 `v1.6.1`，先修补线上 GitHub 仓库/About/`v1.6.0` Release 与本地打包/棘轮代码） · **状态**：`in-progress`（Wave 1 · frontmatter 使用合同值 `status: active`）
+> **计划编号**：`PLAN-0012` · **文件命名**：`docs/plans/PLAN-0012-launch-readiness-unified-narrative-and-aha-experience.md` · **目标版本**：`v1.7.0`（单一发版；Wave 1–3 不单发 `v1.6.1`，先修补线上 GitHub 仓库/About/`v1.6.0` Release 与本地打包/棘轮/叙事/门户代码） · **状态**：`in-progress`（Wave 1–3 Done · 待 Wave 4 · frontmatter 使用合同值 `status: active`）
 > **基线 Commit**：`0cfbe7a`（`v1.6.0`） · **立项时间**：`2026-12-31 21:20 +08:00` · **动工时间**：`2027-01-01 18:25 +08:00` · **完工时间**：`TBD`
 
 ---
@@ -102,7 +102,7 @@ flowchart LR
 | Step 0 (核查、红队头脑风暴与 `PLAN-0012` 立项草案) | `2026-12-31 21:08` | `2026-12-31 21:30` | `84e28dd` | `feat(multi)` | 完成 3 路独立核查与战略红队评审，起草 `PLAN-0012` 并在拍板 `DEC-1`–`DEC-4` 后随 Wave 1 入库 |
 | Wave 1 (渠道止血、仓库更名与发布修补 · 汇入 `v1.7.0`) | `2027-01-01 18:25` | `2027-01-01 18:46` | `84e28dd` | `feat(multi)` (Tier 2) | 完成 GitHub 仓更名 `damonless/palacekernel`、About 官网/描述/Topics 与线上 `v1.6.0` Release 正文修补+42s MP4 挂载；拆分 `scripts/markdown-links.mjs`（`113L`）实现 npm 纯英文 README 绝对链接重写（`pack-npm-bundle.mjs` `332L`）与 `render-release-notes.mjs`（`125L`）；生成无版本号 `1200×630` `og-card.png`（`166.8 KiB`）并补齐 `canonical`/OG/Twitter 与 `INSTALL.md` VS Code/Codex 说明；全仓测试 `371/374`（`0` fail）、Tooling `31/31`、`check:limits` `0/0`、`pre-push-guard` `516` OK，独立两轮红队复审 `PASS` |
 | Wave 2 (防漂移棘轮与 CLI 修复 · 汇入 `v1.7.0`) | `2027-01-01 18:54` | `2027-01-01 19:16` | `26ff67b` | `feat(multi)` (Tier 2) | 新建 `benchmarks/claims-ssot.json`，将 4 份 `hero-*.svg` 彻底去版本号/去易变小数/清低对比旧色并双向字节对齐，全仓 6 份公开文档对齐至 `v1.6.0` Linux CI（`1.61 ms` / `648t` / `24.3×`）与 `v1.5.0` Windows 基线并由 `docs-claims.test.mjs` 机测锁定；修复 `init → doctor → search → doctor` 文档计数 `13 → 33` 跳变并拆分 `palace_docs`/`kit_docs`，补齐全 16 子命令专属 `--help`/`help <subcmd>` 与 `PURE_BOOL_FLAGS` 防误写盘、纯语法 Node `>= 22.5.0` 预检、`mcp-config` 交互终端/`--hints` 路径与深链提示、单包 bin 反序参数路由与 `isTTY` 透传，及 `@pcos/mcp-server` `attachStdio` 关闭竞态防护与 EOF `stdout` 排空关库；全仓 `typecheck`、`npm test`、复修 89/89、`check:limits` 0/0、`pre-push-guard` 519 文件 OK，独立两轮红队复审 `PASS` |
-| Wave 3 (`v1.7.0` 架构 C 统一叙事与极客透明包) | `TBD` | `TBD` | `TBD` | `TBD` | 待动工 |
+| Wave 3 (`v1.7.0` 架构 C 统一叙事与极客透明包) | `2027-01-01 20:12` | `2027-01-01 20:33` | `293f269` | `feat(multi)` (Tier 2) | 按 `DEC-1`–`DEC-4` 统一 `PalaceKernel` 架构 C 对外叙事（双语 README 合计 `13,411 B <= 14,000 B`、`CONTRIBUTING.md`、`benchmarks/README.md`、`docs/COMPARISONS.md`、`package.json` 保持 `1.6.0`）；主表提升 `PostToolUseFailure` ~12 ms 报错自召回与 Ring 0–3 雇主隔离 7 步净空退场，全渠道清零 `24.3×/18×/8.4×` 自比倍率并按 `Linux CI`/`Windows P95` 分列实测，补齐 `EXT-003` 样本量（`99` 篇：`n=12/10/8/5`）与 `< 2.5 s` 复现命令、竞品延迟“估算（非实测）”声明及诚实边界/Why 5 Tools/Not MemPalace；门户实现 100% `data-i18n`（含 `<title>` 与 Recall SVG `<text>`）、清零生硬直译、第 05 节 `Generic stdio`/Antigravity Hook 作用域隔离、第 06 节全量 `npx -y palacekernel ... --palace`、全站字号 `>= 11px` 与 `390px` 零横滚堆叠卡片表；双端门禁新增动态 SSOT 与防漏译/防 `<11px`/防裸 `pcos` 棘轮；本地全量测试 `383/386`（`0` fail）、`check:limits` `0/0`、`pre-push-guard` `519` OK、`pack-npm-bundle --smoke-test` `438.4 KB` PASS、实机浏览器 `1440×900`/`390×844`/`375×812` `8/8 PASS` 及独立红队二轮终审 `PASS`（7/7 项 Round 1 缺陷闭环） |
 | Wave 4 (`v1.7.0` 60 秒 Aha 与 4 幕沙盒) | `TBD` | `TBD` | `TBD` | `TBD` | 待动工 |
 | Wave 5 (Obsidian 承接闭环与分阶段发布) | `TBD` | `TBD` | `TBD` | `TBD` | 待动工 |
 
