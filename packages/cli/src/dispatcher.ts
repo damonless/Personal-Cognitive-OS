@@ -1,6 +1,7 @@
 import { getBoolFlag, parseCliArgs, type ParsedCliArgs } from './args.js';
 import { runBootstrapCommand } from './commands/bootstrap.js';
 import { runCurateCommand } from './commands/curate.js';
+import { runDemoCommand } from './commands/demo.js';
 import { runDoctorCommand } from './commands/doctor.js';
 import { runIndexCommand, runInspectCommand, runSearchCommand } from './commands/index.js';
 import { runIngestCommand } from './commands/ingest.js';
@@ -27,7 +28,7 @@ const HELP_TEXT = [
   '',
   'Subcommands:',
   '  init | mount | unmount | index | search | inspect | ingest',
-  '  bootstrap | doctor | stats | curate | sync-hosts (sync) | undo-pref | migrate | mcp-config',
+  '  bootstrap | doctor | stats | curate | sync-hosts (sync) | undo-pref | migrate | mcp-config | demo',
   '',
   'Global Flags:',
   '  --palace <dir>   Override palace root (or PCOS_PALACE_ROOT)',
@@ -53,6 +54,7 @@ const SUBCOMMAND_RUNNERS: Readonly<
   'undo-pref': runUndoPrefCommand,
   migrate: runMigrateCommand,
   'mcp-config': runMcpConfigCommand,
+  demo: runDemoCommand,
 };
 
 const hasOwn = (obj: object, key: string): boolean => Object.prototype.hasOwnProperty.call(obj, key);

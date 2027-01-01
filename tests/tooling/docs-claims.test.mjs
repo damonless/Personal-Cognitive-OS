@@ -68,7 +68,7 @@ function collectPublicMarkdownFiles() {
   for (const entry of fs.readdirSync(REPO_ROOT, { withFileTypes: true })) {
     if (entry.isFile() && entry.name.endsWith('.md')) files.add(path.join(REPO_ROOT, entry.name));
   }
-  for (const dir of ['docs', 'schemas', 'kits', 'integrations', 'palace-template', 'assets-template', 'benchmarks']) {
+  for (const dir of ['docs', 'schemas', 'kits', 'integrations', 'palace-template', 'assets-template', 'benchmarks', 'examples']) {
     for (const file of walkMarkdown(path.join(REPO_ROOT, dir))) files.add(file);
   }
   const pkgsDir = path.join(REPO_ROOT, 'packages');
@@ -294,7 +294,7 @@ test('CLI subcommands and 5-tool Meta-MCP docs match runtime 1:1', async () => {
   const code = await runCli(['--help', '--json'], { stdout: (s) => { out += s; }, stderr: () => {} });
   assert.equal(code, 0);
   const runtime = JSON.parse(out).data.subcommands;
-  assert.equal(runtime.length, 16, `Expected 16 runtime subcommands, got ${runtime.length}`);
+  assert.equal(runtime.length, 17, `Expected 17 runtime subcommands, got ${runtime.length}`);
 
   const uxDoc = fs.readFileSync(path.join(REPO_ROOT, 'docs/03-UX-INTERACTION.md'), 'utf8');
   const col1Cmds = parseUxShippedSubcommands(uxDoc);
@@ -329,6 +329,7 @@ test('Core 6 frontmatter contract and public visibility pass across governed doc
     ...walkMarkdown(path.join(REPO_ROOT, 'docs/plans')).filter((f) => /^(?:0001-|PLAN-).*\.md$/.test(path.basename(f))),
     ...walkMarkdown(path.join(REPO_ROOT, 'kits')).filter((f) => !/^kits\/(?:[^/]+\/)?README\.md$/.test(toRel(f))),
     ...walkMarkdown(path.join(REPO_ROOT, 'palace-template')),
+    ...walkMarkdown(path.join(REPO_ROOT, 'examples/sample-palace')),
   ];
   const errors = [];
   for (const absPath of targets) {
@@ -383,7 +384,7 @@ test('claims SSOT matches package version and anchors public docs and SVG parity
   const retiredRe = /2\.19\s*ms|\b649t\b|\b649\s+tokens\b|18\.0[×x]|0\.33\s*ms|1\.40\s*ms|7\.31\s*ms/i;
   const metricDocs = ['README.md', 'README.zh-CN.md', 'docs/site/index.html', 'docs/COMPARISONS.md', 'benchmarks/README.md'];
 
-  for (const rel of [...metricDocs, 'docs/site/i18n-data.js']) {
+  for (const rel of [...metricDocs, 'docs/site/i18n-data.js', 'docs/site/i18n-sandbox.js']) {
     const text = fs.readFileSync(path.join(REPO_ROOT, rel), 'utf8');
     if (metricDocs.includes(rel)) {
       assert.ok(text.includes(linuxSla4) || text.includes(linuxSla4Raw), `${rel}: missing SSOT Linux SLA-4`);

@@ -23,7 +23,7 @@ const BUNDLE_BOOL_FLAGS = new Set([
   '--help', '-h', '--json', '--verify', '--dry-run', '--force',
   '--self-test', '--deeplink', '--hints', '--fix', '--full',
   '--rebuild', '--include-ro', '--issue-report', '--auto',
-  '--check', '--apply', '--purge', '--delete-files', '--federated',
+  '--check', '--apply', '--purge', '--delete-files', '--federated', '--starter',
 ]);
 
 export function isSupportedNodeVersion(ver) {

@@ -29,7 +29,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/assets/palacekernel-hero-10s.gif" alt="PalaceKernel v1.6.0 live AST drift detection and sub-3ms retrieval" width="760" />
+  <img src="docs/assets/palacekernel-demo-25s.gif" alt="PalaceKernel 25s cross-host recall, AST drift detection, failure auto-recall, and secret gate demo" width="760" />
   <br />
   <sub><em>Dogfooded daily by <a href="https://github.com/damonless">@damonless</a> across 10 repos · 536 cards · 352 cold assets · 1,078+ real MCP retrievals.</em></sub>
 </p>
@@ -55,7 +55,8 @@
 Requires **Node.js `>= 22.5`** and one-time CLI setup (0 native builds, 0 runtime npm deps):
 
 ```bash
-npx -y palacekernel init --dir ./my-palace --assets-root ./my-assets
+npx -y palacekernel demo
+npx -y palacekernel init --dir ./my-palace --assets-root ./my-assets --starter
 npx -y palacekernel doctor --palace ./my-palace
 npx -y palacekernel search --palace ./my-palace --level L0
 ```
@@ -67,7 +68,7 @@ npx -y palacekernel mcp-config --host cursor --palace ./my-palace
 npx -y palacekernel doctor --palace ./my-palace --issue-report
 ```
 
-> Source build, `.tgz` bundle, optional Obsidian/cataloging → [`docs/INSTALL.md`](docs/INSTALL.md).
+> Browse a sample palace → [`examples/sample-palace/`](examples/sample-palace/README.md) · Source build, `.tgz`, optional Obsidian/cataloging → [`docs/INSTALL.md`](docs/INSTALL.md).
 
 ---
 

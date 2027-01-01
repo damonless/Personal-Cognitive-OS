@@ -8,7 +8,7 @@ export interface ParsedCliArgs {
   readonly flags: Readonly<Record<string, FlagValue>>;
 }
 
-const PURE_BOOL_FLAGS = new Set(['help', 'json', 'hints', 'deeplink', 'issue-report']);
+const PURE_BOOL_FLAGS = new Set(['help', 'json', 'hints', 'deeplink', 'issue-report', 'starter']);
 
 function appendFlag(
   flags: Record<string, FlagValue>,
@@ -61,7 +61,7 @@ export function parseCliArgs(argv: readonly string[]): ParsedCliArgs {
         continue;
       }
       const next = argv[i + 1];
-      if (next !== undefined && !next.startsWith('--')) {
+      if (next !== undefined && !next.startsWith('--') && next !== '-h') {
         appendFlag(flags, body, next);
         i += 1;
       } else {

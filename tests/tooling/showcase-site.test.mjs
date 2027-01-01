@@ -332,6 +332,9 @@ test('showcase portal enforces 100% i18n coverage, idiomatic zh-CN, raw metrics,
   const hypeRe = /\b(?:24\.3|18\.0|18|8\.4)\s*[×x]/i;
   assert.doesNotMatch(indexHtml, hypeRe, 'index.html contains self-referential speedup multiplier');
   assert.doesNotMatch(i18nRaw, hypeRe, 'i18n-data.js contains self-referential speedup multiplier');
+  const i18nSandboxRaw = fs.readFileSync(path.join(SITE_DIR, 'i18n-sandbox.js'), 'utf8');
+  assert.doesNotMatch(i18nSandboxRaw, hypeRe, 'i18n-sandbox.js contains self-referential speedup multiplier');
+  assert.deepEqual(findBarePcosCommands(i18nSandboxRaw), [], 'i18n-sandbox.js contains bare pcos command');
 
   assert.ok(findSub11pxFonts('.a { font-size: .625rem; }').length > 0, 'font ratchet must catch leading-dot rem');
   assert.ok(findSub11pxFonts('.b { font: 500 9px/1.2 monospace; }').length > 0, 'font ratchet must catch font shorthand');
@@ -382,11 +385,53 @@ test('canonical external link whitelist blocks bypass payloads and other files',
   assert.ok(findForbiddenExternalLinks(valid, 'docs/site/other.html').length > 0);
 });
 
-test('showcase site and .github are excluded from npm bundle and README byte budget holds', () => {
+test('PLATE I exposes 4-act interactive sandbox tabs, matching tabpanels, action buttons, and npx demo', () => {
+  const indexHtml = fs.readFileSync(path.join(SITE_DIR, 'index.html'), 'utf8');
+  const sandboxJs = fs.readFileSync(path.join(SITE_DIR, 'sandbox.js'), 'utf8');
+  const views = ['cross-host', 'ast-drift', 'failure-recall', 'gate-exit'];
+  assert.match(indexHtml, /id="specimen-tablist"[^>]*role="tablist"/, 'missing #specimen-tablist role=tablist');
+  assert.match(indexHtml, /id="copy-demo-btn"[^>]*data-copy-value="npx -y palacekernel demo"/, 'missing npx demo copy action');
+  for (const view of views) {
+    const tabRe = new RegExp(
+      `class="specimen-tab"[^>]*data-specimen="${view}"[^>]*aria-controls="specimen-panel-${view}"`,
+      'i'
+    );
+    const panelRe = new RegExp(
+      `id="specimen-panel-${view}"[^>]*role="tabpanel"[^>]*aria-labelledby="specimen-tab-${view}"`,
+      'i'
+    );
+    assert.match(indexHtml, tabRe, `missing specimen tab for "${view}"`);
+    assert.match(indexHtml, panelRe, `missing specimen tabpanel for "${view}"`);
+  }
+  for (const btnId of ['simulate-drift-btn', 'simulate-recall-btn', 'run-gate-btn']) {
+    assert.match(indexHtml, new RegExp(`id="${btnId}"`), `missing sandbox action button #${btnId}`);
+  }
+  for (const selector of ['data-sb-host="cursor"', 'data-sb-host="claude-code"', 'data-sb-host="codex"', 'data-sb-layer="l0"', 'data-sb-layer="l1"', 'data-sb-layer="l2"', 'data-sb-gate-mode="secret"', 'data-sb-gate-mode="exit"']) {
+    assert.ok(indexHtml.includes(selector), `missing sandbox toggle ${selector}`);
+  }
+  assert.match(sandboxJs, /ArrowLeft/, 'sandbox.js must support ArrowLeft tab navigation');
+  assert.match(sandboxJs, /ArrowRight/, 'sandbox.js must support ArrowRight tab navigation');
+  assert.match(sandboxJs, /Home/, 'sandbox.js must support Home tab navigation');
+  assert.match(sandboxJs, /End/, 'sandbox.js must support End tab navigation');
+  assert.doesNotMatch(sandboxJs, /\binnerHTML\b/, 'sandbox.js must not use innerHTML');
+  assert.doesNotMatch(indexHtml, /sk_live_[A-Za-z0-9]{20,}/, 'index.html must use clearly redacted fake placeholder token');
+  const i18nSandbox = fs.readFileSync(path.join(SITE_DIR, 'i18n-sandbox.js'), 'utf8');
+  assert.doesNotMatch(i18nSandbox, /sk_live_[A-Za-z0-9]{20,}/, 'i18n-sandbox.js must use clearly redacted fake placeholder token');
+  const siteCss = fs.readFileSync(path.join(SITE_DIR, 'styles.css'), 'utf8');
+  for (const staleRule of siteCss.matchAll(/#specimen-plate\[data-drift="stale"\][^{]+/g)) {
+    assert.match(staleRule[0], /#specimen-panel-ast-drift\b/, `Act 2 stale selector leaks across panels: ${staleRule[0]}`);
+  }
+  assert.doesNotMatch(i18nSandbox, /PCOS_ERR_SECRET_LEAK/, 'use real Gatekeeper code PCOS_ERR_CONFIDENTIALITY_BLOCK');
+  assert.ok(i18nSandbox.includes('PCOS_ERR_CONFIDENTIALITY_BLOCK'), 'missing PCOS_ERR_CONFIDENTIALITY_BLOCK');
+  assert.ok(i18nSandbox.includes('target_rel_path'), 'pcos_propose example must use real target_rel_path param');
+});
+
+test('showcase site, examples, and .github are excluded from npm bundle and README byte budget holds', () => {
   const tmpStage = fs.mkdtempSync(path.join(os.tmpdir(), 'pcos-showcase-stage-'));
   try {
     stagePalaceKernelBundle(REPO_ROOT, tmpStage);
     assert.equal(fs.existsSync(path.join(tmpStage, 'docs', 'site')), false);
+    assert.equal(fs.existsSync(path.join(tmpStage, 'examples')), false);
     assert.equal(fs.existsSync(path.join(tmpStage, '.github')), false);
   } finally {
     fs.rmSync(tmpStage, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });

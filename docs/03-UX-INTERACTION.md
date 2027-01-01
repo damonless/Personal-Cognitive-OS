@@ -238,7 +238,7 @@ LIMIT 15
 
 | 子命令 | 核心职责 | 关键选项 |
 | :--- | :--- | :--- |
-| `pcos init` | 由 `palace-template/` 初始化 Ring 0 宫殿与 `.pcos/local.yaml` | `--dir <path>`、`--assets-root <path>`、`--profile <core\|obsidian\|full>` |
+| `pcos init` | 由 `palace-template/` 初始化 Ring 0 宫殿与 `.pcos/local.yaml` | `--dir <path>`、`--assets-root <path>`、`--profile <core\|obsidian\|full>`、`--starter` |
 | `pcos mount` / `unmount` | 绑定仓内/外部 Ring 2 Pack，或执行 7 步零幽灵卸载 | `--id <mount>`、`--rel-path <dir>` / `--path <dir>`、`--mode ro\|gated-rw`、`--purge [--delete-files]` |
 | `pcos bootstrap` | 执行 C3 新仓 5 步接入（`PROFILE` + 实体镜像 + Hooks + 挂载绑定） | `--repo <dir>`、`--kit <id>`、`--mount <id>` |
 | `pcos ingest <path>` | Librarian CLI 入口：预提元信息并按路由触发编目 | `--zone <z>`、`--rel-path <r>`、`--project-slug <s>`、`--auto`、`--visibility <v>`、`--json` |
@@ -249,11 +249,15 @@ LIMIT 15
 | `pcos sync` / `sync-hosts` | 同步偏好至 `HostAdapter` 及执行 Ring 3 实体镜像（兼容别名 `sync-hosts`） | `--host <id>`、`--check`、`--json` |
 | `pcos migrate` | 旧版知识库与宫殿结构平迁工具 | `--dry-run`、`--json` |
 | `pcos mcp-config` | 生成 7 类宿主与通用 MCP 配置（JSON/TOML）、单行注册 CLI 及 Cursor/VS Code 原生深链 | `--host <id>`、`--palace <dir>`、`--mode npx\|source`、`--deeplink`、`--json` |
+| `pcos demo` | 在隔离临时目录运行 4 幕真实微内核演示（检索、AST 漂移、失败召回、门禁拦密钥） | `--keep [dir]`、`--json` |
 
 > **`v1.6.0` 零摩擦接入与自助排障交互契约（[`PLAN-0011`](plans/PLAN-0011-showcase-onboarding-and-governance-ratchet.md) Wave 2 / [`ADR-0003`](adr/ADR-0003-static-showcase-and-event-driven-host-hooks.md) 已落地）**：
 > - `pcos mcp-config`：支持 `--host <cursor|vscode|claude-code|claude-desktop|codex|windsurf|antigravity|generic> --palace <dir> [--mode npx|source] [--platform <win32|darwin|linux|posix>] [--deeplink] [--json]`，自动处理 Windows `cmd /c npx`、含空格路径分项 `args[]`、Codex TOML 及 Cursor/VS Code 原生一键安装深链（人类模式 `stdout` 纯净输出配置或深链以支持直接重定向）。
 > - `pcos init --profile <core|obsidian|full>`：将本机选装档位持久化至 `.pcos/local.yaml`（缺省 `"core"`），后续 `pcos doctor` 自动按档位跳过未选装的可选生态层。
 > - `pcos doctor --issue-report [--json]`：复用 `@pcos/gatekeeper` 规则集生成隐去本机绝对路径、用户名、主机名、私有挂载名与 `18+4` 密钥/PII 的标准化 Markdown 环境自检块，供用户一键复制粘贴至 GitHub Issue。
+>
+> **`v1.7.0` 60 秒 Aha 体验契约（[`PLAN-0012`](plans/PLAN-0012-launch-readiness-unified-narrative-and-aha-experience.md) Wave 4 已落地）**：
+> - `pcos demo [--keep [dir]] [--json]` 与 `pcos init --starter`：`demo` 在临时目录执行 4 幕真实内核演示并默认自动清理（`--keep <dir>` 仅接受新目录或空目录）；`init --starter` 按 `owner_root_rel_path` 幂等写入双语欢迎卡片 `80-Domains/starter-welcome-memory.md` 并输出首条记忆提示。
 
 ### 5.2 双模输出契约与标准退出码
 

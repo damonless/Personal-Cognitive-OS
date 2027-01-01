@@ -119,7 +119,7 @@ describe('pcos mcp-config', () => {
 
       const helpJson = await execCli(['--json'], tmp);
       const subs = helpJson.json?.data['subcommands'] as string[];
-      assert.equal(subs.length, 16);
+      assert.equal(subs.length, 17);
       assert.ok(subs.includes('mcp-config'));
     } finally {
       fs.rmSync(tmp, { recursive: true, force: true });

@@ -29,7 +29,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/assets/palacekernel-hero-10s.gif" alt="PalaceKernel v1.6.0 实时 AST 漂移捕获与亚 3ms 检索演示" width="760" />
+  <img src="docs/assets/palacekernel-demo-25s.gif" alt="PalaceKernel 25 秒跨宿主检索、AST 漂移拦截、报错召回与密钥门禁演示" width="760" />
   <br />
   <sub><em>由 <a href="https://github.com/damonless">@damonless</a> 在生产研发中自举：10 个代码仓 · 536 张卡片 · 352 份冷原件 · 1,078+ 次真实 MCP 检索。</em></sub>
 </p>
@@ -55,7 +55,8 @@
 需 **Node.js `>= 22.5`** 与一次性 CLI 配置（零原生编译，零运行时 npm 依赖）：
 
 ```bash
-npx -y palacekernel init --dir ./my-palace --assets-root ./my-assets
+npx -y palacekernel demo
+npx -y palacekernel init --dir ./my-palace --assets-root ./my-assets --starter
 npx -y palacekernel doctor --palace ./my-palace
 npx -y palacekernel search --palace ./my-palace --level L0
 ```
@@ -67,7 +68,7 @@ npx -y palacekernel mcp-config --host cursor --palace ./my-palace
 npx -y palacekernel doctor --palace ./my-palace --issue-report
 ```
 
-> 源码构建、离线 `.tgz`、可选 Obsidian/编目 → [`docs/INSTALL.md`](docs/INSTALL.md)。
+> 浏览样例宫殿 → [`examples/sample-palace/`](examples/sample-palace/README.md) · 源码构建、离线 `.tgz`、可选 Obsidian/编目 → [`docs/INSTALL.md`](docs/INSTALL.md)。
 
 ---
 

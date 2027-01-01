@@ -29,10 +29,12 @@ test('stagePalaceKernelBundle ships English README only, rewrites relative links
     assert.equal(fs.existsSync(path.join(stageDir, 'README.md')), true);
     assert.equal(fs.existsSync(path.join(stageDir, 'README.zh-CN.md')), false);
     assert.equal(fs.existsSync(path.join(stageDir, 'LICENSE')), true);
+    assert.equal(fs.existsSync(path.join(stageDir, 'examples')), false, 'examples/ must not be staged into npm bundle');
 
     const pkg = JSON.parse(fs.readFileSync(path.join(stageDir, 'package.json'), 'utf8'));
     assert.equal(pkg.files.includes('README.md'), true);
     assert.equal(pkg.files.includes('README.zh-CN.md'), false);
+    assert.equal(pkg.files.includes('examples'), false);
     assert.equal(pkg.homepage, 'https://damonless.github.io/palacekernel/');
     assert.equal(pkg.repository.url, 'https://github.com/damonless/palacekernel.git');
     assert.equal(pkg.bugs.url, 'https://github.com/damonless/palacekernel/issues');
@@ -45,10 +47,12 @@ test('stagePalaceKernelBundle ships English README only, rewrites relative links
       assert.match(url, /^https:\/\//, `Expected absolute HTTPS URL in staged README, got: ${url}`);
     }
     assert.equal(readme.includes('](docs/'), false, 'Staged README must not contain relative ](docs/ links');
+    assert.equal(readme.includes('](examples/'), false, 'Staged README must not contain relative ](examples/ links');
     assert.equal(readme.includes('](README.zh-CN.md'), false, 'Staged README must not contain relative ](README.zh-CN.md links');
     assert.equal(readme.includes('](LICENSE'), false, 'Staged README must not contain relative ](LICENSE links');
     assert.equal(readme.includes('damonless/Personal-Cognitive-OS'), false, 'Staged README must not reference legacy repo slug');
     assert.equal(readme.includes(`https://raw.githubusercontent.com/damonless/palacekernel/v${staged.version}/docs/assets/`), true);
+    assert.equal(readme.includes(`https://github.com/damonless/palacekernel/blob/v${staged.version}/examples/sample-palace/README.md`), true);
     assert.equal(readme.includes(`https://github.com/damonless/palacekernel/blob/v${staged.version}/LICENSE`), true);
     const preflight = buildNodePreflightSnippet();
     for (const binFile of ['palacekernel.mjs', 'pcos.mjs', 'pcos-mcp.mjs', 'pcos-antigravity-hook.mjs']) {
@@ -97,6 +101,8 @@ test('resolveBundleSubcommand routes mcp and init-assets regardless of flag orde
   assert.deepEqual(resolveBundleSubcommand(['--palace', './p', 'init']), { cmd: 'init', idx: 2, rest: ['--palace', './p'] });
   assert.deepEqual(resolveBundleSubcommand(['--palace', './p', 'mcp', '--help']), { cmd: 'mcp', idx: 2, rest: ['--palace', './p', '--help'] });
   assert.deepEqual(resolveBundleSubcommand(['--palace', './p', '--', 'mcp']), { cmd: '', idx: -1, rest: ['--palace', './p', '--', 'mcp'] });
+  assert.deepEqual(resolveBundleSubcommand(['--starter', 'init']), { cmd: 'init', idx: 1, rest: ['--starter'] });
+  assert.deepEqual(resolveBundleSubcommand(['init', '--starter', './my-palace']), { cmd: 'init', idx: 0, rest: ['--starter', './my-palace'] });
 });
 
 test('isSupportedNodeVersion and preflight snippet enforce Node >= 22.5.0 without env backdoors', () => {

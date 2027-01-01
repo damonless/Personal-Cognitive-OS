@@ -4,11 +4,16 @@ import {
   buildShowcaseHostConfig,
 } from './mcp-presets.js';
 import { I18N_MESSAGES } from './i18n-data.js';
+import {
+  collectSandboxRefs,
+  renderAllSandboxStates,
+  renderSpecimenTabs,
+  wireSandboxControls,
+} from './sandbox.js';
 
 const THEME_KEY = 'pcos-theme';
 const LANG_KEY = 'pcos-lang';
 const COPY_RESET_MS = 1600;
-const SPECIMEN_VIEWS = ['drift', 'recall'];
 
 function detectInitialPlatform() {
   const hint = ((navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || navigator.userAgent || '').toLowerCase();
@@ -49,31 +54,12 @@ async function copyText(text) {
 
 const getDict = (lang) => I18N_MESSAGES[lang] || I18N_MESSAGES.en;
 
-function renderDriftState(refs) {
-  const dict = getDict(refs.state.lang);
-  const stale = refs.state.drift === 'stale';
-  if (refs.specimenPlate) refs.specimenPlate.dataset.drift = refs.state.drift;
-  if (refs.driftStatusText) refs.driftStatusText.textContent = stale ? dict.driftBadgeStale : dict.driftBadgeFresh;
-  if (refs.driftHashText) refs.driftHashText.textContent = stale ? dict.driftHashStale : dict.driftHashFresh;
-  if (refs.simulateDriftBtn) {
-    refs.simulateDriftBtn.textContent = stale ? dict.driftBtnReset : dict.driftBtnSimulate;
-    refs.simulateDriftBtn.setAttribute('aria-pressed', stale ? 'true' : 'false');
-  }
-}
-
 function setToggleState(selector, attr, activeValue, isTab) {
   for (const btn of document.querySelectorAll(selector)) {
     const active = btn.dataset[attr] === activeValue;
     btn.setAttribute(isTab ? 'aria-selected' : 'aria-pressed', active ? 'true' : 'false');
     if (isTab) btn.setAttribute('tabindex', active ? '0' : '-1');
   }
-}
-
-function renderSpecimenTabs(refs) {
-  const isDrift = refs.state.specimen === 'drift';
-  setToggleState('.specimen-tab', 'specimen', refs.state.specimen, true);
-  if (refs.specimenPanelDrift) refs.specimenPanelDrift.hidden = !isDrift;
-  if (refs.specimenPanelRecall) refs.specimenPanelRecall.hidden = isDrift;
 }
 
 function applyTranslations(refs) {
@@ -97,7 +83,7 @@ function applyTranslations(refs) {
   for (const el of document.querySelectorAll('[data-i18n-label]')) {
     if (dict[el.dataset.i18nLabel] !== undefined) el.dataset.label = dict[el.dataset.i18nLabel];
   }
-  renderDriftState(refs);
+  renderAllSandboxStates(refs, dict);
 }
 
 function updateCopyLabel(btn, copied, dict) {
@@ -201,32 +187,6 @@ function wireCopyButton(btn, refs, timers) {
   });
 }
 
-function wireSpecimenControls(refs) {
-  for (const btn of document.querySelectorAll('.specimen-tab')) {
-    btn.addEventListener('click', () => {
-      const next = btn.dataset.specimen;
-      if (!SPECIMEN_VIEWS.includes(next)) return;
-      refs.state.specimen = next;
-      renderSpecimenTabs(refs);
-    });
-    btn.addEventListener('keydown', (event) => {
-      if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
-      event.preventDefault();
-      const idx = SPECIMEN_VIEWS.indexOf(refs.state.specimen);
-      refs.state.specimen = SPECIMEN_VIEWS[(idx + 1) % SPECIMEN_VIEWS.length];
-      renderSpecimenTabs(refs);
-      const nextBtn = document.querySelector(`.specimen-tab[data-specimen="${refs.state.specimen}"]`);
-      if (nextBtn) nextBtn.focus();
-    });
-  }
-  if (refs.simulateDriftBtn) {
-    refs.simulateDriftBtn.addEventListener('click', () => {
-      refs.state.drift = refs.state.drift === 'fresh' ? 'stale' : 'fresh';
-      renderDriftState(refs);
-    });
-  }
-}
-
 function wireHostControls(refs) {
   for (const btn of document.querySelectorAll('.os-btn')) {
     btn.addEventListener('click', () => {
@@ -300,7 +260,7 @@ function wirePathAndActions(refs, timers) {
     }
   });
   const copyBtns = [
-    refs.copyInitBtn, refs.copyReproBtn, refs.copyConfigBtn,
+    refs.copyInitBtn, refs.copyDemoBtn, refs.copyReproBtn, refs.copyConfigBtn,
     refs.copyHostCliBtn, refs.copyLocalCliBtn, refs.copyHookCliBtn,
   ];
   for (const btn of copyBtns) wireCopyButton(btn, refs, timers);
@@ -313,14 +273,13 @@ function collectRefs() {
     state: {
       themeMode: root.dataset.themeMode || 'system',
       lang: root.dataset.lang === 'zh-CN' ? 'zh-CN' : 'en',
-      platform: detectInitialPlatform(), host: 'cursor', specimen: 'drift', drift: 'fresh',
+      platform: detectInitialPlatform(), host: 'cursor',
+      specimen: 'cross-host', sbHost: 'cursor', sbLayer: 'l0',
+      drift: 'fresh', recallActive: false, gateMode: 'secret', gateActive: false,
     },
-    specimenPlate: byId('specimen-plate'),
-    specimenPanelDrift: byId('specimen-panel-drift'),
-    specimenPanelRecall: byId('specimen-panel-recall'),
-    driftStatusText: byId('drift-status-text'), driftHashText: byId('drift-hash-text'),
-    simulateDriftBtn: byId('simulate-drift-btn'),
-    copyInitBtn: byId('copy-init-btn'), copyReproBtn: byId('copy-repro-btn'),
+    ...collectSandboxRefs(byId),
+    copyInitBtn: byId('copy-init-btn'), copyDemoBtn: byId('copy-demo-btn'),
+    copyReproBtn: byId('copy-repro-btn'),
     pathInput: byId('palace-path-input'), fillBtn: byId('fill-placeholder-btn'),
     clearBtn: byId('clear-path-btn'), status: byId('path-status'),
     configHint: byId('config-path-hint'), configFormat: byId('config-format-badge'),
@@ -343,7 +302,7 @@ function boot() {
   setToggleState('.lang-btn', 'langChoice', refs.state.lang, false);
   renderSpecimenTabs(refs);
   wireHeaderControls(refs);
-  wireSpecimenControls(refs);
+  wireSandboxControls(refs, getDict);
   wireHostControls(refs);
   wirePathAndActions(refs, timers);
   renderSwitcher(refs);

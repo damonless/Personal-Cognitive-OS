@@ -344,7 +344,7 @@ describe('@pcos/cli thin subcommands & exit codes', () => {
     }
   });
 
-  it('supports subcommand --help / -h across all 16 subcommands without changing global help', async () => {
+  it('supports subcommand --help / -h across all 17 subcommands without changing global help', async () => {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'pcos-cli-subhelp-'));
     try {
       const globalHelp = await execCli(['--help'], tmp);
@@ -353,7 +353,7 @@ describe('@pcos/cli thin subcommands & exit codes', () => {
       const globalHelpJson = await execCli(['--help', '--json'], tmp);
       assert.equal(globalHelpJson.json?.command, 'pcos help');
       const registered = globalHelpJson.json?.data['subcommands'] as string[];
-      assert.equal(registered.length, 16);
+      assert.equal(registered.length, 17);
       assert.deepEqual([...registered].sort(), Object.keys(SUBCOMMAND_HELP).sort());
 
       const initHelp = await execCli(['init', '--help'], tmp);

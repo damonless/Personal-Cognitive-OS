@@ -92,6 +92,14 @@
                 <span class="copy-label" data-i18n="copyLabel">Copy</span>
               </button>
             </div>
+            <div class="demo-bar" role="region" data-i18n-aria="demoBarAria" aria-label="Quick 60-second demo command">
+              <span class="demo-tag" data-i18n="demoTag">60S AHA DEMO</span>
+              <code id="demo-cli-code" class="demo-cmd">npx -y palacekernel demo</code>
+              <button type="button" id="copy-demo-btn" class="stamp-btn" data-copied="false" data-copy-value="npx -y palacekernel demo">
+                <span class="copy-dot" aria-hidden="true"></span>
+                <span class="copy-label" data-i18n="copyLabel">Copy</span>
+              </button>
+            </div>
 
             <div class="cta-row">
               <a class="btn btn-seal" href="#switcher" data-i18n="ctaPrimary">05 / 7 Tools + stdio ↓</a>
@@ -115,21 +123,83 @@
             </div>
           </div>
 
-          <figure id="specimen-plate" class="specimen-plate" data-drift="fresh">
+          <figure id="specimen-plate" class="specimen-plate" data-sb-host="cursor" data-sb-layer="l0" data-drift="fresh" data-recall="idle" data-gate-mode="secret" data-gate-run="idle">
             <span class="tick tick-tl" aria-hidden="true"></span>
             <span class="tick tick-tr" aria-hidden="true"></span>
             <span class="tick tick-bl" aria-hidden="true"></span>
             <span class="tick tick-br" aria-hidden="true"></span>
 
             <div class="specimen-head">
-              <span class="specimen-caption" data-i18n="specimenCaption">PLATE I · LIVE SPECIMEN</span>
-              <div class="specimen-tabs" role="tablist" data-i18n-aria="specimenTabsAria" aria-label="Specimen views">
-                <button type="button" class="specimen-tab" role="tab" data-specimen="drift" aria-selected="true" tabindex="0" aria-controls="specimen-panel-drift" data-i18n="specTabDrift">01 / AST Drift</button>
-                <button type="button" class="specimen-tab" role="tab" data-specimen="recall" aria-selected="false" tabindex="-1" aria-controls="specimen-panel-recall" data-i18n="specTabRecall">02 / L0→L2 &amp; Vault</button>
+              <div class="specimen-title-row">
+                <span class="specimen-caption" data-i18n="specimenCaption">PLATE I · LIVE SPECIMEN</span>
+                <span class="specimen-meta-right" data-i18n="specimenMetaRight">4-ACT SANDBOX · ZERO DAEMON</span>
+              </div>
+              <div id="specimen-tablist" class="specimen-tabs" role="tablist" data-i18n-aria="specimenTabsAria" aria-label="Specimen views">
+                <button type="button" id="specimen-tab-cross-host" class="specimen-tab" role="tab" data-specimen="cross-host" aria-selected="true" tabindex="0" aria-controls="specimen-panel-cross-host" data-i18n="specTabCross">01 / Cross-Host</button>
+                <button type="button" id="specimen-tab-ast-drift" class="specimen-tab" role="tab" data-specimen="ast-drift" aria-selected="false" tabindex="-1" aria-controls="specimen-panel-ast-drift" data-i18n="specTabDrift">02 / AST Drift</button>
+                <button type="button" id="specimen-tab-failure-recall" class="specimen-tab" role="tab" data-specimen="failure-recall" aria-selected="false" tabindex="-1" aria-controls="specimen-panel-failure-recall" data-i18n="specTabRecall">03 / Failure Recall</button>
+                <button type="button" id="specimen-tab-gate-exit" class="specimen-tab" role="tab" data-specimen="gate-exit" aria-selected="false" tabindex="-1" aria-controls="specimen-panel-gate-exit" data-i18n="specTabGate">04 / Gate &amp; Exit</button>
               </div>
             </div>
 
-            <div id="specimen-panel-drift" class="specimen-body" role="tabpanel">
+            <div id="specimen-panel-cross-host" class="specimen-body" role="tabpanel" aria-labelledby="specimen-tab-cross-host">
+              <div class="specimen-filebar">
+                <span class="specimen-filepath" data-i18n="sbCrossSub">MULTI-HOST · PROGRESSIVE DISCLOSURE</span>
+                <span class="specimen-muted" data-i18n="recallMetaRight">10k docs · 0 FTS bloat</span>
+              </div>
+              <div class="sandbox-controls">
+                <div class="pill-group" role="group" data-i18n-aria="sbCrossHostAria" aria-label="Preview host client">
+                  <button type="button" class="pill-btn sb-host-btn" data-sb-host="cursor" aria-pressed="true" data-i18n="hostCursor">Cursor</button>
+                  <button type="button" class="pill-btn sb-host-btn" data-sb-host="claude-code" aria-pressed="false" data-i18n="hostClaudeCode">Claude Code</button>
+                  <button type="button" class="pill-btn sb-host-btn" data-sb-host="codex" aria-pressed="false" data-i18n="hostCodex">Codex</button>
+                </div>
+                <div class="pill-group" role="group" data-i18n-aria="sbCrossLayerAria" aria-label="Progressive disclosure level">
+                  <button type="button" class="pill-btn sb-layer-btn" data-sb-layer="l0" aria-pressed="true" data-i18n="sbLayerL0">L0 · 451t</button>
+                  <button type="button" class="pill-btn sb-layer-btn" data-sb-layer="l1" aria-pressed="false" data-i18n="sbLayerL1">L1 · 371t</button>
+                  <button type="button" class="pill-btn sb-layer-btn" data-sb-layer="l2" aria-pressed="false" data-i18n="sbLayerL2">L2 · 147t</button>
+                </div>
+              </div>
+              <div class="disclosure-strip" aria-hidden="true">
+                <div class="disclosure-step" data-step="l0" data-active="true">
+                  <span class="step-kicker" data-i18n="sbStepL0Name">L0 · ATLAS</span>
+                  <span class="step-val" data-i18n="sbStepL0Val">451t</span>
+                </div>
+                <div class="disclosure-step" data-step="l1" data-active="false">
+                  <span class="step-kicker" data-i18n="sbStepL1Name">L1 · FTS5</span>
+                  <span class="step-val" data-i18n="sbStepL1Val">371t</span>
+                </div>
+                <div class="disclosure-step" data-step="l2" data-active="false">
+                  <span class="step-kicker" data-i18n="sbStepL2Name">L2 · SLICE</span>
+                  <span class="step-val" data-i18n="sbStepL2Val">147t</span>
+                </div>
+              </div>
+              <div class="code-well sandbox-well">
+                <div class="sandbox-meta-line"><code id="sb-host-config-meta">.cursor/mcp.json · stdio 5-tool MCP · 0 CLAUDE.md copy</code></div>
+                <pre class="sandbox-pre"><code id="sb-cross-payload">ring0:eviction-hot-key-starvation
+view: L0 Atlas index (451t)
+note: 1 line pointer — full card body deferred until needed
+cold: ${ASSETS_ROOT} · SHA-256 verified off-Git</code></pre>
+                <div class="vault-row">
+                  <span class="vault-kicker" data-i18n="sbVaultTag">${ASSETS_ROOT} · OFF-GIT SHA-256</span>
+                  <code class="vault-chip">paper.pdf</code>
+                  <code class="vault-chip">episode-script.md</code>
+                  <code class="vault-chip">schematic.dwg</code>
+                </div>
+              </div>
+              <p class="recall-trace-note" data-i18n="recallTraceNote">648t = 10k-doc SLA-5 cold-start benchmark (L0 Atlas + first L1 call). Above 451t / 371t / 147t shows one aurora-cache L0 → L1 → L2 lookup.</p>
+              <div class="recall-metrics">
+                <div class="recall-metric">
+                  <span class="recall-big">1.61 ms</span>
+                  <span class="recall-meta" data-i18n="recallLinux">Linux CI P95 · v1.6.0 (10k docs)</span>
+                </div>
+                <div class="recall-metric">
+                  <span class="recall-big">6.41 ms</span>
+                  <span class="recall-meta" data-i18n="recallWin">Windows local P95 · v1.5.0 baseline</span>
+                </div>
+              </div>
+            </div>
+
+            <div id="specimen-panel-ast-drift" class="specimen-body" role="tabpanel" aria-labelledby="specimen-tab-ast-drift" hidden>
               <div class="specimen-filebar">
                 <span class="specimen-filepath">aurora-cache/src/eviction.ts <span class="specimen-muted">· L13–L23</span></span>
                 <span class="drift-badge">
@@ -159,44 +229,49 @@
               </div>
             </div>
 
-            <div id="specimen-panel-recall" class="specimen-body" role="tabpanel" hidden>
+            <div id="specimen-panel-failure-recall" class="specimen-body" role="tabpanel" aria-labelledby="specimen-tab-failure-recall" hidden>
               <div class="specimen-filebar">
-                <span class="specimen-filepath" data-i18n="recallSub">PROGRESSIVE DISCLOSURE &amp; COLD VAULT</span>
-                <span class="specimen-muted" data-i18n="recallMetaRight">10k docs · 0 FTS bloat</span>
+                <span class="specimen-filepath" data-i18n="sbRecallSub">PostToolUseFailure · ZERO-DAEMON HOOK</span>
+                <span class="drift-badge recall-badge">
+                  <span class="drift-dot" aria-hidden="true"></span>
+                  <span id="sb-recall-status" data-i18n="sbRecallIdle">IDLE · LISTENING</span>
+                </span>
               </div>
-              <svg class="recall-svg" viewBox="0 0 560 156" role="img" data-i18n-aria="recallSvgAria" aria-label="Progressive disclosure L0 to L2 flow and cold asset vault">
-                <line x1="164" y1="42" x2="196" y2="42" class="r-track" />
-                <line x1="164" y1="42" x2="196" y2="42" class="r-pulse" />
-                <line x1="364" y1="42" x2="396" y2="42" class="r-track" />
-                <line x1="364" y1="42" x2="396" y2="42" class="r-pulse" />
-                <rect x="12" y="14" width="152" height="56" rx="2" class="r-box" />
-                <text x="24" y="34" class="r-kicker" data-i18n="svgL0Title">L0 · ATLAS</text>
-                <text x="24" y="56" class="r-val" data-i18n="svgL0Val">451 tokens</text>
-                <rect x="196" y="14" width="168" height="56" rx="2" class="r-box r-box-hi" />
-                <text x="208" y="34" class="r-kicker r-kicker-hi" data-i18n="svgL1Title">L1 · HYBRID FTS5</text>
-                <text x="208" y="56" class="r-val" data-i18n="svgL1Val">371 tokens</text>
-                <rect x="396" y="14" width="152" height="56" rx="2" class="r-box" />
-                <text x="408" y="34" class="r-kicker" data-i18n="svgL2Title">L2 · SLICE</text>
-                <text x="408" y="56" class="r-val" data-i18n="svgL2Val">147 tokens</text>
-                <line x1="12" y1="90" x2="548" y2="90" class="r-dash" />
-                <text x="12" y="110" class="r-kicker" data-i18n="svgVaultTitle">${ASSETS_ROOT} · OFF-GIT COLD VAULT · SHA-256</text>
-                <rect x="12" y="120" width="144" height="24" rx="2" class="r-pill" />
-                <text x="84" y="136" text-anchor="middle" class="r-chip-txt">paper.pdf</text>
-                <rect x="172" y="120" width="184" height="24" rx="2" class="r-pill" />
-                <text x="264" y="136" text-anchor="middle" class="r-chip-txt">episode-script.md</text>
-                <rect x="372" y="120" width="176" height="24" rx="2" class="r-pill" />
-                <text x="460" y="136" text-anchor="middle" class="r-chip-txt">schematic.dwg</text>
-              </svg>
-              <p class="recall-trace-note" data-i18n="recallTraceNote">648t = 10k-doc SLA-5 cold-start benchmark (L0 Atlas + first L1 call). Above 451t / 371t / 147t shows one aurora-cache L0 → L1 → L2 lookup.</p>
-              <div class="recall-metrics">
-                <div class="recall-metric">
-                  <span class="recall-big">1.61 ms</span>
-                  <span class="recall-meta" data-i18n="recallLinux">Linux CI P95 · v1.6.0 (10k docs)</span>
+              <div class="code-well sandbox-well recall-well" data-i18n-aria="sbRecallCodeAria" aria-label="Simulated tool failure stderr output">
+                <pre class="sandbox-pre"><code>$ node --test tests/eviction.spec.ts
+ERR_EVICT_STARVE_409 in selectEvictionVictim (aurora-cache/src/eviction.ts:19)
+AssertionError: hot-key priorityFloor skipped; victim stayed null</code></pre>
+              </div>
+              <div class="code-well sandbox-well recall-result-well">
+                <pre class="sandbox-pre"><code id="sb-recall-output">Waiting for failure event. Trigger the hook to query local node:sqlite (&lt;= 50 ms cap).</code></pre>
+              </div>
+              <div class="specimen-foot">
+                <span class="anchor-meta sb-foot-note" data-i18n="sbRecallNote">4-event hook is Antigravity opt-in; 5-tool MCP works on all 7 hosts.</span>
+                <button type="button" id="simulate-recall-btn" class="stamp-btn stamp-accent" aria-pressed="false" data-i18n="sbRecallBtnRun">Trigger Failure Hook</button>
+              </div>
+            </div>
+
+            <div id="specimen-panel-gate-exit" class="specimen-body" role="tabpanel" aria-labelledby="specimen-tab-gate-exit" hidden>
+              <div class="specimen-filebar">
+                <span class="specimen-filepath" data-i18n="sbGateSub">SECRET WRITE GATE &amp; 7-STEP EXIT</span>
+                <span class="drift-badge gate-badge">
+                  <span class="drift-dot" aria-hidden="true"></span>
+                  <span id="sb-gate-status" data-i18n="sbGateIdleSecret">READY · PRE-WRITE CHECK</span>
+                </span>
+              </div>
+              <div class="sandbox-controls">
+                <div class="pill-group" role="group" data-i18n-aria="sbGateModeAria" aria-label="Safety sandbox mode">
+                  <button type="button" class="pill-btn sb-gate-mode-btn" data-sb-gate-mode="secret" aria-pressed="true" data-i18n="sbGateModeSecret">Secret Write Gate</button>
+                  <button type="button" class="pill-btn sb-gate-mode-btn" data-sb-gate-mode="exit" aria-pressed="false" data-i18n="sbGateModeExit">7-Step Clean Exit</button>
                 </div>
-                <div class="recall-metric">
-                  <span class="recall-big">6.41 ms</span>
-                  <span class="recall-meta" data-i18n="recallWin">Windows local P95 · v1.5.0 baseline</span>
-                </div>
+              </div>
+              <div class="code-well sandbox-well gate-well" data-i18n-aria="sbGateCodeAria" aria-label="Safety gate and clean exit command preview">
+                <pre class="sandbox-pre"><code id="sb-gate-output">pcos_propose({ op: "create", target_rel_path: "05-Inbox/api-note.md",
+  body: "Token placeholder: sk_live_DEMO_REDACTED_0000" })</code></pre>
+              </div>
+              <div class="specimen-foot">
+                <span id="sb-gate-note" class="anchor-meta sb-foot-note" data-i18n="sbGateNoteSecret">Blocks fake tokens before disk write; never echoes raw values.</span>
+                <button type="button" id="run-gate-btn" class="stamp-btn stamp-accent" aria-pressed="false" data-i18n="sbGateBtnSecretRun">Test Secret Gate</button>
               </div>
             </div>
           </figure>

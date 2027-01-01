@@ -31,6 +31,7 @@ export const SUBCOMMAND_HELP: Readonly<Record<string, SubcommandHelpSpec>> = {
     '--profile <core|obsidian|full>  Install profile (default: core)',
     '--assets-root <dir>  Cold assets directory bound to ASSETS_ROOT',
     '--template-dir <dir>  Custom palace-template directory',
+    '--starter  Create bilingual starter welcome card (80-Domains/starter-welcome-memory.md)',
     '--json  Emit single-line JSON envelope on stdout',
   ], ['pcos init --dir ./my-palace --profile core', 'pcos init ./my-palace --json']),
   mount: h('pcos mount --id <mount_id> (--path <dir> | --rel-path <rel>) [options]', [
@@ -136,6 +137,10 @@ export const SUBCOMMAND_HELP: Readonly<Record<string, SubcommandHelpSpec>> = {
     '--hints  Write target file, deeplink, and CLI shortcut to stderr',
     '--json  Emit single-line JSON envelope on stdout',
   ], ['pcos mcp-config --host cursor --palace <dir>', 'pcos mcp-config --host codex --palace <dir> --hints']),
+  demo: h('pcos demo [--keep [dir]] [--json]', [
+    '--keep [dir]  Preserve demo workspace (empty/new dir, or auto temp dir when omitted)',
+    '--json  Emit single-line JSON envelope on stdout',
+  ], ['pcos demo', 'pcos demo --keep ./my-demo']),
 };
 
 /** Format concise Usage, Options, and Examples block for a registered subcommand. */

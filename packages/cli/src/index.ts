@@ -42,6 +42,7 @@ export {
 } from './commands/doctor-issue-report.js';
 export { runStatsCommand } from './commands/stats.js';
 export { runCurateCommand } from './commands/curate.js';
+export { runDemoCommand } from './commands/demo.js';
 export { runSyncHostsCommand } from './commands/sync-hosts.js';
 export { runUndoPrefCommand } from './commands/undo-pref.js';
 export { MCP_CONFIG_HOSTS, runMcpConfigCommand, type McpConfigHost } from './commands/mcp-config.js';
