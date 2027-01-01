@@ -44,7 +44,7 @@ AI memory either rots in vector DBs after refactors or floods prompts. PalaceKer
 | :--- | :--- |
 | **Sub-3 ms Dual-FTS5 + CJK** | `unicode61` + `trigram` + bigram search across 10k docs with zero vector DB. |
 | **AST Drift Immunity** | Live `@pcos/anchor-ast` verification flags refactored code memories as `stale`. |
-| **5-Tool Meta-MCP (`≤ 2,500t`)** | `L0 → L1 → L2` progressive disclosure (`649t` cold start) + `--self-test` sandbox. |
+| **5-Tool Meta-MCP (`≤ 2,500t`)** | `L0 → L1 → L2` progressive disclosure (`648t` cold start) + `--self-test` sandbox. |
 | **8-Stage Gatekeeper & Flywheel** | Zero-API `reflect_brief`, Gate 1.5, threshold Fidelity Gate, 18 secret + 4 PII rules, `<1s` undo. |
 | **Ring 0–3 Isolation & Purge** | Separates personal vs. employer memory with 7-step zero-ghost `unmount --purge`. |
 
@@ -82,8 +82,8 @@ npx -y palacekernel doctor --palace ./my-palace --issue-report
 
 Verified at **10,000 docs / 44,950 edges** (`npm run build && npm run bench`):
 
-- **`2.19 ms` P95** L1 search on Linux CI (`18.0×`) · **`6.41 ms` P95** on Windows (`8.4×`) · **`0.33 ms` P95** zero-daemon lazy probe
-- **`649 tokens`** cold-start context (`≤ 2,500t` cap) · **`1.40 ms` P95** incremental upsert · **`7.31 ms` P95** `pcos undo-pref`
+- **`1.61 ms` P95** L1 search on Linux CI (`v1.6.0`, `24.3×`) · **`6.41 ms` P95** on Windows (`v1.5.0 baseline`, `8.4×`) · **`0.20 ms` P95** lazy probe
+- **`648 tokens`** cold-start context (`≤ 2,500t` cap) · **`1.91 ms` P95** incremental upsert · **`10.38 ms` P95** `pcos undo-pref`
 - **`Hit@1 = 1.00`** on `EXT-003` zero-lexicon-overlap `oov_holdout` · **`FPR = 0.00`** on unanswerable queries
 
 Full Linux/Windows SLA matrix → [`benchmarks/README.md`](benchmarks/README.md) · Comparison vs MemPalace, Mem0, Basic Memory & Vector RAG → [`docs/COMPARISONS.md`](docs/COMPARISONS.md)

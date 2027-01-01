@@ -163,4 +163,4 @@ Replace both placeholder paths with your local absolute paths. Never commit mach
    - [`../integrations/obsidian/README.md`](../integrations/obsidian/README.md) — Obsidian Workbench presets & skills
    - [`../integrations/cataloging-workbench/README.md`](../integrations/cataloging-workbench/README.md) — L1/L2/L3 cataloging pipeline
    - [`10-SYSTEM-CONCEPT-AND-BLUEPRINT.md`](10-SYSTEM-CONCEPT-AND-BLUEPRINT.md) — Four-layer ecosystem blueprint
-   - [`../benchmarks/README.md`](../benchmarks/README.md) — Verified `v1.5.0` SLA & `EXT-003` recall benchmarks
+   - [`../benchmarks/README.md`](../benchmarks/README.md) — Verified `v1.6.0` SLA & `EXT-003` recall benchmarks

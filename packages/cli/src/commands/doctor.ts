@@ -11,6 +11,7 @@ import {
   evaluateOptionalLayers,
   type OptionalLayersReport,
 } from './doctor-issue-report.js';
+import { countDocsByOrigin, syncCliVirtualKits, type DocOriginCounts } from './index.js';
 
 const MAX_BROKEN_LINK_LINES = 20;
 
@@ -84,8 +85,30 @@ function collectHealthWarnings(
   return warnings;
 }
 
+function buildDoctorMetricRows(
+  health: Awaited<ReturnType<CuratorEngine['runHealthScore']>>,
+  docCounts: DocOriginCounts,
+  installProfile: string,
+  dbIsolated: boolean
+): string[][] {
+  return [
+    ['install_profile', installProfile],
+    ['total_docs', String(docCounts.total_docs)],
+    ['palace_docs', String(docCounts.palace_docs)],
+    ['kit_docs', String(docCounts.kit_docs)],
+    ['active_docs', String(health.active_docs)],
+    ['inbox_backlog', String(health.inbox_backlog)],
+    ['broken_links', String(health.broken_links)],
+    ['stale_anchors', String(health.stale_anchors)],
+    ['decay_candidates', String(health.decay_candidates)],
+    ['duplicate_pairs', String(health.duplicate_pairs)],
+    ['db_isolated', String(dbIsolated)],
+  ];
+}
+
 function buildStandardDoctorOutcome(input: {
   readonly health: Awaited<ReturnType<CuratorEngine['runHealthScore']>>;
+  readonly docCounts: DocOriginCounts;
   readonly installProfile: string;
   readonly optionalLayers: OptionalLayersReport;
   readonly dbIsolated: boolean;
@@ -94,7 +117,7 @@ function buildStandardDoctorOutcome(input: {
   readonly purgedTrash: number;
   readonly warnings: readonly string[];
 }): CliCommandOutcome {
-  const { health, warnings } = input;
+  const { health, docCounts, warnings } = input;
   return {
     ok: true,
     exitCode: CLI_EXIT_CODES.OK,
@@ -102,6 +125,9 @@ function buildStandardDoctorOutcome(input: {
     code: 'OK',
     data: {
       ...health,
+      total_docs: docCounts.total_docs,
+      palace_docs: docCounts.palace_docs,
+      kit_docs: docCounts.kit_docs,
       install_profile: input.installProfile,
       optional_layers: input.optionalLayers,
       db_isolated: input.dbIsolated,
@@ -112,20 +138,7 @@ function buildStandardDoctorOutcome(input: {
     warnings,
     humanLines: [
       `[${warnings.length > 0 ? 'WARN' : 'OK'}] Palace Health Score: ${health.score}/100`,
-      ...formatAsciiTable(
-        ['Metric', 'Value'],
-        [
-          ['install_profile', input.installProfile],
-          ['total_docs', String(health.total_docs)],
-          ['active_docs', String(health.active_docs)],
-          ['inbox_backlog', String(health.inbox_backlog)],
-          ['broken_links', String(health.broken_links)],
-          ['stale_anchors', String(health.stale_anchors)],
-          ['decay_candidates', String(health.decay_candidates)],
-          ['duplicate_pairs', String(health.duplicate_pairs)],
-          ['db_isolated', String(input.dbIsolated)],
-        ]
-      ),
+      ...formatAsciiTable(['Metric', 'Value'], buildDoctorMetricRows(health, docCounts, input.installProfile, input.dbIsolated)),
       ...formatMountStatsLines(health.mount_stats, health.readonly_mount_stats),
       ...formatBrokenLinkLines(health.broken_link_details),
       ...formatCrossRingLines(health.cross_ring_dependencies),
@@ -162,32 +175,22 @@ export async function runDoctorCommand(args: ParsedCliArgs, cwd: string): Promis
       purgedTrash = curator.context.index.palace.purgeExpiredTrash().length;
       await curator.context.index.sync({ fullScan: true });
     }
+    syncCliVirtualKits(curator.context.index, fix);
     const health = await curator.runHealthScore({ include_ro: includeRo });
+    const docCounts = countDocsByOrigin(curator.context.index);
     const dbStatus = inspectDbStatus(palaceRoot);
     const { config } = curator.context.index.palace;
     const { installProfile, optionalLayers } = evaluateOptionalLayers(palaceRoot, config.localBinding);
     const warnings = collectHealthWarnings(health, installProfile, optionalLayers);
     if (issueReport) {
       return buildIssueReportOutcome({
-        palaceRoot,
-        manifestPalaceId: config.manifest.palace_id,
-        manifestMounts: config.manifest.mounts,
-        localBinding: config.localBinding,
-        mounts: config.registry.list(),
-        health,
-        installProfile,
-        optionalLayers,
-        rawWarnings: warnings,
-        ...dbStatus,
+        palaceRoot, manifestPalaceId: config.manifest.palace_id, manifestMounts: config.manifest.mounts,
+        localBinding: config.localBinding, mounts: config.registry.list(), health, docCounts,
+        installProfile, optionalLayers, rawWarnings: warnings, ...dbStatus,
       });
     }
     return buildStandardDoctorOutcome({
-      health,
-      installProfile,
-      optionalLayers,
-      ...dbStatus,
-      purgedTrash,
-      warnings,
+      health, docCounts, installProfile, optionalLayers, ...dbStatus, purgedTrash, warnings,
     });
   } finally {
     curator.close();

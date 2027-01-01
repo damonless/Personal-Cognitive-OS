@@ -1,9 +1,13 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import {
+  buildNodePreflightSnippet,
+  isSupportedNodeVersion,
+  resolveBundleSubcommand,
   rewriteNpmReadmeLinks,
   runIsolatedBundleSmokeTest,
   stagePalaceKernelBundle,
@@ -46,6 +50,16 @@ test('stagePalaceKernelBundle ships English README only, rewrites relative links
     assert.equal(readme.includes('damonless/Personal-Cognitive-OS'), false, 'Staged README must not reference legacy repo slug');
     assert.equal(readme.includes(`https://raw.githubusercontent.com/damonless/palacekernel/v${staged.version}/docs/assets/`), true);
     assert.equal(readme.includes(`https://github.com/damonless/palacekernel/blob/v${staged.version}/LICENSE`), true);
+    const preflight = buildNodePreflightSnippet();
+    for (const binFile of ['palacekernel.mjs', 'pcos.mjs', 'pcos-mcp.mjs', 'pcos-antigravity-hook.mjs']) {
+      const content = fs.readFileSync(path.join(stageDir, 'bin', binFile), 'utf8');
+      assert.equal(content.startsWith(`#!/usr/bin/env node\n${preflight}\n`), true, `Missing top preflight in ${binFile}`);
+      assert.equal(content.includes('node:sqlite'), false, `Bin ${binFile} must not import node:sqlite directly`);
+      assert.equal(content.indexOf(preflight) < content.indexOf('import('), true, `Preflight must precede dynamic imports in ${binFile}`);
+      if (binFile === 'palacekernel.mjs' || binFile === 'pcos.mjs') {
+        assert.equal(content.includes('isTTY: Boolean(process.stdout.isTTY)'), true, `Missing isTTY passthrough in ${binFile}`);
+      }
+    }
   } finally {
     fs.rmSync(stageDir, { recursive: true, force: true });
   }
@@ -72,4 +86,37 @@ test('rewriteNpmReadmeLinks preserves fenced/inline code and handles anchors, sp
   assert.equal(out.includes('```code``` [x](https://github.com/damonless/palacekernel/blob/v1.6.0/docs/INSTALL.md)'), true);
   assert.equal(out.includes('`src="docs/keep.png" [x](docs/keep.md)`'), true);
   assert.equal(out.includes('[fenced](docs/fenced.md)\ndamonless/Personal-Cognitive-OS'), true);
+});
+
+test('resolveBundleSubcommand routes mcp and init-assets regardless of flag order', () => {
+  assert.deepEqual(resolveBundleSubcommand(['--palace', './p', 'mcp']), { cmd: 'mcp', idx: 2, rest: ['--palace', './p'] });
+  assert.deepEqual(resolveBundleSubcommand(['--palace=./p', 'mcp']), { cmd: 'mcp', idx: 1, rest: ['--palace=./p'] });
+  assert.deepEqual(resolveBundleSubcommand(['mcp', '--palace', './p']), { cmd: 'mcp', idx: 0, rest: ['--palace', './p'] });
+  assert.deepEqual(resolveBundleSubcommand(['--verify', './a', 'init-assets']), { cmd: 'init-assets', idx: 2, rest: ['--verify', './a'] });
+  assert.deepEqual(resolveBundleSubcommand(['--json', '--palace', './p', 'mcp']), { cmd: 'mcp', idx: 3, rest: ['--json', '--palace', './p'] });
+  assert.deepEqual(resolveBundleSubcommand(['--palace', './p', 'init']), { cmd: 'init', idx: 2, rest: ['--palace', './p'] });
+  assert.deepEqual(resolveBundleSubcommand(['--palace', './p', 'mcp', '--help']), { cmd: 'mcp', idx: 2, rest: ['--palace', './p', '--help'] });
+  assert.deepEqual(resolveBundleSubcommand(['--palace', './p', '--', 'mcp']), { cmd: '', idx: -1, rest: ['--palace', './p', '--', 'mcp'] });
+});
+
+test('isSupportedNodeVersion and preflight snippet enforce Node >= 22.5.0 without env backdoors', () => {
+  assert.equal(isSupportedNodeVersion('20.18.0'), false);
+  assert.equal(isSupportedNodeVersion('22.4.9'), false);
+  assert.equal(isSupportedNodeVersion('22.5.0'), true);
+  assert.equal(isSupportedNodeVersion('22.23.3'), true);
+  assert.equal(isSupportedNodeVersion('23.0.0'), true);
+  assert.equal(isSupportedNodeVersion('v22.5.0'), true);
+  assert.equal(isSupportedNodeVersion(''), false);
+
+  const snippet = buildNodePreflightSnippet();
+  const harness = `const fn = new Function('process', ${JSON.stringify(snippet)});\nfn({ versions: { node: process.argv[1] }, stderr: process.stderr, exit: process.exit });`;
+  for (const [ver, expectedCode] of [['20.18.0', 1], ['22.4.9', 1], ['22.5.0', 0], ['22.23.3', 0]]) {
+    const res = spawnSync(process.execPath, ['--input-type=module', '-e', harness, ver], { encoding: 'utf8' });
+    assert.equal(res.status, expectedCode, `Unexpected exit code for Node ${ver}: ${res.stderr}`);
+    if (expectedCode === 1) {
+      assert.equal(res.stderr, `PalaceKernel requires Node.js >= 22.5.0 (detected v${ver}). Upgrade at https://nodejs.org/\n`);
+    } else {
+      assert.equal(res.stderr, '');
+    }
+  }
 });

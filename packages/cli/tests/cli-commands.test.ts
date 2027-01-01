@@ -3,7 +3,16 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, it } from 'node:test';
-import { CLI_EXIT_CODES, mapErrorCodeToExitCode, runCli } from '@pcos/cli';
+import {
+  CLI_EXIT_CODES,
+  MIN_NODE_VERSION,
+  SUBCOMMAND_HELP,
+  assertSupportedNodeVersion,
+  formatNodeVersionError,
+  isSupportedNodeVersion,
+  mapErrorCodeToExitCode,
+  runCli,
+} from '@pcos/cli';
 import { CuratorEngine } from '@pcos/curator';
 import { parsePcosYaml, stringifyPcosYaml } from '@pcos/palace-fs';
 
@@ -333,5 +342,91 @@ describe('@pcos/cli thin subcommands & exit codes', () => {
     } finally {
       fs.rmSync(tmp, { recursive: true, force: true });
     }
+  });
+
+  it('supports subcommand --help / -h across all 16 subcommands without changing global help', async () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'pcos-cli-subhelp-'));
+    try {
+      const globalHelp = await execCli(['--help'], tmp);
+      assert.equal(globalHelp.code, CLI_EXIT_CODES.OK);
+      assert.match(globalHelp.stdout, /^Usage: pcos <subcommand> \[options\]/);
+      const globalHelpJson = await execCli(['--help', '--json'], tmp);
+      assert.equal(globalHelpJson.json?.command, 'pcos help');
+      const registered = globalHelpJson.json?.data['subcommands'] as string[];
+      assert.equal(registered.length, 16);
+      assert.deepEqual([...registered].sort(), Object.keys(SUBCOMMAND_HELP).sort());
+
+      const initHelp = await execCli(['init', '--help'], tmp);
+      assert.equal(initHelp.code, CLI_EXIT_CODES.OK);
+      assert.match(initHelp.stdout, /Usage: pcos init/);
+      assert.match(initHelp.stdout, /--profile/);
+
+      const mcpHelp = await execCli(['mcp-config', '-h'], tmp);
+      assert.equal(mcpHelp.code, CLI_EXIT_CODES.OK);
+      assert.match(mcpHelp.stdout, /Usage: pcos mcp-config/);
+      assert.match(mcpHelp.stdout, /--hints/);
+
+      const doctorHelp = await execCli(['doctor', '--help', '--json'], tmp);
+      assert.equal(doctorHelp.code, CLI_EXIT_CODES.OK);
+      assert.equal(doctorHelp.json?.command, 'pcos doctor --help');
+      assert.equal(doctorHelp.json?.data['subcommand'], 'doctor');
+      assert.ok(Array.isArray(doctorHelp.json?.data['options']));
+      assert.ok(Array.isArray(doctorHelp.json?.data['examples']));
+      assert.match(String(doctorHelp.json?.data['usage']), /pcos doctor/);
+
+      for (const sub of registered) {
+        const res = await execCli([sub, '--help'], tmp);
+        assert.equal(res.code, CLI_EXIT_CODES.OK, sub);
+        assert.match(res.stdout, /^Usage: /m, sub);
+        assert.match(res.stdout, /^Options:/m, sub);
+        assert.match(res.stdout, /^Examples:/m, sub);
+      }
+
+      const dryInitDir = path.join(tmp, 'must-not-exist');
+      const initWithArg = await execCli(['init', '--help', dryInitDir], tmp);
+      assert.equal(initWithArg.code, CLI_EXIT_CODES.OK);
+      assert.match(initWithArg.stdout, /Usage: pcos init/);
+      assert.equal(fs.existsSync(path.join(dryInitDir, 'palace.yaml')), false);
+      assert.equal(fs.existsSync(dryInitDir), false);
+
+      const helpInit = await execCli(['help', 'init'], tmp);
+      assert.equal(helpInit.code, CLI_EXIT_CODES.OK);
+      assert.match(helpInit.stdout, /Usage: pcos init/);
+
+      const helpBogus = await execCli(['help', 'bogus', '--json'], tmp);
+      assert.equal(helpBogus.code, CLI_EXIT_CODES.INVALID_ARGS);
+      assert.equal(helpBogus.json?.code, 'INVALID_ARGS');
+
+      const bogusHelp = await execCli(['bogus', '--help', '--json'], tmp);
+      assert.equal(bogusHelp.code, CLI_EXIT_CODES.INVALID_ARGS);
+      assert.equal(bogusHelp.json?.code, 'INVALID_ARGS');
+
+      const hintsShortHelp = await execCli(['mcp-config', '--hints', '-h'], tmp);
+      assert.equal(hintsShortHelp.code, CLI_EXIT_CODES.OK);
+      assert.match(hintsShortHelp.stdout, /Usage: pcos mcp-config/);
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+
+  it('validates minimum Node.js version cleanly via pure-syntax preflight helpers', () => {
+    assert.equal(MIN_NODE_VERSION, '22.5.0');
+    assert.equal(isSupportedNodeVersion('20.18.0'), false);
+    assert.equal(isSupportedNodeVersion('22.4.9'), false);
+    assert.equal(isSupportedNodeVersion('v22.4.9'), false);
+    assert.equal(isSupportedNodeVersion('22.5.0'), true);
+    assert.equal(isSupportedNodeVersion('v22.5.0'), true);
+    assert.equal(isSupportedNodeVersion('24.0.0'), true);
+    assert.equal(isSupportedNodeVersion('not-a-version'), false);
+    assert.equal(
+      formatNodeVersionError('20.18.0'),
+      'PalaceKernel requires Node.js >= 22.5.0 (detected v20.18.0). Upgrade at https://nodejs.org/'
+    );
+    const stderr: string[] = [];
+    assert.equal(assertSupportedNodeVersion('22.4.9', (s) => stderr.push(s)), false);
+    assert.equal(stderr.join('').trim(), formatNodeVersionError('22.4.9'));
+    stderr.length = 0;
+    assert.equal(assertSupportedNodeVersion('22.5.0', (s) => stderr.push(s)), true);
+    assert.equal(stderr.length, 0);
   });
 });

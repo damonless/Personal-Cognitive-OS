@@ -141,4 +141,46 @@ describe('@pcos/cli ingest & doctor regressions', () => {
       assert.equal(explicitRes.json?.data['doc_key'], 'pack-alpha:explicit-01');
     } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
   });
+  it('keeps total_docs, palace_docs, and kit_docs identical across init -> doctor -> issue-report -> search -> doctor -> issue-report', async () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'pcos-doc-count-stability-'));
+    const palace = path.join(tmp, 'palace');
+    try {
+      const initRes = await execCli(['init', '--dir', palace, '--json'], tmp);
+      assert.equal(initRes.code, CLI_EXIT_CODES.OK);
+      const initTotal = Number(initRes.json?.data['total_docs']);
+      const initPalace = Number(initRes.json?.data['palace_docs']);
+      const initKit = Number(initRes.json?.data['kit_docs']);
+      assert.equal(initRes.json?.data['indexed_docs'], initTotal);
+      assert.equal(initTotal, initPalace + initKit);
+      assert.ok(initPalace > 0, `Expected palace_docs > 0, got ${initPalace}`);
+      assert.ok(initKit > 0, `Expected kit_docs > 0 for default enabled kits, got ${initKit}`);
+
+      const initHuman = await execCli(['init', '--dir', palace], tmp);
+      assert.equal(initHuman.code, CLI_EXIT_CODES.OK);
+      assert.match(initHuman.stdout, /palace_docs/);
+      assert.match(initHuman.stdout, /kit_docs/);
+
+      const doc1 = await execCli(['doctor', '--palace', palace, '--json'], tmp);
+      const rep1 = await execCli(['doctor', '--palace', palace, '--issue-report', '--json'], tmp);
+      const srch = await execCli(['search', 'palace', '--palace', palace, '--json'], tmp);
+      const doc2 = await execCli(['doctor', '--palace', palace, '--json'], tmp);
+      const rep2 = await execCli(['doctor', '--palace', palace, '--issue-report', '--json'], tmp);
+      const docHuman = await execCli(['doctor', '--palace', palace], tmp);
+
+      assert.equal(srch.code, CLI_EXIT_CODES.OK);
+      for (const [label, res, src] of [
+        ['doctor#1', doc1, doc1.json?.data],
+        ['issue-report#1', rep1, rep1.json?.data['sanitized_health'] as Record<string, unknown> | undefined],
+        ['doctor#2', doc2, doc2.json?.data],
+        ['issue-report#2', rep2, rep2.json?.data['sanitized_health'] as Record<string, unknown> | undefined],
+      ] as const) {
+        assert.equal(res.code, CLI_EXIT_CODES.OK, label);
+        assert.equal(src?.['total_docs'], initTotal, `${label} total_docs`);
+        assert.equal(src?.['palace_docs'], initPalace, `${label} palace_docs`);
+        assert.equal(src?.['kit_docs'], initKit, `${label} kit_docs`);
+      }
+      assert.match(docHuman.stdout, new RegExp(`palace_docs\\s+\\|\\s+${initPalace}`));
+      assert.match(docHuman.stdout, new RegExp(`kit_docs\\s+\\|\\s+${initKit}`));
+    } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+  });
 });

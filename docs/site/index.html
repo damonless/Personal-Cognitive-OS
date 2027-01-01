@@ -101,11 +101,11 @@
 
             <div class="kpi-strip">
               <div class="kpi-cell">
-                <div class="kpi-val">2.19 ms</div>
-                <div class="kpi-lbl" data-i18n="kpi1Label">10k-doc L1 P95 (18.0×)</div>
+                <div class="kpi-val">1.61 ms</div>
+                <div class="kpi-lbl" data-i18n="kpi1Label">10k-doc L1 P95 (24.3×)</div>
               </div>
               <div class="kpi-cell">
-                <div class="kpi-val">649t</div>
+                <div class="kpi-val">648t</div>
                 <div class="kpi-lbl" data-i18n="kpi2Label">Cold-start 5-tool MCP</div>
               </div>
               <div class="kpi-cell">
@@ -189,8 +189,8 @@
               </svg>
               <div class="recall-metrics">
                 <div class="recall-metric">
-                  <span class="recall-big">2.19 ms</span>
-                  <span class="recall-meta" data-i18n="recallLinux">Linux CI P95 · 18.0× vs v1.4.1</span>
+                  <span class="recall-big">1.61 ms</span>
+                  <span class="recall-meta" data-i18n="recallLinux">Linux CI P95 · 24.3× vs v1.4.1</span>
                 </div>
                 <div class="recall-metric">
                   <span class="recall-big">6.41 ms</span>
@@ -274,9 +274,9 @@
       <div class="container chapter-grid">
         <aside class="margin-rail">
           <span class="eyebrow" data-i18n="sec3Rail">03 / EVIDENCE &amp; LEDGER</span>
-          <div class="rail-figure">2.19 ms</div>
-          <div class="rail-figure-sub" data-i18n="sec3FigureSub">18.0× faster · Linux CI P95</div>
-          <p class="rail-note">10,000 docs · 44,950 edges · v1.5.0</p>
+          <div class="rail-figure">1.61 ms</div>
+          <div class="rail-figure-sub" data-i18n="sec3FigureSub">24.3× faster · Linux CI P95</div>
+          <p class="rail-note">10,000 docs · 44,950 edges · v1.6.0 Linux / v1.5.0 Win</p>
         </aside>
         <div class="chapter-body">
           <h2 data-i18n="sec3Title">Dual-platform accounting ledger.</h2>
@@ -294,31 +294,31 @@
               <tbody>
                 <tr>
                   <td data-i18n="rowSla4">SLA-4 · L1 FTS5 Search</td>
-                  <td class="num hi">2.19 ms (18.0×)</td>
+                  <td class="num hi">1.61 ms (24.3×)</td>
                   <td class="num">6.41 ms (8.4×)</td>
                   <td class="muted" data-i18n="noteSla4">vs 39.28 / 53.75 ms v1.4.1</td>
                 </tr>
                 <tr>
                   <td data-i18n="rowSla2">SLA-2 · Lazy Drift Probe</td>
-                  <td class="num">0.33 ms</td>
+                  <td class="num">0.20 ms</td>
                   <td class="num">3.82 ms</td>
                   <td class="muted" data-i18n="noteSla2">Zero daemon polling</td>
                 </tr>
                 <tr>
                   <td data-i18n="rowSla3">SLA-3 · Incremental Upsert</td>
-                  <td class="num">1.40 ms</td>
+                  <td class="num">1.91 ms</td>
                   <td class="num">12.35 ms</td>
                   <td class="muted" data-i18n="noteSla3">Single-card index write</td>
                 </tr>
                 <tr>
                   <td data-i18n="rowSla5">SLA-5 · Cold-Start Context</td>
-                  <td class="num">649 tokens</td>
+                  <td class="num">648 tokens</td>
                   <td class="num">647 tokens</td>
                   <td class="muted" data-i18n="noteSla5">Ceiling &lt;= 2,500t</td>
                 </tr>
                 <tr>
                   <td data-i18n="rowSla7">SLA-7 · undo-pref Rollback</td>
-                  <td class="num">7.31 ms</td>
+                  <td class="num">10.38 ms</td>
                   <td class="num">47.77 ms</td>
                   <td class="muted" data-i18n="noteSla7">Atomic telemetry undo</td>
                 </tr>

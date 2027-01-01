@@ -16,6 +16,7 @@ import { CuratorEngine } from '@pcos/curator';
 import { assertPortableManifest, loadPalaceConfig, parsePcosYaml, stringifyPcosYaml } from '@pcos/palace-fs';
 import { getStringFlag, type FlagValue, type ParsedCliArgs } from '../args.js';
 import { CLI_EXIT_CODES, formatAsciiTable, type CliCommandOutcome } from '../output.js';
+import { countDocsByOrigin, syncCliVirtualKits, type DocOriginCounts } from './index.js';
 
 function copyTemplateTree(srcDir: string, dstDir: string, created: string[]): void {
   fs.mkdirSync(dstDir, { recursive: true });
@@ -155,13 +156,14 @@ function upsertInitLocalBinding(
   return validated;
 }
 
-async function indexInitializedPalace(palaceRoot: string): Promise<number> {
+async function indexInitializedPalace(palaceRoot: string): Promise<DocOriginCounts> {
   const ring0Root = loadPalaceConfig(palaceRoot).registry.get('ring0').root_path;
   fs.mkdirSync(path.join(ring0Root, '05-Inbox', 'incoming'), { recursive: true });
   const curator = CuratorEngine.open(palaceRoot, { enableWatcher: false });
   try {
     await curator.context.index.sync({ fullScan: true });
-    return curator.context.index.stats().documents;
+    syncCliVirtualKits(curator.context.index);
+    return countDocsByOrigin(curator.context.index);
   } finally {
     curator.close();
   }
@@ -193,7 +195,7 @@ export async function runInitCommand(args: ParsedCliArgs, cwd: string): Promise<
   writeManifestPalaceId(path.join(palaceRoot, 'palace.yaml'), palaceId);
   const localBinding = upsertInitLocalBinding(path.join(palaceRoot, '.pcos', 'local.yaml'), machineId, assetsRoot, explicitProfile);
   const installProfile = localBinding.install_profile ?? 'core';
-  const totalDocs = await indexInitializedPalace(palaceRoot);
+  const docCounts = await indexInitializedPalace(palaceRoot);
   return {
     ok: true,
     exitCode: CLI_EXIT_CODES.OK,
@@ -206,11 +208,24 @@ export async function runInitCommand(args: ParsedCliArgs, cwd: string): Promise<
       install_profile: installProfile,
       assets_root: assetsRoot,
       created_files_count: createdFiles.length,
-      indexed_docs: totalDocs,
+      indexed_docs: docCounts.total_docs,
+      total_docs: docCounts.total_docs,
+      palace_docs: docCounts.palace_docs,
+      kit_docs: docCounts.kit_docs,
     },
     humanLines: [
       `[OK] Initialized palace "${palaceId}" at ${palaceRoot}`,
-      ...formatAsciiTable(['Key', 'Value'], [['palace_id', palaceId], ['install_profile', installProfile], ['assets_root', assetsRoot], ['indexed_docs', String(totalDocs)]]),
+      ...formatAsciiTable(
+        ['Key', 'Value'],
+        [
+          ['palace_id', palaceId],
+          ['install_profile', installProfile],
+          ['assets_root', assetsRoot],
+          ['indexed_docs', String(docCounts.total_docs)],
+          ['palace_docs', String(docCounts.palace_docs)],
+          ['kit_docs', String(docCounts.kit_docs)],
+        ]
+      ),
     ],
   };
 }

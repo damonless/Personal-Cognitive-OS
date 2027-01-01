@@ -44,7 +44,7 @@
 | :--- | :--- |
 | **万级亚 3 ms 双 FTS5 + CJK** | `unicode61` + `trigram` + 二元组混合检索，无需外部向量数据库。 |
 | **AST 语法树防腐烂免疫** | 读取卡片时 `@pcos/anchor-ast` 实时验鲜，函数签名变更自动标 `stale`。 |
-| **5 工具 Meta-MCP（`≤ 2,500t`）** | `L0 → L1 → L2` 渐进披露（冷启动实测 `649t`）+ `--self-test` 微工具沙盒。 |
+| **5 工具 Meta-MCP（`≤ 2,500t`）** | `L0 → L1 → L2` 渐进披露（冷启动实测 `648t`）+ `--self-test` 微工具沙盒。 |
 | **8 级防毒化门禁与反思飞轮** | 零 API Key `reflect_brief`、Gate 1.5、比较符保真门、18+4 密钥/PII 规则与 `<1s` 撤销。 |
 | **正交 Ring 0–3 隔离与净空卸载** | 严格隔离个人与雇主记忆，支持外键有序 7 步零残留 `unmount --purge`。 |
 
@@ -82,8 +82,8 @@ npx -y palacekernel doctor --palace ./my-palace --issue-report
 
 在 **10,000 篇文档 / 44,950 条双链** 规模下验证（`npm run build && npm run bench`）：
 
-- **L1 混合检索 P95**：Linux CI **`2.19 ms`**（提速 `18.0×`）· Windows 本地 **`6.41 ms`**（提速 `8.4×`）· 零守护惰性探测 **`0.33 ms`**
-- **上下文与写路径**：冷启动 **`649 tokens`**（上限 `≤ 2,500t`）· 单文件增量更新 **`1.40 ms` P95** · `pcos undo-pref` **`7.31 ms` P95**
+- **L1 混合检索 P95**：Linux CI `v1.6.0` **`1.61 ms`**（`24.3×`）· Windows `v1.5.0` 基线 **`6.41 ms`**（`8.4×`）· 惰性探测 **`0.20 ms`**
+- **上下文与写路径**：冷启动 **`648 tokens`**（上限 `≤ 2,500t`）· 单文件增量更新 **`1.91 ms` P95** · `pcos undo-pref` **`10.38 ms` P95**
 - **反过拟合召回（`EXT-003`）**：零词典重叠 `oov_holdout` **`Hit@1 = 1.00`** · 不可回答拒识 **`FPR = 0.00`**
 
 完整双平台 SLA 基准与复现命令 → [`benchmarks/README.md`](benchmarks/README.md) · 与 MemPalace / Mem0 / Basic Memory / 向量 RAG 横向对比 → [`docs/COMPARISONS.md`](docs/COMPARISONS.md)

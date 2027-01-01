@@ -19,6 +19,45 @@ export function rewriteNpmReadmeLinks(markdown, version, repoSlug = 'damonless/p
   return rewriteMarkdownUrls(markdown, { version, repoSlug });
 }
 
+const BUNDLE_BOOL_FLAGS = new Set([
+  '--help', '-h', '--json', '--verify', '--dry-run', '--force',
+  '--self-test', '--deeplink', '--hints', '--fix', '--full',
+  '--rebuild', '--include-ro', '--issue-report', '--auto',
+  '--check', '--apply', '--purge', '--delete-files', '--federated',
+]);
+
+export function isSupportedNodeVersion(ver) {
+  const m = /^v?(\d+)\.(\d+)(?:\.\d+)?(?:[-+].*)?$/.exec(String(ver ?? ''));
+  return Boolean(m) && (Number(m[1]) > 22 || (Number(m[1]) === 22 && Number(m[2]) >= 5));
+}
+
+export function buildNodePreflightSnippet() {
+  return [
+    `const _pkOk=(${isSupportedNodeVersion.toString()})(process.versions.node);`,
+    'if(!_pkOk){process.stderr.write(`PalaceKernel requires Node.js >= 22.5.0 (detected v${process.versions.node}). Upgrade at https://nodejs.org/\\n`);process.exit(1);}',
+  ].join('\n');
+}
+
+export function resolveBundleSubcommand(argv, boolFlags = BUNDLE_BOOL_FLAGS) {
+  let sawVerify = false;
+  let first = null;
+  for (let i = 0; i < argv.length; i += 1) {
+    const tok = argv[i];
+    if (tok === '--') break;
+    if (tok === '--verify') sawVerify = true;
+    if (boolFlags.has(tok)) continue;
+    if (tok.startsWith('--')) {
+      if (!tok.includes('=') && i + 1 < argv.length && !argv[i + 1].startsWith('-')) i += 1;
+      continue;
+    }
+    if (tok.startsWith('-')) continue;
+    const hit = { cmd: tok, idx: i, rest: [...argv.slice(0, i), ...argv.slice(i + 1)] };
+    if (!sawVerify || tok === 'init-assets') return hit;
+    first ??= hit;
+  }
+  return first ?? { cmd: '', idx: -1, rest: [...argv] };
+}
+
 const SQLITE_WARN_FILTER_SNIPPET = [
   'const origEmitWarning = process.emitWarning.bind(process);',
   'process.emitWarning = (warning, ...args) => {',
@@ -102,17 +141,19 @@ function stagePackageDistTree(srcDir, dstDir, stageDir) {
 
 function buildUnifiedBinScript() {
   return [
-    '#!/usr/bin/env node', SQLITE_WARN_FILTER_SNIPPET,
+    '#!/usr/bin/env node', buildNodePreflightSnippet(), SQLITE_WARN_FILTER_SNIPPET,
     "import path from 'node:path';", "import { fileURLToPath } from 'node:url';",
+    `const BUNDLE_BOOL_FLAGS = new Set(${JSON.stringify([...BUNDLE_BOOL_FLAGS])});`,
+    resolveBundleSubcommand.toString(),
     'const bundleRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");',
     'process.env.PCOS_PACKAGE_ROOT ??= bundleRoot;', 'const argv = process.argv.slice(2);',
-    "if (argv[0] === 'mcp') {",
-    '  const rest = argv.slice(1);',
+    'const { cmd, rest } = resolveBundleSubcommand(argv);',
+    "if (cmd === 'mcp') {",
     "  if (rest.includes('--help') || rest.includes('-h')) { process.stdout.write(\"Usage: palacekernel mcp [--palace <dir>] [--kits-root <dir>]\\n\"); process.exit(0); }",
     "  const { startMcpStdioCli } = await import('../packages/mcp-server/dist/stdio-runner.js');", '  startMcpStdioCli(rest);',
-    "} else if (argv[0] === 'init-assets') {",
+    "} else if (cmd === 'init-assets') {",
     "  const { runAssetsVaultCli } = await import('../scripts/init-assets-vault.mjs');",
-    '  process.exit(await runAssetsVaultCli(argv.slice(1), path.join(bundleRoot, "assets-template")));',
+    '  process.exit(await runAssetsVaultCli(rest, path.join(bundleRoot, "assets-template")));',
     '} else {',
     "  const [{ runCli }, { getBoolFlag, parseCliArgs }] = await Promise.all([import('../packages/cli/dist/dispatcher.js'), import('../packages/cli/dist/args.js')]);",
     '  const parsed = parseCliArgs(argv);',
@@ -124,7 +165,7 @@ function buildUnifiedBinScript() {
     "      if (isJson) { const env = JSON.parse(s); if (Array.isArray(env?.data?.subcommands)) env.data.subcommands.push('mcp', 'init-assets'); process.stdout.write(`${JSON.stringify(env)}\\n`); return; }",
     "      process.stdout.write(s.replace(/(\\r?\\n\\r?\\nGlobal Flags:)/, ' | mcp | init-assets$1'));",
     '    },',
-    '    stderr: (s) => process.stderr.write(s), cwd: process.cwd(),',
+    '    stderr: (s) => process.stderr.write(s), cwd: process.cwd(), isTTY: Boolean(process.stdout.isTTY),',
     '  });', '  process.exit(code);', '}', '',
   ].join('\n');
 }
@@ -158,7 +199,7 @@ function writeBundleBins(stageDir) {
   writeExecutableScript(path.join(stageDir, 'bin', 'palacekernel.mjs'), unifiedScript);
   writeExecutableScript(path.join(stageDir, 'bin', 'pcos.mjs'), unifiedScript);
   const binHeader = [
-    '#!/usr/bin/env node', SQLITE_WARN_FILTER_SNIPPET,
+    '#!/usr/bin/env node', buildNodePreflightSnippet(), SQLITE_WARN_FILTER_SNIPPET,
     "import path from 'node:path';", "import { fileURLToPath } from 'node:url';",
     'process.env.PCOS_PACKAGE_ROOT ??= path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");',
   ];
@@ -224,11 +265,11 @@ export function packPalaceKernelTarball({ repoRoot = DEFAULT_REPO_ROOT, outDir }
   }
 }
 
-function runMcpHandshake(binPath, palaceDir, cwd) {
+function runMcpHandshake(binPath, mcpArgs, cwd) {
   return new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, [binPath, 'mcp', '--palace', palaceDir], { cwd, stdio: ['pipe', 'pipe', 'pipe'] });
+    const child = spawn(process.execPath, [binPath, ...mcpArgs], { cwd, stdio: ['pipe', 'pipe', 'pipe'] });
     let stdout = ''; let stderr = ''; let settled = false; let parsedLines = null;
-    const finish = () => { if (!settled) { settled = true; clearTimeout(timer); resolve({ lines: parsedLines, stderr }); } };
+    const finish = (code) => { if (!settled) { settled = true; clearTimeout(timer); resolve({ lines: parsedLines, stderr, exitCode: code }); } };
     const timer = setTimeout(() => { if (!settled) { settled = true; child.kill(); reject(new Error(`MCP handshake timed out. stderr=${stderr}`)); } }, 10000);
     child.stderr.on('data', (chunk) => { stderr += chunk.toString('utf8'); });
     child.stdout.on('data', (chunk) => {
@@ -236,9 +277,9 @@ function runMcpHandshake(binPath, palaceDir, cwd) {
       stdout += chunk.toString('utf8');
       if (!stdout.endsWith('\n')) return;
       const lines = stdout.split(/\r?\n/).filter((l) => l.trim().length > 0);
-      if (lines.length >= 4) { parsedLines = lines.map((l) => JSON.parse(l)); child.once('close', finish); child.stdin.end(); child.kill(); }
+      if (lines.length >= 4) { parsedLines = lines.map((l) => JSON.parse(l)); child.stdin.end(); }
     });
-    child.on('close', () => { if (parsedLines) finish(); });
+    child.on('close', (code) => { if (parsedLines) finish(code); else if (!settled) { settled = true; clearTimeout(timer); reject(new Error(`MCP exited early (${code}). stderr=${stderr}`)); } });
     child.on('error', (err) => { if (!settled) { settled = true; clearTimeout(timer); reject(err); } });
     const reqs = [
       { jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2024-11-05', capabilities: {}, clientInfo: { name: 'smoke', version: '1.0.0' } } },
@@ -296,12 +337,18 @@ export async function runIsolatedBundleSmokeTest(repoRoot = DEFAULT_REPO_ROOT) {
       if (args[1] === 'mcp-config' && !String(parsed.data?.deeplink ?? '').startsWith('cursor://')) throw new Error(`Expected cursor:// deeplink, got: ${res.stdout}`);
     }
     if (!fs.existsSync(path.join(palaceDir, '.gitignore')) || !fs.existsSync(path.join(assetsDir, '.gitignore'))) throw new Error('Expected .gitignore to be preserved and materialized in initialized palace and assets vault');
-    const mcp = await runMcpHandshake(pkBin, palaceDir, consumerTmp);
-    if (mcp.stderr.trim() !== '') throw new Error(`Unexpected MCP stderr noise: ${mcp.stderr}`);
-    const tools = mcp.lines[1]?.result?.tools ?? [];
-    if (tools.length !== 5) throw new Error(`Expected 5 MCP tools, got ${tools.length}`);
-    if (mcp.lines[2]?.result?.isError) throw new Error(`MCP pcos_search failed: ${JSON.stringify(mcp.lines[2])}`);
-    if (mcp.lines[3]?.result?.isError || mcp.lines[3]?.result?.structuredContent?.self_test_verified !== true) throw new Error(`MCP pcos_run kit tool failed: ${JSON.stringify(mcp.lines[3])}`);
+    const mcpHelp = spawnSync(process.execPath, [pkBin, '--palace', palaceDir, 'mcp', '--help'], { cwd: consumerTmp, encoding: 'utf8' });
+    if (mcpHelp.status !== 0 || mcpHelp.stderr.trim() !== '' || !mcpHelp.stdout.includes('Usage: palacekernel mcp')) throw new Error(`Reverse mcp --help failed (${mcpHelp.status}): ${mcpHelp.stderr || mcpHelp.stdout}`);
+    let tools = [];
+    for (const mcpArgs of [['mcp', '--palace', palaceDir], ['--palace', palaceDir, 'mcp']]) {
+      const mcp = await runMcpHandshake(pkBin, mcpArgs, consumerTmp);
+      if (mcp.exitCode !== 0) throw new Error(`Expected MCP graceful EOF exit 0 for ${mcpArgs.join(' ')}, got ${mcp.exitCode}`);
+      if (mcp.stderr.trim() !== '') throw new Error(`Unexpected MCP stderr noise: ${mcp.stderr}`);
+      tools = mcp.lines[1]?.result?.tools ?? [];
+      if (tools.length !== 5) throw new Error(`Expected 5 MCP tools, got ${tools.length}`);
+      if (mcp.lines[2]?.result?.isError) throw new Error(`MCP pcos_search failed: ${JSON.stringify(mcp.lines[2])}`);
+      if (mcp.lines[3]?.result?.isError || mcp.lines[3]?.result?.structuredContent?.self_test_verified !== true) throw new Error(`MCP pcos_run kit tool failed: ${JSON.stringify(mcp.lines[3])}`);
+    }
     return { ok: true, version: packed.version, sizeBytes: packed.sizeBytes, toolsCount: tools.length };
   } finally {
     fs.rmSync(packTmp, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });

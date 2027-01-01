@@ -39,29 +39,31 @@ node benchmarks/run-sla-benchmarks.mjs --json           # 输出 JSON 报告
 | `scripts/git-context.mjs --brief` 执行耗时与体积 | 300+ 提交 / 10+ Milestone Tags | **≤ 1,000 ms** 且 **≤ 8,000 字符** |
 | 偏好撤销响应延迟（`pcos undo-pref`） | 单次偏好回滚 + 宿主同步 | **≤ 1 s** |
 
-## Verified `v1.5.0` Results (10,000 Docs / 44,950 Edges)
+## Verified `v1.6.0` Results (10,000 Docs / 44,950 Edges)
 
-数据来源：[`docs/releases/RELEASE-v1.5.0.md`](../docs/releases/RELEASE-v1.5.0.md) 与 [`README.md`](../README.md)（Linux CI Run `52112690021` `ubuntu-latest` vs Windows Local `npm.cmd run bench`）。严格区分双平台数值，不混用口径：
+数据来源：[`benchmarks/claims-ssot.json`](claims-ssot.json)（单一事实源）、[`docs/releases/RELEASE-v1.6.0.md`](../docs/releases/RELEASE-v1.6.0.md)（Linux CI Run `52764158213` `ubuntu-latest`）与 [`docs/releases/RELEASE-v1.5.0.md`](../docs/releases/RELEASE-v1.5.0.md)（Windows Local `v1.5.0 baseline`）。严格区分双平台与版本口径，不混用数据：
 
-| SLA Metric | Target Threshold | Linux CI (`ubuntu-latest`) | Windows Local | Status |
+| SLA Metric | Target Threshold | Linux CI `v1.6.0` (`ubuntu-latest`) | Windows Local (`v1.5.0 baseline`) | Status |
 | :--- | :--- | :---: | :---: | :---: |
-| **`SLA-1`** Cold full rebuild of 10,000 docs (`.pcos/palace.db`) | `< 15,000 ms` | `5,217.47 ms` | `11,837.50 ms` | **PASS** |
-| **`SLA-2`** Zero-daemon lazy change & incoming probe (P95) | `< 5.00 ms` | **`0.33 ms`** (`0.331 ms`) | **`3.82 ms`** (`3.822 ms`) | **PASS** |
-| **`SLA-3`** Single-file incremental upsert + edge resolution (P95) | `<= 50.00 ms` | **`1.40 ms`** (`1.404 ms`, P50 `1.101 ms`) | **`12.35 ms`** (`12.353 ms`, P50 `5.251 ms`, Max `22.001 ms`) | **PASS** |
-| **`SLA-4`** Dual-FTS5 + CJK + bilingual L1 search at 10k docs (P95) | `<= 100.00 ms` | **`2.19 ms`** (`2.186 ms`, P50 `1.18 ms`, `18.0x` vs `v1.4.1` `39.275 ms`) | **`6.41 ms`** (`6.405 ms`, P50 `4.269 ms`, Max `7.994 ms`, `8.4x` vs `v1.4.1` `53.75 ms`) | **PASS** |
-| **`SLA-5`** Cold-start `L0 Atlas + first L1 search` context budget | `<= 2,500 tokens` | **`649 tokens`** | **`647 tokens`** | **PASS** |
-| **`SLA-6`** `git-context.mjs --brief` on 305-commit history (P95) | `<= 1,000 ms` & `<= 8,000 chars` | `48.33 ms` (`48.331 ms`, `7,960c`) | `325.85 ms` (`7,960c`) | **PASS** |
-| **`SLA-7`** `pcos undo-pref` preference rollback + host sync (P95) | `<= 1,000 ms` | **`7.31 ms`** (`7.313 ms`, CLI `19.739 ms`) | **`47.77 ms`** (`47.765 ms`, CLI `583.924 ms`) | **PASS** |
+| **`SLA-1`** Cold full rebuild of 10,000 docs (`.pcos/palace.db`) | `< 15,000 ms` | `4,164.75 ms` | `11,837.50 ms` | **PASS** |
+| **`SLA-2`** Zero-daemon lazy change & incoming probe (P95) | `< 5.00 ms` | **`0.20 ms`** (`0.204 ms`) | **`3.82 ms`** (`3.822 ms`) | **PASS** |
+| **`SLA-3`** Single-file incremental upsert + edge resolution (P95) | `<= 50.00 ms` | **`1.91 ms`** (P50 `1.55 ms`) | **`12.35 ms`** (`12.353 ms`, P50 `5.251 ms`, Max `22.001 ms`) | **PASS** |
+| **`SLA-4`** Dual-FTS5 + CJK + bilingual L1 search at 10k docs (P95) | `<= 100.00 ms` | **`1.61 ms`** (`1.613 ms`, P50 `0.825 ms`, `24.3x` vs `v1.4.1` `39.275 ms`) | **`6.41 ms`** (`6.405 ms`, P50 `4.269 ms`, Max `7.994 ms`, `8.4x` vs `v1.4.1` `53.75 ms`) | **PASS** |
+| **`SLA-5`** Cold-start `L0 Atlas + first L1 search` context budget | `<= 2,500 tokens` | **`648 tokens`** | **`647 tokens`** | **PASS** |
+| **`SLA-6`** `git-context.mjs --brief` on 305-commit history (P95) | `<= 1,000 ms` & `<= 8,000 chars` | `49.58 ms` (`49.575 ms`, `7,960c`) | `325.85 ms` (`7,960c`) | **PASS** |
+| **`SLA-7`** `pcos undo-pref` preference rollback + host sync (P95) | `<= 1,000 ms` | **`10.38 ms`** (`10.379 ms`, CLI `25.392 ms`) | **`47.77 ms`** (`47.765 ms`, CLI `583.924 ms`) | **PASS** |
+
+- **`AC-27` Proactive Recall (`v1.6.0`, 10,000 docs, `<= 50 ms` ceiling)**: Windows CI `P95 = 12.44 ms` · Windows local `P95 = 11.95 ms` (**PASS**).
 
 ### Verified `EXT-003` Recall Accuracy Results (99-Doc Synthetic Corpus, 12 Zero-Overlap Checks)
 
-Linux CI (`ubuntu-latest`, Run `52112690021`) 与 Windows Local（`npm.cmd run bench`）均为 **`4/4 PASS`**：
+Linux CI (`ubuntu-latest`, Run `52764158213`) 与 Windows Local（`v1.5.0 baseline`）均为 **`4/4 PASS`**：
 
-| Evaluation Bucket | Verified Metrics (`v1.5.0`) | Status |
+| Evaluation Bucket | Verified Metrics (`v1.6.0`) | Status |
 | :--- | :--- | :---: |
 | **`oov_holdout`** (12 zero-overlap queries) | `Hit@1 = 1.00` · `Hit@5 = 1.00` · `MRR@5 = 1.00` · `NDCG@5 = 1.00` · `Hit@Budget = 1.00` | **PASS** |
 | **`in_lexicon`** | `Hit@1 = 0.90` · `Hit@5 = 1.00` · `MRR@5 = 0.95` · `NDCG@5 = 0.97` (`0.9659`) · `Hit@Budget = 1.00` | **PASS** |
 | **`unanswerable`** | `FPR = 0.00` | **PASS** |
 | **`dual_path_superseded`** | **`5/5 PASS`** | **PASS** |
 
-> `v1.4.1` baseline `SLA-4 P95`: Linux CI `39.275 ms` (Run `51540000563`), Windows Local `53.75 ms`. See [`docs/releases/RELEASE-v1.4.1.md`](../docs/releases/RELEASE-v1.4.1.md) and [`docs/releases/RELEASE-v1.5.0.md`](../docs/releases/RELEASE-v1.5.0.md).
+> `v1.4.1` baseline `SLA-4 P95`: Linux CI `39.275 ms` (Run `51540000563`), Windows Local `53.75 ms`. See [`docs/releases/RELEASE-v1.4.1.md`](../docs/releases/RELEASE-v1.4.1.md), [`docs/releases/RELEASE-v1.5.0.md`](../docs/releases/RELEASE-v1.5.0.md), and [`docs/releases/RELEASE-v1.6.0.md`](../docs/releases/RELEASE-v1.6.0.md).

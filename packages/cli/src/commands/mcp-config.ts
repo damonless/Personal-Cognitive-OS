@@ -283,6 +283,14 @@ function buildInvocationSpec(
   return { command, serverArgs, hook: { command, args: hookArgs, events: [...HOOK_EVENTS], cli_command: formatShellArgv([command, ...hookArgs], targetPlatform) } };
 }
 
+function buildMcpConfigHintLines(payload: HostConfigPayload): string[] {
+  return [
+    `Target file: ${payload.config_path_hint}`,
+    ...(payload.deeplink ? [`One-click deeplink: ${payload.deeplink}`] : []),
+    ...(payload.cli_command ? [`CLI shortcut: ${payload.cli_command}`] : []),
+  ];
+}
+
 /**
  * `pcos mcp-config` — render ready-to-paste host MCP config, CLI snippet, and native deeplinks.
  */
@@ -291,6 +299,7 @@ export async function runMcpConfigCommand(args: ParsedCliArgs, cwd: string): Pro
   const mode = parseModeFlag(args.flags);
   const targetPlatform = parsePlatformFlag(args.flags);
   const deeplinkOnly = getBoolFlag(args.flags, 'deeplink');
+  const showHints = getBoolFlag(args.flags, 'hints');
   if (deeplinkOnly && host !== 'cursor' && host !== 'vscode') {
     throw new PcosError('PCOS_ERR_SCHEMA_INVALID', '--deeplink is only supported for --host cursor or --host vscode');
   }
@@ -303,6 +312,7 @@ export async function runMcpConfigCommand(args: ParsedCliArgs, cwd: string): Pro
   }
   const { command, serverArgs, hook } = buildInvocationSpec(args.flags, mode, targetPlatform, palacePath, cwd);
   const payload = buildHostPayload(host, targetPlatform, command, serverArgs);
+  const includeTtyHints = !deeplinkOnly || showHints;
   return {
     ok: true, exitCode: CLI_EXIT_CODES.OK, command: 'pcos mcp-config', code: 'OK',
     data: {
@@ -312,6 +322,8 @@ export async function runMcpConfigCommand(args: ParsedCliArgs, cwd: string): Pro
       ...(payload.toml_config !== undefined ? { toml_config: payload.toml_config } : {}),
       cli_command: payload.cli_command, deeplink: payload.deeplink, hook,
     },
+    ...(includeTtyHints ? { ttyHints: buildMcpConfigHintLines(payload) } : {}),
+    ...(showHints ? { forceTtyHints: true } : {}),
     humanLines: [deeplinkOnly ? (payload.deeplink ?? '') : payload.config_text],
   };
 }

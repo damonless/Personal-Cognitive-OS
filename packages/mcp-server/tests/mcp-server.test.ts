@@ -422,6 +422,96 @@ describe('@pcos/mcp-server 5-tool Meta-MCP', () => {
     }
   });
 
+  it('drains in-flight tools/list before invoking onEnd once and cleans up all stdio listeners on close', async () => {
+    const { root } = makeTempPalace();
+    try {
+      const server = PcosMcpServer.open({ palaceRoot: root });
+      const input = new PassThrough();
+      const output = new PassThrough();
+      const chunks: string[] = [];
+      output.on('data', (d: Buffer | string) => chunks.push(d.toString('utf8')));
+
+      let endCalls = 0;
+      let sawToolsBeforeEnd = false;
+      let resolveEnd!: () => void;
+      const ended = new Promise<void>((resolve) => {
+        resolveEnd = resolve;
+      });
+
+      const transport = server.attachStdio(input, output, {
+        onEnd: () => {
+          endCalls += 1;
+          sawToolsBeforeEnd = chunks.join('').includes('"pcos_curate"');
+          transport.close();
+          resolveEnd();
+        },
+      });
+
+      try {
+        input.write(`${JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' })}\n`);
+        input.end();
+
+        await Promise.race([
+          ended,
+          new Promise((_, reject) => setTimeout(() => reject(new Error('onEnd timed out')), 3000)),
+        ]);
+        assert.equal(sawToolsBeforeEnd, true);
+        assert.equal(endCalls, 1);
+
+        input.emit('close');
+        await new Promise((r) => setTimeout(r, 20));
+        assert.equal(endCalls, 1);
+        for (const evt of ['data', 'end', 'close', 'error'] as const) {
+          assert.equal(input.listenerCount(evt), 0, `Expected 0 listeners for "${evt}" after close()`);
+        }
+
+        const input2 = new PassThrough();
+        let leakedEndCalls = 0;
+        const transport2 = server.attachStdio(input2, new PassThrough(), {
+          onEnd: () => {
+            leakedEndCalls += 1;
+          },
+        });
+        input2.write(`${JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/list' })}\n`);
+        input2.end();
+        transport2.close();
+        await new Promise((r) => setTimeout(r, 30));
+        assert.equal(leakedEndCalls, 0);
+        for (const evt of ['data', 'end', 'close', 'error'] as const) {
+          assert.equal(input2.listenerCount(evt), 0, `Expected 0 listeners for "${evt}" after immediate close()`);
+        }
+      } finally {
+        transport.close();
+        server.close();
+      }
+    } finally {
+      fs.rmSync(path.dirname(root), { recursive: true, force: true });
+    }
+  });
+
+  it('skips queued frames after transport.close() and server.close() without emitting database is not open', async () => {
+    const { root } = makeTempPalace();
+    try {
+      const server = PcosMcpServer.open({ palaceRoot: root });
+      const input = new PassThrough();
+      const output = new PassThrough();
+      const chunks: string[] = [];
+      output.on('data', (d: Buffer | string) => chunks.push(d.toString('utf8')));
+      const transport = server.attachStdio(input, output);
+      const req1 = JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'pcos_search', arguments: { level: 'L0' } } });
+      const req2 = JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'pcos_search', arguments: { level: 'L1', query: 'demo' } } });
+      input.write(`${req1}\n${req2}\n`);
+      transport.close();
+      server.close();
+      await new Promise((r) => setTimeout(r, 40));
+      const combined = chunks.join('');
+      assert.equal(combined.includes('database is not open'), false, `Unexpected closed-DB error: ${combined}`);
+      assert.equal(combined, '');
+    } finally {
+      fs.rmSync(path.dirname(root), { recursive: true, force: true });
+    }
+  });
+
   it('auto-registers palace 90-Capabilities/tools manifests for pcos_run unless disabled', async () => {
     const { root } = makeTempPalace();
     try {

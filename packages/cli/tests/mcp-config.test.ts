@@ -26,13 +26,14 @@ const POSIX_PALACE_CLEAN = '/opt/palaces/alice smith/my 宫殿 palaces/main';
 const WIN_REPO_ROOT = 'D:\\palaces\\repo\\Personal-Cognitive-OS\\';
 const POSIX_REPO_ROOT = '/opt/palaces/Personal-Cognitive-OS/';
 
-async function execCli(argv: readonly string[], cwd: string): Promise<CapturedRun> {
+async function execCli(argv: readonly string[], cwd: string, isTTY?: boolean): Promise<CapturedRun> {
   const out: string[] = [];
   const err: string[] = [];
   const code = await runCli(argv, {
     stdout: (s) => out.push(s),
     stderr: (s) => err.push(s),
     cwd,
+    ...(isTTY !== undefined ? { isTTY } : {}),
   });
   const stdout = out.join('');
   const stderr = err.join('');
@@ -328,6 +329,41 @@ describe('pcos mcp-config', () => {
         const res = await execCli(['mcp-config', '--host', host, '--deeplink', '--palace', POSIX_PALACE_CLEAN, '--platform', 'linux', '--json'], tmp);
         assert.equal(res.code, CLI_EXIT_CODES.INVALID_ARGS);
       }
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+
+  it('writes config_path_hint, deeplink, and CLI shortcut to stderr on isTTY or --hints while keeping stdout pure', async () => {
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'pcos-mcp-hints-'));
+    try {
+      const ttyCursor = await execCli(['mcp-config', '--host', 'cursor', '--platform', 'linux', '--palace', POSIX_PALACE_CLEAN], tmp, true);
+      assert.equal(ttyCursor.code, CLI_EXIT_CODES.OK);
+      assert.equal(JSON.parse(ttyCursor.stdout).mcpServers.palacekernel.command, 'npx');
+      assert.match(ttyCursor.stderr, /Target file: \.cursor\/mcp\.json/);
+      assert.match(ttyCursor.stderr, /One-click deeplink: cursor:\/\/anysphere\.cursor-deeplink\/mcp\/install\?/);
+
+      const hintsCodex = await execCli(['mcp-config', '--host', 'codex', '--platform', 'linux', '--palace', POSIX_PALACE_CLEAN, '--hints'], tmp, false);
+      assert.equal(hintsCodex.code, CLI_EXIT_CODES.OK);
+      assert.equal(parseCodexTomlSection(hintsCodex.stdout).command, 'npx');
+      assert.match(hintsCodex.stderr, /Target file: ~\/\.codex\/config\.toml/);
+      assert.match(hintsCodex.stderr, /CLI shortcut: codex mcp add palacekernel -- /);
+
+      const hintsVscode = await execCli(['mcp-config', '--host', 'vscode', '--platform', 'linux', '--palace', POSIX_PALACE_CLEAN, '--hints'], tmp, false);
+      assert.equal(hintsVscode.code, CLI_EXIT_CODES.OK);
+      assert.equal(JSON.parse(hintsVscode.stdout).servers.palacekernel.command, 'npx');
+      assert.match(hintsVscode.stderr, /Target file: \.vscode\/mcp\.json/);
+      assert.match(hintsVscode.stderr, /One-click deeplink: vscode:mcp\/install\?/);
+      assert.match(hintsVscode.stderr, /CLI shortcut: code --add-mcp /);
+
+      const ttyJson = await execCli(['mcp-config', '--host', 'cursor', '--platform', 'linux', '--palace', POSIX_PALACE_CLEAN, '--json', '--hints'], tmp, true);
+      assert.equal(ttyJson.code, CLI_EXIT_CODES.OK);
+      assert.equal(ttyJson.stderr, '');
+
+      const ttyDeeplink = await execCli(['mcp-config', '--host', 'cursor', '--platform', 'linux', '--palace', POSIX_PALACE_CLEAN, '--deeplink'], tmp, true);
+      assert.equal(ttyDeeplink.code, CLI_EXIT_CODES.OK);
+      assert.equal(ttyDeeplink.stderr, '');
+      assert.ok(ttyDeeplink.stdout.trim().startsWith('cursor://'));
     } finally {
       fs.rmSync(tmp, { recursive: true, force: true });
     }

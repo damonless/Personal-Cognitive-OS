@@ -76,14 +76,26 @@ export function startMcpStdioCli(argv: readonly string[] = process.argv.slice(2)
     process.stderr.write(`[BLOCK] PCOS_ERR_INTERNAL: ${msg}\n`);
     process.exit(1);
   }
-  const transport = server.attachStdio(process.stdin, process.stdout);
+  let closed = false;
+  let transport: { close: () => void } | null = null;
 
-  const shutdown = () => {
-    transport.close();
+  const onSignal = () => shutdown('signal');
+  const shutdown = (reason: 'eof' | 'signal') => {
+    if (closed) return;
+    closed = true;
+    process.off('SIGINT', onSignal);
+    process.off('SIGTERM', onSignal);
+    transport?.close();
     server.close();
+    if (reason === 'eof') {
+      process.exitCode = 0;
+      process.stdout.write('', () => process.exit(0));
+      return;
+    }
     process.exit(0);
   };
 
-  process.on('SIGINT', shutdown);
-  process.on('SIGTERM', shutdown);
+  transport = server.attachStdio(process.stdin, process.stdout, { onEnd: () => shutdown('eof') });
+  process.on('SIGINT', onSignal);
+  process.on('SIGTERM', onSignal);
 }

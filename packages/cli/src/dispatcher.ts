@@ -20,6 +20,7 @@ import {
   type CliExitCode,
   type CliIo,
 } from './output.js';
+import { SUBCOMMAND_HELP, formatSubcommandHelp } from './subcommand-help.js';
 
 const HELP_TEXT = [
   'Usage: pcos <subcommand> [options]',
@@ -54,6 +55,58 @@ const SUBCOMMAND_RUNNERS: Readonly<
   'mcp-config': runMcpConfigCommand,
 };
 
+const hasOwn = (obj: object, key: string): boolean => Object.prototype.hasOwnProperty.call(obj, key);
+
+function buildUnknownSubcommandOutcome(subcommand: string): CliCommandOutcome {
+  return {
+    ok: false,
+    exitCode: CLI_EXIT_CODES.INVALID_ARGS,
+    command: `pcos ${subcommand}`,
+    code: 'INVALID_ARGS',
+    data: { subcommand },
+    error: { code: 'INVALID_ARGS', message: `Unknown subcommand "${subcommand}". Run "pcos --help".` },
+    humanLines: [`[BLOCK] Unknown subcommand "${subcommand}". Run "pcos --help".`],
+  };
+}
+
+function buildGlobalHelpOutcome(): CliCommandOutcome {
+  return {
+    ok: true,
+    exitCode: CLI_EXIT_CODES.OK,
+    command: 'pcos help',
+    code: 'OK',
+    data: { subcommands: Object.keys(SUBCOMMAND_RUNNERS) },
+    humanLines: [HELP_TEXT],
+  };
+}
+
+function buildSubcommandHelpOutcome(subcommand: string): CliCommandOutcome {
+  const spec = SUBCOMMAND_HELP[subcommand]!;
+  return {
+    ok: true,
+    exitCode: CLI_EXIT_CODES.OK,
+    command: `pcos ${subcommand} --help`,
+    code: 'OK',
+    data: { subcommand, usage: spec.usage, options: spec.options, examples: spec.examples },
+    humanLines: [formatSubcommandHelp(subcommand)!],
+  };
+}
+
+function resolveImmediateOutcome(parsed: ParsedCliArgs): CliCommandOutcome | null {
+  const isRegistered = (name: string): boolean => hasOwn(SUBCOMMAND_RUNNERS, name) && hasOwn(SUBCOMMAND_HELP, name);
+  if (parsed.subcommand === 'help') {
+    const target = parsed.positionals[0];
+    if (!target) return buildGlobalHelpOutcome();
+    return isRegistered(target) ? buildSubcommandHelpOutcome(target) : buildUnknownSubcommandOutcome(target);
+  }
+  if (!parsed.subcommand) return buildGlobalHelpOutcome();
+  if (!hasOwn(SUBCOMMAND_RUNNERS, parsed.subcommand)) return buildUnknownSubcommandOutcome(parsed.subcommand);
+  if (getBoolFlag(parsed.flags, 'help') && hasOwn(SUBCOMMAND_HELP, parsed.subcommand)) {
+    return buildSubcommandHelpOutcome(parsed.subcommand);
+  }
+  return null;
+}
+
 /**
  * Execute `pcos` CLI with deterministic exit codes (0..5) and human/--json output.
  */
@@ -63,49 +116,19 @@ export async function runCli(
     stdout: (s) => process.stdout.write(s),
     stderr: (s) => process.stderr.write(s),
     cwd: process.cwd(),
+    isTTY: Boolean(process.stdout.isTTY),
   }
 ): Promise<CliExitCode> {
   const started = performance.now();
   const parsed = parseCliArgs(argv);
   const jsonMode = getBoolFlag(parsed.flags, 'json');
-  const cwd = io.cwd ?? process.cwd();
-
-  if (!parsed.subcommand || parsed.subcommand === 'help' || getBoolFlag(parsed.flags, 'help')) {
-    const outcome: CliCommandOutcome = {
-      ok: true,
-      exitCode: CLI_EXIT_CODES.OK,
-      command: 'pcos help',
-      code: 'OK',
-      data: {
-        subcommands: Object.keys(SUBCOMMAND_RUNNERS),
-      },
-      humanLines: [HELP_TEXT],
-    };
-    return emitOutcome(outcome, jsonMode, Math.round(performance.now() - started), io);
-  }
-
-  const runner = SUBCOMMAND_RUNNERS[parsed.subcommand];
-  if (!runner) {
-    const outcome: CliCommandOutcome = {
-      ok: false,
-      exitCode: CLI_EXIT_CODES.INVALID_ARGS,
-      command: `pcos ${parsed.subcommand}`,
-      code: 'INVALID_ARGS',
-      data: { subcommand: parsed.subcommand },
-      error: {
-        code: 'INVALID_ARGS',
-        message: `Unknown subcommand "${parsed.subcommand}". Run "pcos --help".`,
-      },
-      humanLines: [`[BLOCK] Unknown subcommand "${parsed.subcommand}". Run "pcos --help".`],
-    };
-    return emitOutcome(outcome, jsonMode, Math.round(performance.now() - started), io);
-  }
+  const immediate = resolveImmediateOutcome(parsed);
+  if (immediate) return emitOutcome(immediate, jsonMode, Math.round(performance.now() - started), io);
 
   try {
-    const outcome = await runner(parsed, cwd);
+    const outcome = await SUBCOMMAND_RUNNERS[parsed.subcommand]!(parsed, io.cwd ?? process.cwd());
     return emitOutcome(outcome, jsonMode, Math.round(performance.now() - started), io);
   } catch (err) {
-    const outcome = errorToOutcome(`pcos ${parsed.subcommand}`, err);
-    return emitOutcome(outcome, jsonMode, Math.round(performance.now() - started), io);
+    return emitOutcome(errorToOutcome(`pcos ${parsed.subcommand}`, err), jsonMode, Math.round(performance.now() - started), io);
   }
 }

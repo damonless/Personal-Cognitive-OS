@@ -1,5 +1,12 @@
 export { runCli } from './dispatcher.js';
 export {
+  MIN_NODE_VERSION,
+  assertSupportedNodeVersion,
+  formatNodeVersionError,
+  isSupportedNodeVersion,
+} from './node-version.js';
+export { SUBCOMMAND_HELP, formatSubcommandHelp, type SubcommandHelpSpec } from './subcommand-help.js';
+export {
   getBoolFlag,
   getListFlag,
   getStringFlag,

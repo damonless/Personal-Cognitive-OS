@@ -8,6 +8,8 @@ export interface ParsedCliArgs {
   readonly flags: Readonly<Record<string, FlagValue>>;
 }
 
+const PURE_BOOL_FLAGS = new Set(['help', 'json', 'hints', 'deeplink', 'issue-report']);
+
 function appendFlag(
   flags: Record<string, FlagValue>,
   key: string,
@@ -52,6 +54,10 @@ export function parseCliArgs(argv: readonly string[]): ParsedCliArgs {
       const eqIdx = body.indexOf('=');
       if (eqIdx !== -1) {
         appendFlag(flags, body.slice(0, eqIdx), body.slice(eqIdx + 1));
+        continue;
+      }
+      if (PURE_BOOL_FLAGS.has(body)) {
+        appendFlag(flags, body, true);
         continue;
       }
       const next = argv[i + 1];

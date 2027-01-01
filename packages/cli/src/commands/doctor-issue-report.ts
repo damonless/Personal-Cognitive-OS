@@ -297,7 +297,14 @@ function remapStatsRecord<T>(
   );
 }
 
-function sanitizeHealthReport(health: HealthScoreReport, scrubber: ScrubberContext): Record<string, unknown> {
+function sanitizeHealthReport(
+  health: HealthScoreReport,
+  scrubber: ScrubberContext,
+  docCounts?: { readonly total_docs: number; readonly palace_docs: number; readonly kit_docs: number }
+): Record<string, unknown> {
+  const totalDocs = docCounts?.total_docs ?? health.total_docs;
+  const palaceDocs = docCounts?.palace_docs ?? totalDocs;
+  const kitDocs = docCounts?.kit_docs ?? 0;
   const mountStats = remapStatsRecord(health.mount_stats, scrubber.anonymizeMountId, (st) => ({
     ring: st.ring, mode: st.mode, total_docs: st.total_docs, broken_links: st.broken_links,
     duplicate_pairs: st.duplicate_pairs, decay_candidates: st.decay_candidates,
@@ -316,7 +323,7 @@ function sanitizeHealthReport(health: HealthScoreReport, scrubber: ScrubberConte
     target_ref: scrubber.scrubRef(d.target_ref), target_mount_id: scrubber.anonymizeMountId(d.target_mount_id), target_ring: d.target_ring,
   }));
   return {
-    score: health.score, total_docs: health.total_docs, active_docs: health.active_docs, inbox_backlog: health.inbox_backlog,
+    score: health.score, total_docs: totalDocs, palace_docs: palaceDocs, kit_docs: kitDocs, active_docs: health.active_docs, inbox_backlog: health.inbox_backlog,
     broken_links: health.broken_links, stale_anchors: health.stale_anchors, decay_candidates: health.decay_candidates,
     duplicate_pairs: health.duplicate_pairs, summary_over_120_count: health.summary_over_120_count,
     ...(mountStats ? { mount_stats: mountStats } : {}),
@@ -334,7 +341,7 @@ function formatIssueReportMarkdown(input: {
   const cross = (input.sanitizedHealth['cross_ring_dependencies'] as Array<{ src_doc_key: string; src_ring: string; target_ref: string; target_mount_id: string; target_ring: string }> | undefined) ?? [];
   const mountStats = (input.sanitizedHealth['mount_stats'] as Record<string, Record<string, unknown>> | undefined) ?? {};
   const roStats = (input.sanitizedHealth['readonly_mount_stats'] as Record<string, Record<string, unknown>> | undefined) ?? {};
-  const metricKeys = ['score', 'total_docs', 'active_docs', 'inbox_backlog', 'broken_links', 'stale_anchors', 'decay_candidates', 'duplicate_pairs', 'summary_over_120_count'];
+  const metricKeys = ['score', 'total_docs', 'palace_docs', 'kit_docs', 'active_docs', 'inbox_backlog', 'broken_links', 'stale_anchors', 'decay_candidates', 'duplicate_pairs', 'summary_over_120_count'];
   const lines = [
     '# PalaceKernel Issue Report', '', '## Environment', '| Field | Value |', '| --- | --- |',
     ...Object.entries(input.environment).map(([k, v]) => `| ${k} | ${String(v)} |`),
@@ -364,11 +371,12 @@ function formatIssueReportMarkdown(input: {
 
 /** Build a zero-leak desensitized `--issue-report` outcome using explicit field whitelisting. */
 export function buildIssueReportOutcome(input: ScrubberInput & {
+  readonly docCounts?: { readonly total_docs: number; readonly palace_docs: number; readonly kit_docs: number };
   readonly installProfile: InstallProfile; readonly optionalLayers: OptionalLayersReport; readonly rawWarnings: readonly string[];
   readonly dbIsolated: boolean; readonly palaceDbExists: boolean; readonly telemetryDbExists: boolean;
 }): CliCommandOutcome {
   const scrubber = createIssueReportScrubber(input);
-  const sanitizedHealth = sanitizeHealthReport(input.health, scrubber);
+  const sanitizedHealth = sanitizeHealthReport(input.health, scrubber, input.docCounts);
   const sanitizedWarnings = input.rawWarnings.map((w) => scrubber.scrub(w));
   const environment: Record<string, unknown> = {
     pcos_version: resolveCliPackageVersion(), node_version: process.version,

@@ -205,10 +205,13 @@ test('docs/site satisfies strict CSP, zero inline/external assets, zero fonts, a
     assert.ok(fs.existsSync(target), `missing relative site asset: ${m[1]}`);
   }
 
-  for (const svgName of ['hero-dark.svg', 'hero-light.svg']) {
-    const svgText = fs.readFileSync(path.join(SITE_DIR, 'assets', svgName), 'utf8').toLowerCase();
-    for (const legacyHex of ['#7e786c', '#7a7467', '#9c6200']) {
-      assert.ok(!svgText.includes(legacyHex), `${svgName} contains low-contrast legacy token ${legacyHex}`);
+  for (const svgDir of [path.join(SITE_DIR, 'assets'), path.join(REPO_ROOT, 'docs', 'assets')]) {
+    const relDir = path.relative(REPO_ROOT, svgDir).replace(/\\/g, '/');
+    for (const svgName of fs.readdirSync(svgDir).filter((f) => f.endsWith('.svg'))) {
+      const svgText = fs.readFileSync(path.join(svgDir, svgName), 'utf8').toLowerCase();
+      for (const legacyHex of ['#7e786c', '#7a7467', '#9c6200']) {
+        assert.ok(!svgText.includes(legacyHex), `${relDir}/${svgName} contains low-contrast legacy token ${legacyHex}`);
+      }
     }
   }
 

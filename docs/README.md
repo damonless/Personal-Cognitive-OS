@@ -38,7 +38,7 @@ flowchart LR
 | **Release** | `RELEASE` | [`releases/RELEASE-v1.4.1.md`](releases/RELEASE-v1.4.1.md) | **已发布（`v1.4.1`）** | `v1.4.1` 补丁发布报告：涵盖 `PLAN-0008`（`DEF-034`–`DEF-038 Part ①` + `WIKI-01`）索引同步、门禁精度与出口密钥加固实证 |
 | **Release** | `RELEASE` | [`releases/RELEASE-v1.5.0.md`](releases/RELEASE-v1.5.0.md) | **已发布（`v1.5.0`）** | `v1.5.0` 版本验收报告：涵盖 `PLAN-0009`（`EXT-003`–`EXT-007` + `DEF-039` + `SBX-P3`）认知飞轮、召回精度基准、分层密钥/PII 与 L1 热路径降延实证 |
 | **Release** | `RELEASE` | [`releases/RELEASE-v1.6.0.md`](releases/RELEASE-v1.6.0.md) | **已发布（`v1.6.0`）** | `v1.6.0` 版本验收报告：涵盖 `ADR-0003` & `PLAN-0011` Wave 1–4 治理棘轮、7 宿主一键接入、脱敏自检、报错主动召回与零构建 GitHub Pages 门户实证 |
-| **Comparisons** | `REF` | [`COMPARISONS.md`](COMPARISONS.md) | **已发布（`v1.5.0`）** | 与 MemPalace、Mem0、Basic Memory 及 Raw Vector RAG 的 7 维能力对比矩阵、架构取舍理由与双平台 `SLA-4` 实证 |
+| **Comparisons** | `REF` | [`COMPARISONS.md`](COMPARISONS.md) | **已发布（`v1.6.0`）** | 与 MemPalace、Mem0、Basic Memory 及 Raw Vector RAG 的 7 维能力对比矩阵、架构取舍理由与双平台 `SLA-4` 实证 |
 | **Install** | `SOP` | [`INSTALL.md`](INSTALL.md) | **已发布（`v1.6.0`）** | 扩展安装与四层生态手册：离线 tarball 打包、源码构建、7 宿主 `mcp-config`/深链与 `doctor --issue-report`、Obsidian 预设、Python 编目工作台与 A/B/C 依赖边界 |
 | **Roadmap** | `REF` | [`../ROADMAP.md`](../ROADMAP.md) | **已启用（公开双带路线图）** | 基于 `RELEASE` 与 `PLAN-NNNN` 派生的公开双带导航视图（已交付实证带 + 按 ROI 排序的开放议程带、4 态成熟度标签与 14 天停滞降级纪律） |
 

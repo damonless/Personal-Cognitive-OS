@@ -231,38 +231,67 @@ export class PcosMcpServer {
     return makeRpcError(id, -32601, `Method not found: ${method}`);
   }
 
-  attachStdio(input: NodeJS.ReadableStream, output: NodeJS.WritableStream): { close: () => void } {
+  private async dispatchFramedLine(
+    output: NodeJS.WritableStream,
+    frame: string,
+    mode: 'ndjson' | 'content-length',
+    isClosed: () => boolean
+  ): Promise<void> {
+    if (isClosed()) return;
+    try {
+      const req = JSON.parse(frame) as unknown;
+      const res = await this.handleJsonRpc(req);
+      if (res && !isClosed()) writeFramedMessage(output, res, mode);
+    } catch {
+      if (!isClosed()) writeFramedMessage(output, makeRpcError(null, -32700, 'Parse error'), mode);
+    }
+  }
+
+  attachStdio(
+    input: NodeJS.ReadableStream,
+    output: NodeJS.WritableStream,
+    options?: { readonly onEnd?: () => void }
+  ): { close: () => void } {
     let buffer = '';
     let chain = Promise.resolve();
+    let closed = false;
+    let ended = false;
+    let endNotified = false;
+    const isClosed = () => closed;
 
-    const processBuffer = (chunk: string) => {
-      buffer += chunk;
-      while (true) {
-        const parsed = tryConsumeFrame(buffer);
-        if (!parsed) break;
+    const onData = (data: Buffer | string) => {
+      buffer += typeof data === 'string' ? data : data.toString('utf8');
+      for (let parsed = tryConsumeFrame(buffer); parsed; parsed = tryConsumeFrame(buffer)) {
         buffer = parsed.rest;
-        const { frame, mode } = parsed;
-        if (!frame.trim()) continue;
-        chain = chain.then(async () => {
-          try {
-            const req = JSON.parse(frame) as unknown;
-            const res = await this.handleJsonRpc(req);
-            if (res) writeFramedMessage(output, res, mode);
-          } catch {
-            writeFramedMessage(output, makeRpcError(null, -32700, 'Parse error'), mode);
-          }
+        if (!parsed.frame.trim()) continue;
+        chain = chain.then(() => {
+          if (closed) return;
+          return this.dispatchFramedLine(output, parsed.frame, parsed.mode, isClosed);
         });
       }
     };
-
-    const onData = (data: Buffer | string) => {
-      processBuffer(typeof data === 'string' ? data : data.toString('utf8'));
+    const onInputEnd = () => {
+      if (closed || ended) return;
+      ended = true;
+      void chain.finally(() => {
+        if (closed || endNotified) return;
+        endNotified = true;
+        options?.onEnd?.();
+      });
     };
+    const onInputError = () => {};
 
     input.on('data', onData);
+    input.on('end', onInputEnd);
+    input.on('close', onInputEnd);
+    input.on('error', onInputError);
     return {
       close: () => {
+        closed = true;
         input.off('data', onData);
+        input.off('end', onInputEnd);
+        input.off('close', onInputEnd);
+        input.off('error', onInputError);
       },
     };
   }

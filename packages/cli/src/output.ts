@@ -15,6 +15,7 @@ export interface CliIo {
   readonly stdout: (chunk: string) => void;
   readonly stderr: (chunk: string) => void;
   readonly cwd?: string;
+  readonly isTTY?: boolean;
 }
 
 export interface CliCommandOutcome {
@@ -24,6 +25,8 @@ export interface CliCommandOutcome {
   readonly code: string;
   readonly data: Record<string, unknown>;
   readonly warnings?: readonly string[];
+  readonly ttyHints?: readonly string[];
+  readonly forceTtyHints?: boolean;
   readonly humanLines?: readonly string[];
   readonly error?: {
     readonly code: string;
@@ -96,6 +99,38 @@ export function formatAsciiTable(
   return [renderRow(headers), sep, ...rows.map(renderRow)];
 }
 
+function emitHumanOutcome(outcome: CliCommandOutcome, io: CliIo): CliExitCode {
+  const warnings = outcome.warnings ?? [];
+  const badge =
+    outcome.exitCode === CLI_EXIT_CODES.CONFLICT_OR_DRIFT && outcome.code === 'DRIFT_DETECTED'
+      ? '[DRIFT]'
+      : !outcome.ok
+        ? '[BLOCK]'
+        : warnings.length > 0
+          ? '[WARN]'
+          : '[OK]';
+
+  const lines = outcome.humanLines && outcome.humanLines.length > 0
+    ? outcome.humanLines
+    : [`${badge} ${outcome.command} (${outcome.code})`];
+  const sink = outcome.ok ? io.stdout : io.stderr;
+  for (const line of lines) {
+    sink(line.endsWith('\n') ? line : `${line}\n`);
+  }
+  for (const w of warnings) {
+    io.stderr(`[WARN] ${w}\n`);
+  }
+  if (outcome.ttyHints && outcome.ttyHints.length > 0 && (io.isTTY || outcome.forceTtyHints)) {
+    for (const hint of outcome.ttyHints) {
+      io.stderr(hint.endsWith('\n') ? hint : `${hint}\n`);
+    }
+  }
+  if (!outcome.ok && outcome.error && !lines.some((l) => l.includes(outcome.error!.message))) {
+    io.stderr(`${badge} ${outcome.error.code}: ${outcome.error.message}\n`);
+  }
+  return outcome.exitCode;
+}
+
 export function emitOutcome(
   outcome: CliCommandOutcome,
   jsonMode: boolean,
@@ -119,27 +154,5 @@ export function emitOutcome(
     return outcome.exitCode;
   }
 
-  const badge =
-    outcome.exitCode === CLI_EXIT_CODES.CONFLICT_OR_DRIFT && outcome.code === 'DRIFT_DETECTED'
-      ? '[DRIFT]'
-      : !outcome.ok
-        ? '[BLOCK]'
-        : warnings.length > 0
-          ? '[WARN]'
-          : '[OK]';
-
-  const lines = outcome.humanLines && outcome.humanLines.length > 0
-    ? outcome.humanLines
-    : [`${badge} ${outcome.command} (${outcome.code})`];
-  const sink = outcome.ok ? io.stdout : io.stderr;
-  for (const line of lines) {
-    sink(line.endsWith('\n') ? line : `${line}\n`);
-  }
-  for (const w of warnings) {
-    io.stderr(`[WARN] ${w}\n`);
-  }
-  if (!outcome.ok && outcome.error && !lines.some((l) => l.includes(outcome.error!.message))) {
-    io.stderr(`${badge} ${outcome.error.code}: ${outcome.error.message}\n`);
-  }
-  return outcome.exitCode;
+  return emitHumanOutcome(outcome, io);
 }

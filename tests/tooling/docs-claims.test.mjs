@@ -369,3 +369,40 @@ test('full-repo ADR backflow check passes with 0 violations', () => {
   assert.equal(res.ok, true, res.summary);
   assert.equal(res.violations.length, 0, JSON.stringify(res.violations));
 });
+
+test('claims SSOT matches package version and anchors public docs and SVG parity', () => {
+  const pkg = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'package.json'), 'utf8'));
+  const ssot = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'benchmarks/claims-ssot.json'), 'utf8'));
+  assert.equal(ssot.schema_version, 1);
+  assert.equal(ssot.release_version, pkg.version);
+
+  const linuxSla4 = ssot.linux_ci.sla4_display;
+  const linuxSla4Raw = `${ssot.linux_ci.sla4_search_p95_ms} ms`;
+  const winSla4 = ssot.windows_local.sla4_display;
+  const coldTokens = String(ssot.linux_ci.sla5_cold_start_tokens);
+  const retiredRe = /2\.19\s*ms|\b649t\b|\b649\s+tokens\b|18\.0[×x]|0\.33\s*ms|1\.40\s*ms|7\.31\s*ms/i;
+  const metricDocs = ['README.md', 'README.zh-CN.md', 'docs/site/index.html', 'docs/COMPARISONS.md', 'benchmarks/README.md'];
+
+  for (const rel of [...metricDocs, 'docs/site/i18n-data.js']) {
+    const text = fs.readFileSync(path.join(REPO_ROOT, rel), 'utf8');
+    if (metricDocs.includes(rel)) {
+      assert.ok(text.includes(linuxSla4) || text.includes(linuxSla4Raw), `${rel}: missing SSOT Linux SLA-4`);
+      assert.ok(text.includes(winSla4), `${rel}: missing SSOT Windows SLA-4 (${winSla4})`);
+      assert.ok(text.includes(coldTokens), `${rel}: missing SSOT cold-start tokens (${coldTokens})`);
+    }
+    assert.doesNotMatch(text, retiredRe, `${rel}: contains retired metric claim`);
+  }
+
+  for (const relDir of ['docs/assets', 'docs/site/assets']) {
+    for (const name of fs.readdirSync(path.join(REPO_ROOT, relDir)).filter((f) => f.endsWith('.svg'))) {
+      const svg = fs.readFileSync(path.join(REPO_ROOT, relDir, name), 'utf8');
+      assert.doesNotMatch(svg, /v\d+\.\d+\.\d+/i, `${relDir}/${name}: hardcoded version forbidden`);
+      assert.doesNotMatch(svg, /\d+\.\d+\s*ms/i, `${relDir}/${name}: volatile ms decimal forbidden`);
+    }
+  }
+  for (const hero of ['hero-dark.svg', 'hero-light.svg']) {
+    const a = fs.readFileSync(path.join(REPO_ROOT, 'docs/assets', hero));
+    const b = fs.readFileSync(path.join(REPO_ROOT, 'docs/site/assets', hero));
+    assert.equal(a.equals(b), true, `${hero}: docs/assets and docs/site/assets must match byte-for-byte`);
+  }
+});

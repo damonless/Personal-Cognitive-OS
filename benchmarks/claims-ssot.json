@@ -1,0 +1,88 @@
+{
+  "schema_version": 1,
+  "release_version": "1.6.0",
+  "corpus": {
+    "docs": 10000,
+    "edges": 44950,
+    "accuracy_docs": 99
+  },
+  "linux_ci": {
+    "version": "1.6.0",
+    "ci_run": "52764158213",
+    "sla1_rebuild_ms": 4164.75,
+    "sla2_lazy_p95_ms": 0.204,
+    "sla2_display": "0.20 ms",
+    "sla3_upsert_p95_ms": 1.91,
+    "sla3_display": "1.91 ms",
+    "sla4_search_p95_ms": 1.613,
+    "sla4_display": "1.61 ms",
+    "sla5_cold_start_tokens": 648,
+    "sla6_brief_p95_ms": 49.575,
+    "sla7_undo_p95_ms": 10.379,
+    "sla7_display": "10.38 ms"
+  },
+  "windows_local": {
+    "version": "1.5.0",
+    "note": "v1.5.0 baseline",
+    "sla1_rebuild_ms": 11837.5,
+    "sla2_lazy_p95_ms": 3.822,
+    "sla2_display": "3.82 ms",
+    "sla3_upsert_p95_ms": 12.353,
+    "sla3_display": "12.35 ms",
+    "sla4_search_p95_ms": 6.405,
+    "sla4_display": "6.41 ms",
+    "sla5_cold_start_tokens": 647,
+    "sla6_brief_p95_ms": 325.85,
+    "sla7_undo_p95_ms": 47.765,
+    "sla7_display": "47.77 ms"
+  },
+  "proactive_recall": {
+    "version": "1.6.0",
+    "ceiling_ms": 50,
+    "win_ci_p95_ms": 12.44,
+    "win_local_p95_ms": 11.95
+  },
+  "ext003_accuracy": {
+    "version": "1.6.0",
+    "ci_run": "52764158213",
+    "corpus_docs": 99,
+    "buckets": {
+      "in_lexicon": {
+        "n": 10,
+        "hit1": 0.9,
+        "hit5": 1.0,
+        "mrr5": 0.95,
+        "ndcg5": 0.9659,
+        "hit_budget": 1.0
+      },
+      "oov_holdout": {
+        "n": 12,
+        "hit1": 1.0,
+        "hit5": 1.0,
+        "mrr5": 1.0,
+        "ndcg5": 1.0,
+        "hit_budget": 1.0
+      },
+      "unanswerable": {
+        "n": 8,
+        "fpr": 0.0
+      },
+      "dual_path_superseded": {
+        "n": 5,
+        "pass": 5,
+        "total": 5
+      }
+    }
+  },
+  "hosts": {
+    "named_hosts": 7,
+    "config_targets": 8
+  },
+  "dogfood_snapshot": {
+    "updated": "2026-12-30",
+    "repos": 10,
+    "cards": 536,
+    "cold_assets": 352,
+    "mcp_retrievals_min": 1078
+  }
+}

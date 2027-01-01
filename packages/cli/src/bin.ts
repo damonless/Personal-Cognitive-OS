@@ -1,4 +1,10 @@
 #!/usr/bin/env node
+import { assertSupportedNodeVersion } from './node-version.js';
+
+if (!assertSupportedNodeVersion(process.versions.node)) {
+  process.exit(1);
+}
+
 const origEmitWarning = process.emitWarning.bind(process);
 process.emitWarning = ((warning: string | Error, ...args: unknown[]) => {
   const msg = typeof warning === 'string' ? warning : (warning?.message ?? '');

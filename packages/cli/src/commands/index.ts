@@ -29,7 +29,27 @@ function resolveBuiltInKitsDir(): string {
   return fileURLToPath(new URL('../../../../kits', import.meta.url));
 }
 
-function syncCliVirtualKits(engine: IndexEngine, forceResolveEdges = false): void {
+export interface DocOriginCounts {
+  readonly total_docs: number;
+  readonly palace_docs: number;
+  readonly kit_docs: number;
+}
+
+/** Count indexed documents split into palace (non-`kit-*`) and virtual kit (`kit-*`) rows. */
+export function countDocsByOrigin(engine: IndexEngine): DocOriginCounts {
+  const row = engine.db.sqlite
+    .prepare(
+      `SELECT COUNT(*) AS total_docs,
+              COALESCE(SUM(CASE WHEN mount_id LIKE 'kit-%' THEN 1 ELSE 0 END), 0) AS kit_docs
+       FROM documents`
+    )
+    .get() as { total_docs: number; kit_docs: number };
+  const total = Number(row.total_docs ?? 0);
+  const kitDocs = Number(row.kit_docs ?? 0);
+  return { total_docs: total, palace_docs: total - kitDocs, kit_docs: kitDocs };
+}
+
+export function syncCliVirtualKits(engine: IndexEngine, forceResolveEdges = false): void {
   const builtInKits = resolveBuiltInKitsDir();
   const palaceRoot = engine.palace.config.palaceRoot;
   const candidateDirs = [
