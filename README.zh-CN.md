@@ -7,8 +7,8 @@
 </p>
 
 <p align="center">
-  <strong>本地优先、纯文本可迁移的 AI 编码宿主认知微内核。</strong><br />
-  0 运行时依赖 · 0 外部 API Key · AST 代码锚点验鲜 · 5 工具 Meta-MCP
+  <strong>跨 7 款 AI 工具的纯 Markdown 防腐烂记忆层——终结 <code>CLAUDE.md</code> 膨胀，代码一改就标红过期。</strong><br />
+  0 运行时依赖 · 0 API Key · AST 锚点验鲜 · 5 工具 Meta-MCP
 </p>
 
 <p align="center">
@@ -31,28 +31,28 @@
 <p align="center">
   <img src="docs/assets/palacekernel-hero-10s.gif" alt="PalaceKernel v1.6.0 实时 AST 漂移捕获与亚 3ms 检索演示" width="760" />
   <br />
-  <sub><em>由 <a href="https://github.com/damonless">@damonless</a> 在日常生产研发中持续自举：10 个代码仓 · 536 张知识卡片 · 352 份冷原件 · 1,078+ 次真实 MCP 检索。</em></sub>
+  <sub><em>由 <a href="https://github.com/damonless">@damonless</a> 在生产研发中自举：10 个代码仓 · 536 张卡片 · 352 份冷原件 · 1,078+ 次真实 MCP 检索。</em></sub>
 </p>
 
 ---
 
 ## 为什么选择 PalaceKernel？
 
-主流 AI 记忆方案常在代码重构后失真或撑爆上下文。PalaceKernel 以纯文本 Markdown 为唯一事实源，基于内置 `node:sqlite` 提供确定性索引、AST 验鲜与写入门禁。
+`CLAUDE.md`/`.cursorrules` 跨工具膨胀漂移，向量库重构后仍返回过期结论。PalaceKernel 以纯 Markdown 为唯一事实源，配 `node:sqlite`、AST 验鲜与门禁。
 
-| 核心能力 | 为编码 Agent 带来的确定性收益 |
+| 核心能力 | 跨 7 款 AI 工具的确定性收益 |
 | :--- | :--- |
-| **万级亚 3 ms 双 FTS5 + CJK** | `unicode61` + `trigram` + 二元组混合检索，无需外部向量数据库。 |
-| **AST 语法树防腐烂免疫** | 读取卡片时 `@pcos/anchor-ast` 实时验鲜，函数签名变更自动标 `stale`。 |
-| **5 工具 Meta-MCP（`≤ 2,500t`）** | `L0 → L1 → L2` 渐进披露（冷启动实测 `648t`）+ `--self-test` 微工具沙盒。 |
-| **8 级防毒化门禁与反思飞轮** | 零 API Key `reflect_brief`、Gate 1.5、比较符保真门、18+4 密钥/PII 规则与 `<1s` 撤销。 |
-| **正交 Ring 0–3 隔离与净空卸载** | 严格隔离个人与雇主记忆，支持外键有序 7 步零残留 `unmount --purge`。 |
+| **万级双 FTS5 + CJK** | `unicode61` + `trigram` + 二元组（`1.61 ms` Linux CI / `6.41 ms` Win），零向量库。 |
+| **AST 语法树验鲜** | `@pcos/anchor-ast` 实时核验，重构后自动标 `stale`。 |
+| **`PostToolUseFailure` 12 ms 召回** | 零守护 SQLite 查避坑卡（10k 篇 `12.44 ms` Win CI / `11.95 ms` 本地 P95，`<= 50 ms`，`ring-3` 隔离）；Hook 随 Antigravity 选配，MCP 通 7 宿主。 |
+| **Ring 0–3 隔离与 7 步净空** | 隔离个人与雇主记忆，18+4 密钥/PII 拦截与 7 步零残留 `unmount --purge`。 |
+| **8 级门禁与 5 工具 MCP** | `L0 → L1 → L2`（冷启动 `648t`，`<= 2,500t`）、零 Key `reflect_brief`、Gate 1.5 与 `<1s` 回滚。 |
 
 ---
 
 ## 快速上手
 
-仅需 **Node.js `>= 22.5`**（零原生编译，零运行时 npm 依赖）：
+需 **Node.js `>= 22.5`** 与一次性 CLI 配置（零原生编译，零运行时 npm 依赖）：
 
 ```bash
 npx -y palacekernel init --dir ./my-palace --assets-root ./my-assets
@@ -63,30 +63,38 @@ npx -y palacekernel search --palace ./my-palace --level L0
 接入 **Cursor**、**VS Code**、**Claude Code**、**Claude Desktop**、**Codex**、**Windsurf** 或 **Antigravity**：
 
 ```bash
-# 生成跨平台安全配置（Cursor / VS Code 可加 --deeplink）与脱敏诊断
 npx -y palacekernel mcp-config --host cursor --palace ./my-palace
 npx -y palacekernel doctor --palace ./my-palace --issue-report
 ```
 
-> 源码构建、离线 `.tgz`、可选 Obsidian / 编目加工台 → [`docs/INSTALL.md`](docs/INSTALL.md)。
+> 源码构建、离线 `.tgz`、可选 Obsidian/编目 → [`docs/INSTALL.md`](docs/INSTALL.md)。
 
 ---
 
 ## 5 个正交 Meta-MCP 工具
 
-`pcos_search`（`L0`/`L1` 混合检索）· `pcos_inspect`（`L2` 切片 + 实时 AST 验鲜）· `pcos_run`（`--self-test` 微工具沙盒）· `pcos_propose`（8 级门禁写入 + `<1s` 偏好回滚）· `pcos_curate`（`<1,500t` `reflect_brief`、召回衰变审计与 `sha256` 乐观锁治理）。
+`pcos_search`（`L0`/`L1` 检索）· `pcos_inspect`（`L2` 切片 + AST 验鲜）· `pcos_run`（`--self-test` 沙盒）· `pcos_propose`（8 级写入 + `<1s` 撤销）· `pcos_curate`（`<1,500t` `reflect_brief`、衰变审计与 `sha256` 治理）。
+
+**为什么只有 5 个工具？** 固定工具面可锁死 MCP Schema Token 税并避免选错工具，所有调用严格走 `L0 → L1 → L2`。
 
 ---
 
 ## 性能与召回实测
 
-在 **10,000 篇文档 / 44,950 条双链** 规模下验证（`npm run build && npm run bench`）：
+基于 **10,000 篇 / 44,950 条双链** 压测（`npm run build && npm run bench`）：
 
-- **L1 混合检索 P95**：Linux CI `v1.6.0` **`1.61 ms`**（`24.3×`）· Windows `v1.5.0` 基线 **`6.41 ms`**（`8.4×`）· 惰性探测 **`0.20 ms`**
-- **上下文与写路径**：冷启动 **`648 tokens`**（上限 `≤ 2,500t`）· 单文件增量更新 **`1.91 ms` P95** · `pcos undo-pref` **`10.38 ms` P95**
-- **反过拟合召回（`EXT-003`）**：零词典重叠 `oov_holdout` **`Hit@1 = 1.00`** · 不可回答拒识 **`FPR = 0.00`**
+- **Linux CI（`v1.6.0`，P95）**：L1 检索 **`1.61 ms`** · 惰性探测 **`0.20 ms`** · 增量更新 **`1.91 ms`** · `undo-pref` **`10.38 ms`** · 冷启动 **`648 tokens`**（`<= 2,500t`）
+- **Windows P95**：L1 检索 **`6.41 ms`**（`v1.5.0` 基线）· `PostToolUseFailure` 自召回 **`12.44 ms` CI / `11.95 ms` 本地**（`v1.6.0`，`<= 50 ms`）
+- **`EXT-003`（`99` 篇合成语料）**：`oov_holdout`（`n=12`）`Hit@1 = 1.00` · `in_lexicon`（`n=10`）`Hit@1 = 0.90` · `unanswerable`（`n=8`）`FPR = 0.00` · `dual_path_superseded`（`n=5`）`5/5 PASS`。`< 2.5 s` 复现：`node benchmarks/run-sla-benchmarks.mjs --accuracy-only`
 
-完整双平台 SLA 基准与复现命令 → [`benchmarks/README.md`](benchmarks/README.md) · 与 MemPalace / Mem0 / Basic Memory / 向量 RAG 横向对比 → [`docs/COMPARISONS.md`](docs/COMPARISONS.md)
+双平台 SLA 基准 → [`benchmarks/README.md`](benchmarks/README.md) · 竞品对比 → [`docs/COMPARISONS.md`](docs/COMPARISONS.md)
+
+---
+
+## 何时不适合使用 & 与 MemPalace 的区别
+
+- **何时不适合使用**：无向量/模糊语义检索，不对 PDF/脚本做 AST 验鲜，无内置 GUI；需 **Node.js `>= 22.5`** 与一次性 CLI 配置（PDF 编目为可选 Python Layer C）。
+- **与 MemPalace 的区别**：Git 纯 Markdown + 内置 `node:sqlite` FTS5 + AST 验鲜 + 8 级门禁——零 ChromaDB/向量库/核心 Python。（`pcos_*`、`.pcos/`、`@pcos/*` 保留为零破坏协议前缀。）
 
 ---
 
@@ -103,8 +111,8 @@ npx -y palacekernel doctor --palace ./my-palace --issue-report
   </picture>
 </p>
 
-- **Layer A（核心微内核）**：11 包 5 层 29 边零依赖 ESM DAG（Node `>= 22.5`），物理分库隔离 `.pcos/palace.db`（随时可重建）与 `.pcos/telemetry.db`（审计与 `<1s` 撤销）。
-- **Layer B & C（按需选配）**：人类可视化 Obsidian 工作台（`integrations/obsidian/`）与 Python L1/L2/L3 冷资产编目加工台（`integrations/cataloging-workbench/`）。
+- **Layer A（核心微内核）**：11 包 5 层 29 边零依赖 ESM DAG（Node `>= 22.5`），物理分库 `.pcos/palace.db`（可重建）与 `.pcos/telemetry.db`（审计/撤销）。
+- **Layer B & C（可选）**：Obsidian 工作台（`integrations/obsidian/`）与 Python 编目加工台（`integrations/cataloging-workbench/`）。
 
 </details>
 
@@ -112,6 +120,6 @@ npx -y palacekernel doctor --palace ./my-palace --issue-report
 
 ## 文档导航与协议
 
-[文档路线图](docs/README.md) · [技术架构](docs/02-ARCHITECTURE.md) · [四层生态蓝图](docs/10-SYSTEM-CONCEPT-AND-BLUEPRINT.md) · [v1.6.0 发布实证](docs/releases/RELEASE-v1.6.0.md) · [贡献指南](CONTRIBUTING.md) · [Agent 规约](AGENTS.md)
+[文档索引](docs/README.md) · [架构](docs/02-ARCHITECTURE.md) · [蓝图](docs/10-SYSTEM-CONCEPT-AND-BLUEPRINT.md) · [v1.6.0 发布](docs/releases/RELEASE-v1.6.0.md) · [贡献](CONTRIBUTING.md) · [规约](AGENTS.md)
 
-由 [@damonless](https://github.com/damonless) 设计与维护 · 基于 [MIT License](LICENSE) 开源。
+由 [@damonless](https://github.com/damonless) 维护 · [MIT License](LICENSE)。

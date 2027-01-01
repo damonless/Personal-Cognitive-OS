@@ -1,6 +1,6 @@
-# Contributing to Personal Cognitive OS
+# Contributing to PalaceKernel
 
-PCOS enforces strict architectural, privacy, and code-hygiene gates across every commit. Run all local checks before opening a pull request.
+PalaceKernel enforces strict architectural, privacy, and code-hygiene gates across every commit (`pcos`, `.pcos/`, and `@pcos/*` remain as zero-breakage protocol and package prefixes). Run all local checks before opening a pull request.
 
 ## 1. Agent-Native Commit Protocol
 

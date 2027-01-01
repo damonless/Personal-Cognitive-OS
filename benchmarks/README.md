@@ -1,6 +1,7 @@
-# Benchmarks（万级文档性能与 Token 预算基准）
+# PalaceKernel Benchmarks（万级文档性能与 Token 预算基准）
 
 - **Canonical Scope**: `tooling`
+- **产品与前缀说明**: 对外产品名为 **PalaceKernel**；`pcos_*`、`.pcos/` 与 `@pcos/*` 保留为零破坏协议前缀。
 - **测试分层定位**: **Test Layer 4**（与 `docs/01-PRD.md` 第 8.2 节 North Star SLA 100% 同口径）。
 - **定位**: 用可复现的量化基准防止系统在 10,000+ 篇知识规模下重演 EvoKernel `syncFromDisk()` 全量卡顿或上下文膨胀。
 
@@ -18,7 +19,7 @@ node benchmarks/run-sla-benchmarks.mjs --json           # 输出 JSON 报告
 
 ## 双语召回准确度基线（`EXT-003`，零 LLM Judge）
 
-`benchmarks/lib/recall-accuracy.mjs` 与 `benchmarks/lib/recall-accuracy-corpus.mjs` 构建多环脱敏合成宫殿（`ring-0` / `ring-2` / `ring-3`、难负例与 2,000-token 预算压力簇），在每次基准运行时强制执行 `assertZeroLexiconOverlap` 反作弊门禁：
+`benchmarks/lib/recall-accuracy.mjs` 与 `benchmarks/lib/recall-accuracy-corpus.mjs` 构建 `99` 篇多环脱敏合成宫殿（`ring-0` / `ring-2` / `ring-3`、难负例与 2,000-token 预算压力簇），在每次基准运行时强制执行 `assertZeroLexiconOverlap` 反作弊门禁。快速复现（`< 2.5 s`）：`node benchmarks/run-sla-benchmarks.mjs --accuracy-only`。
 
 | 评估桶 | 最小样本量 | 核心指标与回归阈值 |
 | :--- | :---: | :--- |
@@ -48,22 +49,22 @@ node benchmarks/run-sla-benchmarks.mjs --json           # 输出 JSON 报告
 | **`SLA-1`** Cold full rebuild of 10,000 docs (`.pcos/palace.db`) | `< 15,000 ms` | `4,164.75 ms` | `11,837.50 ms` | **PASS** |
 | **`SLA-2`** Zero-daemon lazy change & incoming probe (P95) | `< 5.00 ms` | **`0.20 ms`** (`0.204 ms`) | **`3.82 ms`** (`3.822 ms`) | **PASS** |
 | **`SLA-3`** Single-file incremental upsert + edge resolution (P95) | `<= 50.00 ms` | **`1.91 ms`** (P50 `1.55 ms`) | **`12.35 ms`** (`12.353 ms`, P50 `5.251 ms`, Max `22.001 ms`) | **PASS** |
-| **`SLA-4`** Dual-FTS5 + CJK + bilingual L1 search at 10k docs (P95) | `<= 100.00 ms` | **`1.61 ms`** (`1.613 ms`, P50 `0.825 ms`, `24.3x` vs `v1.4.1` `39.275 ms`) | **`6.41 ms`** (`6.405 ms`, P50 `4.269 ms`, Max `7.994 ms`, `8.4x` vs `v1.4.1` `53.75 ms`) | **PASS** |
+| **`SLA-4`** Dual-FTS5 + CJK + bilingual L1 search at 10k docs (P95) | `<= 100.00 ms` | **`1.61 ms`** (`1.613 ms`, P50 `0.825 ms`) | **`6.41 ms`** (`6.405 ms`, P50 `4.269 ms`, Max `7.994 ms`) | **PASS** |
 | **`SLA-5`** Cold-start `L0 Atlas + first L1 search` context budget | `<= 2,500 tokens` | **`648 tokens`** | **`647 tokens`** | **PASS** |
 | **`SLA-6`** `git-context.mjs --brief` on 305-commit history (P95) | `<= 1,000 ms` & `<= 8,000 chars` | `49.58 ms` (`49.575 ms`, `7,960c`) | `325.85 ms` (`7,960c`) | **PASS** |
 | **`SLA-7`** `pcos undo-pref` preference rollback + host sync (P95) | `<= 1,000 ms` | **`10.38 ms`** (`10.379 ms`, CLI `25.392 ms`) | **`47.77 ms`** (`47.765 ms`, CLI `583.924 ms`) | **PASS** |
 
 - **`AC-27` Proactive Recall (`v1.6.0`, 10,000 docs, `<= 50 ms` ceiling)**: Windows CI `P95 = 12.44 ms` · Windows local `P95 = 11.95 ms` (**PASS**).
 
-### Verified `EXT-003` Recall Accuracy Results (99-Doc Synthetic Corpus, 12 Zero-Overlap Checks)
+### Verified `EXT-003` Recall Accuracy Results (`99` Synthetic Docs · `< 2.5 s` Repro)
 
-Linux CI (`ubuntu-latest`, Run `52764158213`) 与 Windows Local（`v1.5.0 baseline`）均为 **`4/4 PASS`**：
+复现命令：`node benchmarks/run-sla-benchmarks.mjs --accuracy-only`。Linux CI (`ubuntu-latest`, Run `52764158213`) 与 Windows Local（`v1.5.0 baseline`）均为 **`4/4 PASS`**：
 
-| Evaluation Bucket | Verified Metrics (`v1.6.0`) | Status |
-| :--- | :--- | :---: |
-| **`oov_holdout`** (12 zero-overlap queries) | `Hit@1 = 1.00` · `Hit@5 = 1.00` · `MRR@5 = 1.00` · `NDCG@5 = 1.00` · `Hit@Budget = 1.00` | **PASS** |
-| **`in_lexicon`** | `Hit@1 = 0.90` · `Hit@5 = 1.00` · `MRR@5 = 0.95` · `NDCG@5 = 0.97` (`0.9659`) · `Hit@Budget = 1.00` | **PASS** |
-| **`unanswerable`** | `FPR = 0.00` | **PASS** |
-| **`dual_path_superseded`** | **`5/5 PASS`** | **PASS** |
+| Evaluation Bucket | Sample Size | Verified Metrics (`v1.6.0`) | Status |
+| :--- | :---: | :--- | :---: |
+| **`oov_holdout`** (zero-overlap queries) | `n=12` | `Hit@1 = 1.00` · `Hit@5 = 1.00` · `MRR@5 = 1.00` · `NDCG@5 = 1.00` · `Hit@Budget = 1.00` | **PASS** |
+| **`in_lexicon`** | `n=10` | `Hit@1 = 0.90` · `Hit@5 = 1.00` · `MRR@5 = 0.95` · `NDCG@5 = 0.97` (`0.9659`) · `Hit@Budget = 1.00` | **PASS** |
+| **`unanswerable`** | `n=8` | `FPR = 0.00` | **PASS** |
+| **`dual_path_superseded`** | `n=5` | **`5/5 PASS`** | **PASS** |
 
-> `v1.4.1` baseline `SLA-4 P95`: Linux CI `39.275 ms` (Run `51540000563`), Windows Local `53.75 ms`. See [`docs/releases/RELEASE-v1.4.1.md`](../docs/releases/RELEASE-v1.4.1.md), [`docs/releases/RELEASE-v1.5.0.md`](../docs/releases/RELEASE-v1.5.0.md), and [`docs/releases/RELEASE-v1.6.0.md`](../docs/releases/RELEASE-v1.6.0.md).
+> Historical `v1.4.1` baseline `SLA-4 P95` (raw reference, no speedup multipliers): Linux CI `39.275 ms` (Run `51540000563`), Windows Local `53.75 ms`. See [`docs/releases/RELEASE-v1.4.1.md`](../docs/releases/RELEASE-v1.4.1.md), [`docs/releases/RELEASE-v1.5.0.md`](../docs/releases/RELEASE-v1.5.0.md), and [`docs/releases/RELEASE-v1.6.0.md`](../docs/releases/RELEASE-v1.6.0.md).

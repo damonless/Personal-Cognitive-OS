@@ -3,7 +3,7 @@ id: pcos-comparisons
 type: reference
 title: How PalaceKernel Compares
 status: active
-updated: 2026-12-28
+updated: 2027-01-01
 summary: Feature-by-feature comparison and architectural trade-offs of PalaceKernel v1.6.0 versus MemPalace, Mem0, Basic Memory, and Raw Vector RAG.
 tags:
   - comparisons
@@ -15,7 +15,7 @@ visibility: public
 
 # How PalaceKernel Compares
 
-> Offloaded reference from [`README.md`](../README.md). Verified metrics reflect [`v1.6.0`](releases/RELEASE-v1.6.0.md) CI Run `52764158213` (`ubuntu-latest`) and Windows [`v1.5.0`](releases/RELEASE-v1.5.0.md) local baseline (`benchmarks/claims-ssot.json`).
+> Offloaded reference from [`README.md`](../README.md). Product name is **PalaceKernel** (`pcos_*`, `.pcos/`, and `@pcos/*` remain as zero-breakage protocol prefixes). Verified metrics reflect [`v1.6.0`](releases/RELEASE-v1.6.0.md) CI Run `52764158213` (`ubuntu-latest`) and Windows [`v1.5.0`](releases/RELEASE-v1.5.0.md) local baseline (`benchmarks/claims-ssot.json`).
 
 ## Capability Matrix
 
@@ -27,7 +27,10 @@ visibility: public
 | **Code Refactor Drift Detection** | **On-demand AST signature verification (`fresh` / `stale`)** | None | None | None | None (serves stale chunks) |
 | **Write Gatekeeping & Numeric Fidelity** | **8-stage Gatekeeper + Gate 1.5 + comparator/threshold Fidelity Gate** | None | LLM extraction prompt | Schema validation only | None |
 | **Employer / Personal Isolation & Purge** | **Orthogonal Ring 0–3 ceilings + 7-step zero-ghost `unmount --purge`** | Wing/room namespaces | User/agent metadata filters | Folder/project separation | Collection filter only |
-| **10,000-Doc Search Latency (P95)** | **`1.61 ms` (Linux CI `v1.6.0`) / `6.41 ms` (Windows `v1.5.0` baseline)** | Tens of ms (vector ANN) | Network + LLM RTT | Tens of ms (FTS) | Tens to hundreds of ms |
+| **Proactive Failure Recall (`PostToolUseFailure`)** | **Zero-daemon ~12 ms P95 at 10k docs** (`12.44 ms` Win CI / `11.95 ms` Win local, `<= 50 ms` cap, `ring-3` isolated; opt-in hook for Antigravity, 5-tool MCP on all 7 hosts) | None | None | None | None |
+| **10,000-Doc Search Latency (P95)** | **`1.61 ms` (Linux CI `v1.6.0`) / `6.41 ms` (Windows `v1.5.0` baseline)** | Tens of ms *(estimated, not benchmarked)* | Network + LLM RTT *(estimated, not benchmarked)* | Tens of ms *(estimated, not benchmarked)* | Tens–hundreds of ms *(estimated, not benchmarked)* |
+
+> **Estimate disclaimer**: Competitor latency entries (MemPalace, Mem0, Basic Memory, Raw Vector RAG) are **estimated (not benchmarked)** ranges inferred from architecture, not head-to-head runs. Only PalaceKernel figures come from reproducible benchmarks in [`benchmarks/claims-ssot.json`](../benchmarks/claims-ssot.json).
 
 ---
 
@@ -61,11 +64,11 @@ Dual-FTS5 (`unicode61` + `trigram`), CJK bigrams, compound-identifier splitting,
 | Metric (10,000 Docs / 44,950 Edges) | Linux CI (`ubuntu-latest`, `v1.6.0`) | Windows Local (`v1.5.0` baseline) |
 | :--- | :---: | :---: |
 | **`SLA-4` Search P95** (`<= 100 ms`) | **`1.61 ms`** (`1.613 ms`) | **`6.41 ms`** (`6.405 ms`) |
-| **`v1.4.1` `SLA-4` Search P95** (baseline) | `39.28 ms` (`39.275 ms`) | `53.75 ms` |
-| **Speedup (`v1.4.1` → current)** | **`24.3x` faster** (`v1.6.0`) | **`8.4x` faster** (`v1.5.0`) |
+| **`v1.4.1` `SLA-4` Search P95** (historical baseline) | `39.28 ms` (`39.275 ms`) | `53.75 ms` |
 | **`SLA-2` Lazy Change Probe P95** (`< 5 ms`) | **`0.20 ms`** (`0.204 ms`) | **`3.82 ms`** (`3.822 ms`) |
+| **`AC-27` `PostToolUseFailure` Recall P95** (`<= 50 ms`, `v1.6.0`) | — | **`12.44 ms`** (Win CI) / **`11.95 ms`** (Win local) |
 
-Full `SLA-1`–`SLA-7` tables and `EXT-003` zero-lexicon-overlap recall proofs (`oov_holdout Hit@1 = 1.00`, `in_lexicon Hit@1 = 0.90`, `unanswerable FPR = 0.00`, `dual_path_superseded 5/5 PASS`) live in [`../benchmarks/README.md`](../benchmarks/README.md).
+Full `SLA-1`–`SLA-7` tables and `EXT-003` zero-lexicon-overlap recall proofs (`99` synthetic docs: `oov_holdout n=12 Hit@1 = 1.00`, `in_lexicon n=10 Hit@1 = 0.90`, `unanswerable n=8 FPR = 0.00`, `dual_path_superseded n=5 5/5 PASS`) live in [`../benchmarks/README.md`](../benchmarks/README.md). Reproduce in `< 2.5 s` with `node benchmarks/run-sla-benchmarks.mjs --accuracy-only`.
 
 ---
 

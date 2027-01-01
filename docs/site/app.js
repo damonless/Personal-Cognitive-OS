@@ -81,6 +81,7 @@ function applyTranslations(refs) {
   const dict = getDict(lang);
   document.documentElement.dataset.lang = lang;
   document.documentElement.lang = lang;
+  if (dict.pageTitle) document.title = dict.pageTitle;
   for (const el of document.querySelectorAll('[data-i18n]')) {
     if (dict[el.dataset.i18n] !== undefined) el.textContent = dict[el.dataset.i18n];
   }
@@ -89,6 +90,12 @@ function applyTranslations(refs) {
   }
   for (const el of document.querySelectorAll('[data-i18n-title]')) {
     if (dict[el.dataset.i18nTitle] !== undefined) el.setAttribute('title', dict[el.dataset.i18nTitle]);
+  }
+  for (const el of document.querySelectorAll('[data-i18n-alt]')) {
+    if (dict[el.dataset.i18nAlt] !== undefined) el.setAttribute('alt', dict[el.dataset.i18nAlt]);
+  }
+  for (const el of document.querySelectorAll('[data-i18n-label]')) {
+    if (dict[el.dataset.i18nLabel] !== undefined) el.dataset.label = dict[el.dataset.i18nLabel];
   }
   renderDriftState(refs);
 }
@@ -102,6 +109,19 @@ function updateCopyLabel(btn, copied, dict) {
 function setCopyTarget(btn, value, enabled) {
   btn.dataset.copyValue = value;
   btn.disabled = !enabled;
+}
+
+function renderHookVisibility(refs, result, dict) {
+  const isAntigravity = refs.state.host === 'antigravity';
+  const showCli = isAntigravity && result.ok;
+  if (refs.hookHostNote) {
+    refs.hookHostNote.hidden = showCli;
+    refs.hookHostNote.textContent = isAntigravity ? dict.invalidConfigNotice : dict.hookOtherHostNote;
+  }
+  if (refs.hookCliPane) refs.hookCliPane.hidden = !showCli;
+  const cmd = showCli ? result.data.hook.cli_command : '';
+  refs.hookCliCode.textContent = cmd;
+  setCopyTarget(refs.copyHookCliBtn, cmd, showCli);
 }
 
 function renderDeeplink(refs, result, dict) {
@@ -130,11 +150,10 @@ function renderErrorState(refs, result, dict) {
   refs.hostCliWrap.hidden = true;
   refs.hostCliCode.textContent = '';
   refs.localCliCode.textContent = '';
-  refs.hookCliCode.textContent = '';
   setCopyTarget(refs.copyConfigBtn, '', false);
   setCopyTarget(refs.copyHostCliBtn, '', false);
   setCopyTarget(refs.copyLocalCliBtn, '', false);
-  setCopyTarget(refs.copyHookCliBtn, '', false);
+  renderHookVisibility(refs, result, dict);
   renderDeeplink(refs, result, dict);
 }
 
@@ -150,11 +169,10 @@ function renderSuccessState(refs, result, dict) {
   refs.hostCliWrap.hidden = !hasHostCli;
   refs.hostCliCode.textContent = data.cli_command || '';
   refs.localCliCode.textContent = result.local_generator_cli;
-  refs.hookCliCode.textContent = data.hook.cli_command;
   setCopyTarget(refs.copyConfigBtn, data.config_text, true);
   setCopyTarget(refs.copyHostCliBtn, data.cli_command || '', hasHostCli);
   setCopyTarget(refs.copyLocalCliBtn, result.local_generator_cli, true);
-  setCopyTarget(refs.copyHookCliBtn, data.hook.cli_command, true);
+  renderHookVisibility(refs, result, dict);
   renderDeeplink(refs, result, dict);
 }
 
@@ -281,9 +299,11 @@ function wirePathAndActions(refs, timers) {
       refs.pathInput.focus();
     }
   });
-  for (const btn of [refs.copyInitBtn, refs.copyConfigBtn, refs.copyHostCliBtn, refs.copyLocalCliBtn, refs.copyHookCliBtn]) {
-    wireCopyButton(btn, refs, timers);
-  }
+  const copyBtns = [
+    refs.copyInitBtn, refs.copyReproBtn, refs.copyConfigBtn,
+    refs.copyHostCliBtn, refs.copyLocalCliBtn, refs.copyHookCliBtn,
+  ];
+  for (const btn of copyBtns) wireCopyButton(btn, refs, timers);
 }
 
 function collectRefs() {
@@ -293,27 +313,25 @@ function collectRefs() {
     state: {
       themeMode: root.dataset.themeMode || 'system',
       lang: root.dataset.lang === 'zh-CN' ? 'zh-CN' : 'en',
-      platform: detectInitialPlatform(),
-      host: 'cursor',
-      specimen: 'drift',
-      drift: 'fresh',
+      platform: detectInitialPlatform(), host: 'cursor', specimen: 'drift', drift: 'fresh',
     },
     specimenPlate: byId('specimen-plate'),
     specimenPanelDrift: byId('specimen-panel-drift'),
     specimenPanelRecall: byId('specimen-panel-recall'),
-    driftStatusText: byId('drift-status-text'),
-    driftHashText: byId('drift-hash-text'),
+    driftStatusText: byId('drift-status-text'), driftHashText: byId('drift-hash-text'),
     simulateDriftBtn: byId('simulate-drift-btn'),
-    copyInitBtn: byId('copy-init-btn'),
+    copyInitBtn: byId('copy-init-btn'), copyReproBtn: byId('copy-repro-btn'),
     pathInput: byId('palace-path-input'), fillBtn: byId('fill-placeholder-btn'),
     clearBtn: byId('clear-path-btn'), status: byId('path-status'),
     configHint: byId('config-path-hint'), configFormat: byId('config-format-badge'),
     configOutput: byId('config-output'), copyConfigBtn: byId('copy-config-btn'),
     hostCliWrap: byId('host-cli-wrap'), hostCliCode: byId('host-cli-code'),
     copyHostCliBtn: byId('copy-host-cli-btn'), localCliCode: byId('local-cli-code'),
-    copyLocalCliBtn: byId('copy-local-cli-btn'), hookCliCode: byId('hook-cli-code'),
-    copyHookCliBtn: byId('copy-hook-cli-btn'), deeplinkBtn: byId('deeplink-btn'),
-    deeplinkLabel: byId('deeplink-label'), deeplinkNote: byId('deeplink-note'),
+    copyLocalCliBtn: byId('copy-local-cli-btn'),
+    hookHostNote: byId('hook-host-note'), hookCliPane: byId('hook-cli-pane'),
+    hookCliCode: byId('hook-cli-code'), copyHookCliBtn: byId('copy-hook-cli-btn'),
+    deeplinkBtn: byId('deeplink-btn'), deeplinkLabel: byId('deeplink-label'),
+    deeplinkNote: byId('deeplink-note'),
   };
 }
 

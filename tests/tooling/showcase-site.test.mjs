@@ -242,10 +242,120 @@ test('docs/site satisfies strict CSP, zero inline/external assets, zero fonts, a
 
   assert.deepEqual(Object.keys(I18N_MESSAGES.en).sort(), Object.keys(I18N_MESSAGES['zh-CN']).sort());
   const decodeHtml = (s) => s.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"');
+  const titleMatch = /<title>([\s\S]*?)<\/title>/i.exec(indexHtml);
+  assert.equal(decodeHtml(titleMatch?.[1] ?? ''), I18N_MESSAGES.en.pageTitle, 'index.html <title> must match I18N_MESSAGES.en.pageTitle');
   for (const m of indexHtml.matchAll(/<([a-z0-9-]+)\b[^>]*\bdata-i18n=["']([^"']+)["'][^>]*>([\s\S]*?)<\/\1>/gi)) {
     const key = m[2];
     const actual = decodeHtml(m[3]);
     assert.equal(actual, I18N_MESSAGES.en[key], `index.html static default mismatch for data-i18n="${key}"`);
+  }
+  for (const attr of ['aria', 'title', 'alt', 'label']) {
+    const re = new RegExp(`\\bdata-i18n-${attr}=["']([^"']+)["']`, 'gi');
+    for (const m of indexHtml.matchAll(re)) {
+      assert.ok(I18N_MESSAGES.en[m[1]] !== undefined, `missing I18N key for data-i18n-${attr}="${m[1]}"`);
+    }
+  }
+});
+
+function collectUntranslatedVisibleText(indexHtml) {
+  const body = (/<body\b[^>]*>([\s\S]*?)<\/body>/i.exec(indexHtml)?.[1] ?? '')
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '')
+    .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, '')
+    .replace(/<pre\b[^>]*>[\s\S]*?<\/pre>/gi, '')
+    .replace(/<code\b[^>]*>[\s\S]*?<\/code>/gi, '');
+  const voidTags = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'param', 'source', 'track', 'wbr', 'path', 'circle', 'rect', 'line', 'polyline', 'polygon']);
+  const stack = [];
+  const rawNodes = [];
+  for (const tok of body.matchAll(/<\/?[^>]+>|[^<]+/g)) {
+    const part = tok[0];
+    if (part.startsWith('</')) {
+      const tag = /^<\/([a-z0-9-]+)/i.exec(part)?.[1]?.toLowerCase();
+      while (stack.length > 0 && stack[stack.length - 1].tag !== tag) stack.pop();
+      stack.pop();
+    } else if (part.startsWith('<')) {
+      const tag = /^<([a-z0-9-]+)/i.exec(part)?.[1]?.toLowerCase() ?? '';
+      const selfClose = part.endsWith('/>') || voidTags.has(tag);
+      if (!selfClose) {
+        const hasI18n = /\bdata-i18n=["'][^"']+["']/i.test(part);
+        const isCodeWell = tag === 'div' && /\bclass=["'][^"']*\bcode-well\b[^"']*["']/i.test(part);
+        stack.push({ tag, skip: hasI18n || isCodeWell });
+      }
+    } else if (!stack.some((s) => s.skip)) {
+      const text = part.replace(/&amp;|&lt;|&gt;|&quot;/g, ' ').trim();
+      if (text) rawNodes.push({ text, parentTag: stack[stack.length - 1]?.tag ?? '' });
+    }
+  }
+  const allowRe = /\b(?:PalaceKernel|GitHub|MIT|JSON|TOML|STDIO|AST|MCP|CLI|IDE|FTS5|SLA-\d+|EXT-\d+|EN|v\d+\.\d+\.\d+|ms|tokens?|Hit@\d+|FPR|ring0:eviction-hot-key-starvation|aurora-cache\/src\/eviction\.ts|paper\.pdf|episode-script\.md|schematic\.dwg|PreInvocation|Stop|PreToolUse|PostToolUseFailure|L\d+|Q\.\s*\d+|CLI\.\s*(?:\d+|H))\b/g;
+  return rawNodes.filter(({ text, parentTag }) => {
+    if (parentTag === 'text') return !/^[a-z0-9._-]+\.(?:pdf|md|dwg|ts|js|json)$/i.test(text);
+    const cleaned = text.replace(allowRe, '').replace(/[\d\s.,:;·—–+\-*/=<>()[\]{}|↗→←↓中文]+/g, '');
+    return /[A-Za-z]{2,}/.test(cleaned);
+  });
+}
+
+function findSub11pxFonts(css) {
+  const violations = [];
+  for (const m of css.matchAll(/\b(font-size|font)\s*:\s*([^;}]+)/gi)) {
+    const prop = m[1].toLowerCase();
+    const raw = m[2].trim();
+    const scannable = prop === 'font' ? raw.replace(/\/[^\s,;]+/g, ' ') : raw;
+    for (const sz of scannable.matchAll(/(?:^|[\s,(])((?:\d+(?:\.\d+)?|\.\d+)(px|rem|em))\b/gi)) {
+      const unit = sz[2].toLowerCase();
+      const num = Number.parseFloat(sz[1]);
+      if ((unit === 'px' && num < 11) || ((unit === 'rem' || unit === 'em') && num < 0.6875)) {
+        violations.push(`${prop}: ${raw}`);
+      }
+    }
+  }
+  return violations;
+}
+
+function findBarePcosCommands(text) {
+  return [...text.matchAll(/(?<![a-z0-9_./-])pcos\s+[a-z][a-z0-9-]*\b/gi)].map((m) => m[0]);
+}
+
+test('showcase portal enforces 100% i18n coverage, idiomatic zh-CN, raw metrics, >=11px fonts, and npx quickstart', () => {
+  const indexHtml = fs.readFileSync(path.join(SITE_DIR, 'index.html'), 'utf8');
+  const css = fs.readFileSync(path.join(SITE_DIR, 'styles.css'), 'utf8');
+  const appJs = fs.readFileSync(path.join(SITE_DIR, 'app.js'), 'utf8');
+  const i18nRaw = fs.readFileSync(path.join(SITE_DIR, 'i18n-data.js'), 'utf8');
+
+  const untranslated = collectUntranslatedVisibleText(indexHtml);
+  assert.deepEqual(untranslated, [], `untranslated visible prose outside data-i18n: ${JSON.stringify(untranslated)}`);
+
+  const zhBlob = JSON.stringify(I18N_MESSAGES['zh-CN']);
+  for (const banned of ['建筑专著', '会计账册', '实证账册', '索书表']) {
+    assert.equal(zhBlob.includes(banned), false, `I18N zh-CN contains banned stiff literal "${banned}"`);
+  }
+
+  const hypeRe = /\b(?:24\.3|18\.0|18|8\.4)\s*[×x]/i;
+  assert.doesNotMatch(indexHtml, hypeRe, 'index.html contains self-referential speedup multiplier');
+  assert.doesNotMatch(i18nRaw, hypeRe, 'i18n-data.js contains self-referential speedup multiplier');
+
+  assert.ok(findSub11pxFonts('.a { font-size: .625rem; }').length > 0, 'font ratchet must catch leading-dot rem');
+  assert.ok(findSub11pxFonts('.b { font: 500 9px/1.2 monospace; }').length > 0, 'font ratchet must catch font shorthand');
+  const fontSizes = findSub11pxFonts(css);
+  assert.deepEqual(fontSizes, [], `styles.css contains font-size below 11px: ${fontSizes.join(', ')}`);
+
+  assert.match(appJs, /document\.title\s*=\s*dict\.pageTitle/, 'app.js must localize document.title');
+  assert.match(appJs, /=== 'antigravity'/, 'app.js must scope hook CLI pane to antigravity');
+  assert.match(I18N_MESSAGES.en.hostGeneric, /stdio/i);
+  assert.match(I18N_MESSAGES['zh-CN'].hostGeneric, /stdio/i);
+  assert.match(I18N_MESSAGES.en.hookSummary, /Antigravity/);
+  assert.match(I18N_MESSAGES['zh-CN'].hookSummary, /Antigravity/);
+
+  assert.ok(findBarePcosCommands('运行pcos search --level L0').length > 0, 'bare pcos ratchet must catch CJK adjacent commands');
+  const faqSlice = (/<section id="cli-faq"[\s\S]*?<\/section>/i.exec(indexHtml)?.[0] ?? '');
+  assert.ok(faqSlice.includes('npx -y palacekernel'), 'Section 06 must use npx -y palacekernel');
+  assert.deepEqual(findBarePcosCommands(faqSlice), [], 'Section 06 must not contain bare pcos commands');
+  for (const lang of ['en', 'zh-CN']) {
+    for (const key of ['idx1A', 'idx2A', 'idx3A']) {
+      assert.ok(I18N_MESSAGES[lang][key].includes('npx -y palacekernel'), `${lang}.${key} must use npx -y palacekernel`);
+    }
+    for (const key of Object.keys(I18N_MESSAGES[lang]).filter((k) => /^idx\d+A$/.test(k))) {
+      assert.deepEqual(findBarePcosCommands(I18N_MESSAGES[lang][key]), [], `${lang}.${key} contains bare pcos command`);
+    }
   }
 });
 

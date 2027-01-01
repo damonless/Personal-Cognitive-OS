@@ -7,8 +7,8 @@
 </p>
 
 <p align="center">
-  <strong>Local-first, plain-text cognitive microkernel for AI coding hosts.</strong><br />
-  0 runtime deps · 0 API keys · AST-anchored code memory · 5-tool Meta-MCP
+  <strong>One plain-Markdown memory layer across your AI tools that catches stale notes before your agent trusts them.</strong><br />
+  End <code>CLAUDE.md</code> / <code>.cursorrules</code> bloat across 7 AI hosts · 0 runtime deps · 0 API keys · 5-tool Meta-MCP
 </p>
 
 <p align="center">
@@ -38,21 +38,21 @@
 
 ## Why PalaceKernel?
 
-AI memory either rots in vector DBs after refactors or floods prompts. PalaceKernel keeps plain Markdown as the source of truth with deterministic `node:sqlite` indexing, drift checks, and write gates.
+`CLAUDE.md`/`.cursorrules` bloat across tools; vector DBs serve stale facts after refactors. PalaceKernel keeps plain Markdown truthful via `node:sqlite`, live AST checks, and write gates.
 
-| Capability | What it gives your coding agent |
+| Capability | What it gives your 7 AI tools |
 | :--- | :--- |
-| **Sub-3 ms Dual-FTS5 + CJK** | `unicode61` + `trigram` + bigram search across 10k docs with zero vector DB. |
-| **AST Drift Immunity** | Live `@pcos/anchor-ast` verification flags refactored code memories as `stale`. |
-| **5-Tool Meta-MCP (`≤ 2,500t`)** | `L0 → L1 → L2` progressive disclosure (`648t` cold start) + `--self-test` sandbox. |
-| **8-Stage Gatekeeper & Flywheel** | Zero-API `reflect_brief`, Gate 1.5, threshold Fidelity Gate, 18 secret + 4 PII rules, `<1s` undo. |
-| **Ring 0–3 Isolation & Purge** | Separates personal vs. employer memory with 7-step zero-ghost `unmount --purge`. |
+| **Dual-FTS5 + CJK** | `unicode61` + `trigram` + bigram search at 10k docs (`1.61 ms` Linux CI / `6.41 ms` Win), zero vector DB. |
+| **AST Drift Immunity** | Live `@pcos/anchor-ast` checks flag refactored code memories as `stale` before your agent trusts them. |
+| **`PostToolUseFailure` ~12 ms Recall** | Zero-daemon local SQLite pitfall lookup (`12.44 ms` Win CI / `11.95 ms` local P95 at 10k docs, `<= 50 ms` cap, `ring-3` isolated). Opt-in hook ships for Antigravity; 5-tool MCP works on all 7 hosts. |
+| **Ring 0–3 Isolation & 7-Step Purge** | Separates personal vs. employer memory (18+4 secret/PII rules, 7-step zero-ghost `unmount --purge`). |
+| **8-Stage Gates & 5-Tool MCP** | `L0 → L1 → L2` (`648t` cold start, `<= 2,500t` cap), zero-API `reflect_brief`, Gate 1.5, Fidelity Gate & `<1s` undo. |
 
 ---
 
 ## Quickstart
 
-Requires **Node.js `>= 22.5`** (0 native builds, 0 runtime npm deps):
+Requires **Node.js `>= 22.5`** and one-time CLI setup (0 native builds, 0 runtime npm deps):
 
 ```bash
 npx -y palacekernel init --dir ./my-palace --assets-root ./my-assets
@@ -63,7 +63,6 @@ npx -y palacekernel search --palace ./my-palace --level L0
 Connect **Cursor**, **VS Code**, **Claude Code**, **Claude Desktop**, **Codex**, **Windsurf**, or **Antigravity**:
 
 ```bash
-# OS-safe config (or --deeplink for Cursor / VS Code) & redacted diagnostics
 npx -y palacekernel mcp-config --host cursor --palace ./my-palace
 npx -y palacekernel doctor --palace ./my-palace --issue-report
 ```
@@ -74,7 +73,9 @@ npx -y palacekernel doctor --palace ./my-palace --issue-report
 
 ## The 5 Orthogonal Meta-MCP Tools
 
-`pcos_search` (`L0`/`L1` hybrid retrieval) · `pcos_inspect` (`L2` slice + live AST verify) · `pcos_run` (`--self-test` micro-tool sandbox) · `pcos_propose` (8-stage gated writes + `<1s` pref undo) · `pcos_curate` (`<1,500t` `reflect_brief`, recall-only decay & `sha256`-locked lifecycle).
+`pcos_search` (`L0`/`L1` retrieval) · `pcos_inspect` (`L2` slice + live AST check) · `pcos_run` (`--self-test` sandbox) · `pcos_propose` (8-stage writes + `<1s` undo) · `pcos_curate` (`<1,500t` `reflect_brief`, recall decay & `sha256` lifecycle).
+
+**Why only 5 tools?** Freezing the tool surface keeps MCP schema token tax bounded and avoids tool-selection thrash via deterministic `L0 → L1 → L2` disclosure.
 
 ---
 
@@ -82,11 +83,18 @@ npx -y palacekernel doctor --palace ./my-palace --issue-report
 
 Verified at **10,000 docs / 44,950 edges** (`npm run build && npm run bench`):
 
-- **`1.61 ms` P95** L1 search on Linux CI (`v1.6.0`, `24.3×`) · **`6.41 ms` P95** on Windows (`v1.5.0 baseline`, `8.4×`) · **`0.20 ms` P95** lazy probe
-- **`648 tokens`** cold-start context (`≤ 2,500t` cap) · **`1.91 ms` P95** incremental upsert · **`10.38 ms` P95** `pcos undo-pref`
-- **`Hit@1 = 1.00`** on `EXT-003` zero-lexicon-overlap `oov_holdout` · **`FPR = 0.00`** on unanswerable queries
+- **Linux CI (`v1.6.0`, P95)**: **`1.61 ms`** L1 search · **`0.20 ms`** lazy probe · **`1.91 ms`** upsert · **`10.38 ms`** `undo-pref` · **`648 tokens`** cold start (`<= 2,500t`)
+- **Windows P95**: **`6.41 ms`** L1 search (`v1.5.0 baseline`) · **`12.44 ms` CI / `11.95 ms` local** `PostToolUseFailure` recall (`v1.6.0`, `<= 50 ms` cap)
+- **`EXT-003` (`99` synthetic docs)**: `oov_holdout` (`n=12`) `Hit@1 = 1.00` · `in_lexicon` (`n=10`) `Hit@1 = 0.90` · `unanswerable` (`n=8`) `FPR = 0.00` · `dual_path_superseded` (`n=5`) `5/5 PASS`. Reproduce in `< 2.5 s`: `node benchmarks/run-sla-benchmarks.mjs --accuracy-only`
 
-Full Linux/Windows SLA matrix → [`benchmarks/README.md`](benchmarks/README.md) · Comparison vs MemPalace, Mem0, Basic Memory & Vector RAG → [`docs/COMPARISONS.md`](docs/COMPARISONS.md)
+Full SLA matrix → [`benchmarks/README.md`](benchmarks/README.md) · Competitor trade-offs → [`docs/COMPARISONS.md`](docs/COMPARISONS.md)
+
+---
+
+## When NOT to Use & Not MemPalace
+
+- **When NOT to use**: No vector/fuzzy semantic search, no AST checks on non-code PDFs/scripts, no built-in GUI. Requires **Node.js `>= 22.5`** + one-time CLI setup; PDF cataloging is optional Python Layer C.
+- **Not MemPalace**: Plain Git-tracked Markdown + built-in `node:sqlite` FTS5 + live AST drift + 8-stage write gates—zero ChromaDB, vector DB, or core Python. (`pcos_*`, `.pcos/`, and `@pcos/*` stay as zero-breakage protocol prefixes.)
 
 ---
 
@@ -103,8 +111,8 @@ Full Linux/Windows SLA matrix → [`benchmarks/README.md`](benchmarks/README.md)
   </picture>
 </p>
 
-- **Layer A (Core Microkernel)**: 11-package 5-layer 29-edge ESM DAG on Node `>= 22.5` — **0 third-party runtime npm dependencies**, physically split `.pcos/palace.db` (rebuildable) & `.pcos/telemetry.db` (audit/undo).
-- **Layer B & C (Optional)**: Human Obsidian Workbench (`integrations/obsidian/`) and Python L1/L2/L3 cold-asset cataloging workbench (`integrations/cataloging-workbench/`).
+- **Layer A (Core Microkernel)**: 11-package 5-layer 29-edge ESM DAG on Node `>= 22.5` — **0 runtime npm deps**, split `.pcos/palace.db` (rebuildable) & `.pcos/telemetry.db` (audit/undo).
+- **Layer B & C (Optional)**: Obsidian Workbench (`integrations/obsidian/`) and Python cold-asset cataloging workbench (`integrations/cataloging-workbench/`).
 
 </details>
 
@@ -112,6 +120,6 @@ Full Linux/Windows SLA matrix → [`benchmarks/README.md`](benchmarks/README.md)
 
 ## Docs & License
 
-[Documentation Index](docs/README.md) · [Architecture](docs/02-ARCHITECTURE.md) · [Ecosystem Blueprint](docs/10-SYSTEM-CONCEPT-AND-BLUEPRINT.md) · [Release v1.6.0](docs/releases/RELEASE-v1.6.0.md) · [Contributing](CONTRIBUTING.md) · [Agents](AGENTS.md)
+[Docs Index](docs/README.md) · [Architecture](docs/02-ARCHITECTURE.md) · [Blueprint](docs/10-SYSTEM-CONCEPT-AND-BLUEPRINT.md) · [Release v1.6.0](docs/releases/RELEASE-v1.6.0.md) · [Contributing](CONTRIBUTING.md) · [Agents](AGENTS.md)
 
-Designed and maintained by [@damonless](https://github.com/damonless) · Released under the [MIT License](LICENSE).
+Maintained by [@damonless](https://github.com/damonless) · [MIT License](LICENSE).

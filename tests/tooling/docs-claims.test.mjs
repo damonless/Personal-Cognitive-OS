@@ -406,3 +406,43 @@ test('claims SSOT matches package version and anchors public docs and SVG parity
     assert.equal(a.equals(b), true, `${hero}: docs/assets and docs/site/assets must match byte-for-byte`);
   }
 });
+
+test('Wave 3 Architecture C narrative, transparency boundaries, and estimate labels hold', () => {
+  const ssot = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'benchmarks/claims-ssot.json'), 'utf8'));
+  const extDocsRe = new RegExp(`\\b${ssot.ext003_accuracy.corpus_docs}\\b`);
+  const bucketTokens = Object.values(ssot.ext003_accuracy.buckets).map((b) => `n=${b.n}`);
+  const winCiRecall = `${ssot.proactive_recall.win_ci_p95_ms} ms`;
+  const winLocalRecall = `${ssot.proactive_recall.win_local_p95_ms} ms`;
+  const metricDocs = ['README.md', 'README.zh-CN.md', 'docs/site/index.html', 'docs/COMPARISONS.md', 'benchmarks/README.md'];
+  const hypeRe = /(?:24\.3|8\.4|18(?:\.0)?)\s*[×x]/i;
+
+  for (const rel of metricDocs) {
+    const text = fs.readFileSync(path.join(REPO_ROOT, rel), 'utf8');
+    assert.ok(text.includes(winCiRecall), `${rel}: missing SSOT proactive recall Win CI (${winCiRecall})`);
+    assert.ok(text.includes(winLocalRecall), `${rel}: missing SSOT proactive recall Win local (${winLocalRecall})`);
+    assert.match(text, extDocsRe, `${rel}: missing SSOT EXT-003 corpus_docs (${ssot.ext003_accuracy.corpus_docs})`);
+    for (const token of bucketTokens) {
+      assert.match(text, new RegExp(`\\b${token}\\b`), `${rel}: missing SSOT EXT-003 sample size "${token}"`);
+    }
+  }
+  for (const rel of ['README.md', 'README.zh-CN.md']) {
+    const md = fs.readFileSync(path.join(REPO_ROOT, rel), 'utf8');
+    assert.doesNotMatch(md, hypeRe, `${rel}: self-referential speedup multiplier forbidden`);
+    for (const token of ['PalaceKernel', 'pcos_*', '--accuracy-only', '22.5', 'Linux CI']) {
+      assert.ok(md.includes(token), `${rel}: missing required transparency token "${token}"`);
+    }
+    assert.match(md, /no vector|无向量|不做向量/i, `${rel}: missing explicit non-vector boundary`);
+  }
+
+  const comparisons = fs.readFileSync(path.join(REPO_ROOT, 'docs/COMPARISONS.md'), 'utf8');
+  assert.doesNotMatch(comparisons, hypeRe, 'docs/COMPARISONS.md: speedup hype multiplier forbidden');
+  assert.match(comparisons, /estimated\s*\(not benchmarked\)/i, 'docs/COMPARISONS.md: missing competitor estimate disclaimer');
+  assert.match(comparisons, /estimated,\s*not benchmarked/i, 'docs/COMPARISONS.md: missing cell-level estimate labels');
+
+  const benchReadme = fs.readFileSync(path.join(REPO_ROOT, 'benchmarks/README.md'), 'utf8');
+  assert.doesNotMatch(benchReadme, hypeRe, 'benchmarks/README.md: speedup hype multiplier forbidden');
+  assert.ok(benchReadme.includes('39.275 ms') && benchReadme.includes('53.75 ms'), 'benchmarks/README.md: keep raw v1.4.1 baseline refs');
+
+  const contrib = fs.readFileSync(path.join(REPO_ROOT, 'CONTRIBUTING.md'), 'utf8');
+  assert.ok(contrib.startsWith('# Contributing to PalaceKernel'), 'CONTRIBUTING.md: must use PalaceKernel title');
+});
