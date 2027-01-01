@@ -306,6 +306,22 @@ test('pre-push-guard blocks hardcoded paths, .svg text leaks, and externalized p
         ),
       },
       {
+        rel: 'docs/palacekernel-repo.md',
+        abs: writeFile(
+          tmp,
+          'docs/palacekernel-repo.md',
+          '![CI](https://github.com/damonless/palacekernel/actions/workflows/ci.yml/badge.svg)\nRepo: https://github.com/damonless/palacekernel.git\n'
+        ),
+      },
+      {
+        rel: 'docs/palacekernel-portal.md',
+        abs: writeFile(
+          tmp,
+          'docs/palacekernel-portal.md',
+          'Portal: https://damonless.github.io/palacekernel/\n'
+        ),
+      },
+      {
         rel: 'docs/clean.svg',
         abs: writeFile(tmp, 'docs/clean.svg', '<svg xmlns="http://www.w3.org/2000/svg"><text>PalaceKernel</text></svg>\n'),
       },

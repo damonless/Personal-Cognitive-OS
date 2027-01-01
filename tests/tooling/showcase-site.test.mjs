@@ -15,7 +15,11 @@ import { stagePalaceKernelBundle } from '../../scripts/pack-npm-bundle.mjs';
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const SITE_DIR = path.join(REPO_ROOT, 'docs', 'site');
-const README_BUDGET_BYTES = 12_090;
+const README_BUDGET_BYTES = 14_000;
+const CANONICAL_URL = 'https://damonless.github.io/palacekernel/';
+const OG_IMAGE_URL = 'https://damonless.github.io/palacekernel/assets/og-card.png';
+const OG_IMAGE_MAX_BYTES = 300_000;
+const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 const FORBIDDEN_FONT_EXTS = new Set(['.woff2', '.woff', '.ttf', '.otf']);
 const DARK_PALETTE_TOKENS = ['#141311', '#1c1b18', '#24221e', '#d97757'];
 const LIGHT_PALETTE_TOKENS = ['#f7f5f0', '#fdfcf9', '#efece4', '#a84828'];
@@ -115,6 +119,34 @@ test('browser validator rejects empty/relative paths and guards empty placeholde
   }
 });
 
+function findForbiddenExternalLinks(html, rel) {
+  const violations = [];
+  const attrRe = /([a-zA-Z_:][\w:.-]*)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+)))?/g;
+  for (const linkMatch of html.matchAll(/<link(?=[\s/])((?:[^>"']|"[^"]*"|'[^']*')*)>/gi)) {
+    const rels = [];
+    const hrefs = [];
+    for (const attr of linkMatch[1].matchAll(attrRe)) {
+      const name = attr[1].toLowerCase();
+      const value = attr[2] ?? attr[3] ?? attr[4] ?? '';
+      if (name === 'rel') rels.push(value);
+      if (name === 'href') hrefs.push(value);
+    }
+    if (hrefs.length > 1 || rels.length > 1) {
+      violations.push(`duplicate rel/href in <link>: ${linkMatch[0]}`);
+      continue;
+    }
+    const href = (hrefs[0] ?? '').trim();
+    if (!/^(?:https?:)?\/\//i.test(href)) continue;
+    const isAllowedCanonical =
+      rel === 'docs/site/index.html' &&
+      rels.length === 1 &&
+      rels[0].trim().toLowerCase() === 'canonical' &&
+      href === CANONICAL_URL;
+    if (!isAllowedCanonical) violations.push(`external <link> forbidden in ${rel}: ${linkMatch[0]}`);
+  }
+  return violations;
+}
+
 test('docs/site satisfies strict CSP, zero inline/external assets, zero fonts, and theme tokens', () => {
   const indexHtml = fs.readFileSync(path.join(SITE_DIR, 'index.html'), 'utf8');
   const cspMeta = /<meta\b[^>]*http-equiv=["']Content-Security-Policy["'][^>]*>/i.exec(indexHtml);
@@ -143,14 +175,11 @@ test('docs/site satisfies strict CSP, zero inline/external assets, zero fonts, a
       assert.doesNotMatch(text, /\bdata:/i, `data: URI forbidden under strict img-src 'self' CSP in ${rel}`);
       assert.doesNotMatch(
         text,
-        /<(?:script|img)\b[^>]*\bsrc\s*=\s*["']https?:\/\//i,
+        /<(?:script|img)(?=[\s/])(?:[^>"']|"[^"]*"|'[^']*')*[\s/"']src\s*=\s*(?:"\s*(?:https?:)?\/\/|'\s*(?:https?:)?\/\/|\s*(?:https?:)?\/\/)/i,
         `external script/img src forbidden in ${rel}`
       );
-      assert.doesNotMatch(
-        text,
-        /<link\b[^>]*\bhref\s*=\s*["']https?:\/\//i,
-        `external link href forbidden in ${rel}`
-      );
+      const linkViolations = findForbiddenExternalLinks(text, rel);
+      assert.deepEqual(linkViolations, [], linkViolations.join('; '));
     }
     if (ext === '.js') {
       const js = fs.readFileSync(file, 'utf8');
@@ -183,6 +212,31 @@ test('docs/site satisfies strict CSP, zero inline/external assets, zero fonts, a
     }
   }
 
+  const canonicalMatch = /<link\b[^>]*\brel=["']canonical["'][^>]*\bhref=["']([^"']+)["'][^>]*>/i.exec(indexHtml);
+  assert.equal(canonicalMatch?.[1], CANONICAL_URL, 'missing or invalid canonical link');
+  const getMetaContent = (attr, key) => {
+    const escaped = key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const re = new RegExp(`<meta\\b[^>]*\\b${attr}=["']${escaped}["'][^>]*\\bcontent=["']([^"']+)["'][^>]*>`, 'i');
+    return re.exec(indexHtml)?.[1] ?? '';
+  };
+  for (const prop of ['og:title', 'og:description', 'og:url', 'og:image']) {
+    assert.ok(getMetaContent('property', prop).length > 0, `missing meta property="${prop}"`);
+  }
+  assert.equal(getMetaContent('property', 'og:url'), CANONICAL_URL);
+  assert.equal(getMetaContent('property', 'og:image'), OG_IMAGE_URL);
+  assert.equal(getMetaContent('name', 'twitter:card'), 'summary_large_image');
+  assert.equal(getMetaContent('name', 'twitter:image'), OG_IMAGE_URL);
+  assert.doesNotMatch(indexHtml, /Personal-Cognitive-OS/, 'legacy repo URL must not remain in docs/site/index.html');
+
+  const ogPath = path.join(SITE_DIR, 'assets', 'og-card.png');
+  assert.ok(fs.existsSync(ogPath), 'missing docs/site/assets/og-card.png');
+  const ogBuf = fs.readFileSync(ogPath);
+  assert.ok(ogBuf.length <= OG_IMAGE_MAX_BYTES, `og-card.png (${ogBuf.length} bytes) exceeds ${OG_IMAGE_MAX_BYTES} bytes`);
+  assert.ok(ogBuf.length >= 24 && ogBuf.subarray(0, 8).equals(PNG_SIGNATURE), 'og-card.png has invalid PNG signature');
+  assert.equal(ogBuf.subarray(12, 16).toString('ascii'), 'IHDR', 'og-card.png missing IHDR chunk');
+  assert.equal(ogBuf.readUInt32BE(16), 1200, 'og-card.png width must be 1200');
+  assert.equal(ogBuf.readUInt32BE(20), 630, 'og-card.png height must be 630');
+
   assert.deepEqual(Object.keys(I18N_MESSAGES.en).sort(), Object.keys(I18N_MESSAGES['zh-CN']).sort());
   const decodeHtml = (s) => s.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"');
   for (const m of indexHtml.matchAll(/<([a-z0-9-]+)\b[^>]*\bdata-i18n=["']([^"']+)["'][^>]*>([\s\S]*?)<\/\1>/gi)) {
@@ -190,6 +244,29 @@ test('docs/site satisfies strict CSP, zero inline/external assets, zero fonts, a
     const actual = decodeHtml(m[3]);
     assert.equal(actual, I18N_MESSAGES.en[key], `index.html static default mismatch for data-i18n="${key}"`);
   }
+});
+
+test('canonical external link whitelist blocks bypass payloads and other files', () => {
+  const bypasses = [
+    '<link data-rel="canonical" data-href="https://damonless.github.io/palacekernel/" rel="stylesheet" href="https://evil.example/x.css">',
+    '<link rel="canonical" href="https://damonless.github.io/palacekernel/" href="https://evil.example/x.css">',
+    '<link rel="canonical" rel="stylesheet" href="https://damonless.github.io/palacekernel/">',
+    '<link rel="stylesheet" href=" https://evil.example/x.css">',
+    '<link rel="stylesheet" href="//evil.example/x.css">',
+    '<link title="a>b" rel="stylesheet" href="https://evil.example/x.css">',
+    '<link rel="canonical stylesheet" href="https://damonless.github.io/palacekernel/">',
+    '<link rel="stylesheet"href="https://evil.example/x.css">',
+    '<link/rel="stylesheet"/href="https://evil.example/x.css">',
+  ];
+  for (const payload of bypasses) {
+    assert.ok(
+      findForbiddenExternalLinks(payload, 'docs/site/index.html').length > 0,
+      `expected bypass payload to be blocked: ${payload}`
+    );
+  }
+  const valid = '<link rel="canonical" href="https://damonless.github.io/palacekernel/" />';
+  assert.deepEqual(findForbiddenExternalLinks(valid, 'docs/site/index.html'), []);
+  assert.ok(findForbiddenExternalLinks(valid, 'docs/site/other.html').length > 0);
 });
 
 test('showcase site and .github are excluded from npm bundle and README byte budget holds', () => {

@@ -3,7 +3,7 @@ id: pcos-install
 type: reference
 title: Installation & Four-Layer Ecosystem Setup
 status: active
-updated: 2026-12-30
+updated: 2027-01-01
 summary: Extended installation guide covering offline tarball bundling, from-source build, direct MCP JSON configuration, Obsidian Workbench presets, Python Cataloging Workbench, and Layer A/B/C dependency boundaries.
 tags:
   - install
@@ -47,8 +47,8 @@ Keep your personal memory palace (`../my-palace`) and immutable cold assets vaul
 
 ```bash
 # 1. Clone, build, and verify the 11-package zero-dependency microkernel
-git clone https://github.com/damonless/Personal-Cognitive-OS.git
-cd Personal-Cognitive-OS
+git clone https://github.com/damonless/palacekernel.git
+cd palacekernel
 npm ci
 npm run build
 npm test
@@ -76,7 +76,7 @@ uv run pcos-catalog catalog <file> --assets ../../../my-assets --palace ../../..
 
 ## One-Click Multi-Host MCP Setup & Issue Diagnostics
 
-Use the interactive [Showcase Portal](https://damonless.github.io/Personal-Cognitive-OS/) or run `mcp-config` locally to generate OS-safe JSON / Codex TOML snippets, single-line CLI commands, and native IDE deeplinks without hand-editing backslash escapes:
+Use the interactive [Showcase Portal](https://damonless.github.io/palacekernel/) or run `mcp-config` locally to generate OS-safe JSON / Codex TOML snippets, single-line CLI commands, and native IDE deeplinks without hand-editing backslash escapes:
 
 ```bash
 # 1. Generate OS-safe MCP config (handles spaces & Windows cmd /c npx)
@@ -103,7 +103,9 @@ npx -y palacekernel doctor --palace ./my-palace --issue-report
 
 ## Direct From-Source MCP Registration
 
-Register the 5-tool stdio Meta-MCP server directly in **Claude Code**, **Claude Desktop**, **Cursor**, **Windsurf**, **Antigravity**, or **Codex** without `npx`:
+Register the 5-tool stdio Meta-MCP server directly in **Claude Code**, **Claude Desktop**, **Cursor**, **Windsurf**, **Antigravity**, **Codex**, or **VS Code** without `npx`.
+
+**Claude Code, Claude Desktop, Cursor, Windsurf, or Antigravity (`mcpServers` JSON):**
 
 ```json
 {
@@ -111,7 +113,7 @@ Register the 5-tool stdio Meta-MCP server directly in **Claude Code**, **Claude 
     "palacekernel": {
       "command": "node",
       "args": [
-        "/absolute/path/to/Personal-Cognitive-OS/packages/mcp-server/dist/cli-entry.js",
+        "/absolute/path/to/palacekernel/packages/mcp-server/dist/cli-entry.js",
         "--palace",
         "/absolute/path/to/my-palace"
       ]
@@ -120,7 +122,25 @@ Register the 5-tool stdio Meta-MCP server directly in **Claude Code**, **Claude 
 }
 ```
 
-Replace both placeholder paths with your local absolute paths. Never commit machine-local paths to this repository.
+**VS Code (`.vscode/mcp.json` — uses `"servers"` and `"type": "stdio"`, not `"mcpServers"`):**
+
+```json
+{
+  "servers": {
+    "palacekernel": {
+      "type": "stdio",
+      "command": "node",
+      "args": [
+        "/absolute/path/to/palacekernel/packages/mcp-server/dist/cli-entry.js",
+        "--palace",
+        "/absolute/path/to/my-palace"
+      ]
+    }
+  }
+}
+```
+
+Replace both placeholder paths with your local absolute paths. Never commit machine-local paths to this repository. For **Codex**, which uses `~/.codex/config.toml` (TOML), generate the config with `npx -y palacekernel mcp-config --host codex --mode source --palace ../my-palace`.
 
 ---
 

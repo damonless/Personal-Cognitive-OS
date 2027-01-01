@@ -1,10 +1,75 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import test from 'node:test';
-import { runIsolatedBundleSmokeTest } from '../../scripts/pack-npm-bundle.mjs';
+import {
+  rewriteNpmReadmeLinks,
+  runIsolatedBundleSmokeTest,
+  stagePalaceKernelBundle,
+} from '../../scripts/pack-npm-bundle.mjs';
+
+const REPO_ROOT = path.resolve(import.meta.dirname, '../..');
 
 test('palacekernel standalone npm bundle packs cleanly and passes isolated os.tmpdir() CLI + MCP stdio smoke test', async () => {
   const result = await runIsolatedBundleSmokeTest();
   assert.equal(result.ok, true);
   assert.equal(result.toolsCount, 5);
   assert.equal(result.sizeBytes > 10_000 && result.sizeBytes < 2_000_000, true, `Unexpected bundle size: ${result.sizeBytes}`);
+});
+
+test('stagePalaceKernelBundle ships English README only, rewrites relative links, and updates repo metadata', () => {
+  const stageDir = fs.mkdtempSync(path.join(os.tmpdir(), 'palacekernel-stage-check-'));
+  try {
+    const staged = stagePalaceKernelBundle(REPO_ROOT, stageDir);
+    assert.equal(fs.existsSync(path.join(stageDir, 'README.md')), true);
+    assert.equal(fs.existsSync(path.join(stageDir, 'README.zh-CN.md')), false);
+    assert.equal(fs.existsSync(path.join(stageDir, 'LICENSE')), true);
+
+    const pkg = JSON.parse(fs.readFileSync(path.join(stageDir, 'package.json'), 'utf8'));
+    assert.equal(pkg.files.includes('README.md'), true);
+    assert.equal(pkg.files.includes('README.zh-CN.md'), false);
+    assert.equal(pkg.homepage, 'https://damonless.github.io/palacekernel/');
+    assert.equal(pkg.repository.url, 'https://github.com/damonless/palacekernel.git');
+    assert.equal(pkg.bugs.url, 'https://github.com/damonless/palacekernel/issues');
+    assert.equal(pkg.description, 'PalaceKernel — One plain-Markdown memory layer across your AI tools that catches stale notes before your agent trusts them. Zero deps, zero API keys, 5-tool MCP.');
+
+    const readme = fs.readFileSync(path.join(stageDir, 'README.md'), 'utf8');
+    const htmlUrls = [...readme.matchAll(/\b(?:src|srcset|href)=(["'])([^"']+)\1/gi)].map((m) => m[2]);
+    for (const url of htmlUrls) {
+      if (url.startsWith('#')) continue;
+      assert.match(url, /^https:\/\//, `Expected absolute HTTPS URL in staged README, got: ${url}`);
+    }
+    assert.equal(readme.includes('](docs/'), false, 'Staged README must not contain relative ](docs/ links');
+    assert.equal(readme.includes('](README.zh-CN.md'), false, 'Staged README must not contain relative ](README.zh-CN.md links');
+    assert.equal(readme.includes('](LICENSE'), false, 'Staged README must not contain relative ](LICENSE links');
+    assert.equal(readme.includes('damonless/Personal-Cognitive-OS'), false, 'Staged README must not reference legacy repo slug');
+    assert.equal(readme.includes(`https://raw.githubusercontent.com/damonless/palacekernel/v${staged.version}/docs/assets/`), true);
+    assert.equal(readme.includes(`https://github.com/damonless/palacekernel/blob/v${staged.version}/LICENSE`), true);
+  } finally {
+    fs.rmSync(stageDir, { recursive: true, force: true });
+  }
+});
+
+test('rewriteNpmReadmeLinks preserves fenced/inline code and handles anchors, spaces, fences, and nested image links', () => {
+  const input = [
+    '<source srcset="docs/a.png#gh-dark-mode-only 1x, docs/b.png 2x" />',
+    '[![badge](docs/badge.svg#gh-light-mode-only)](docs/guide.md#intro)',
+    '[s](<docs/my file.md>)',
+    '[q](docs/guide.md?plain=1#sec)',
+    '```code``` [x](docs/INSTALL.md)',
+    'Inline `src="docs/keep.png" [x](docs/keep.md)` stays literal.',
+    '```md',
+    '[fenced](docs/fenced.md)',
+    'damonless/Personal-Cognitive-OS',
+    '```',
+  ].join('\n');
+  const out = rewriteNpmReadmeLinks(input, '1.6.0');
+  assert.equal(out.includes('srcset="https://raw.githubusercontent.com/damonless/palacekernel/v1.6.0/docs/a.png#gh-dark-mode-only 1x, https://raw.githubusercontent.com/damonless/palacekernel/v1.6.0/docs/b.png 2x"'), true);
+  assert.equal(out.includes('[![badge](https://raw.githubusercontent.com/damonless/palacekernel/v1.6.0/docs/badge.svg#gh-light-mode-only)](https://github.com/damonless/palacekernel/blob/v1.6.0/docs/guide.md#intro)'), true);
+  assert.equal(out.includes('[s](https://github.com/damonless/palacekernel/blob/v1.6.0/docs/my%20file.md)'), true);
+  assert.equal(out.includes('[q](https://github.com/damonless/palacekernel/blob/v1.6.0/docs/guide.md?plain=1#sec)'), true);
+  assert.equal(out.includes('```code``` [x](https://github.com/damonless/palacekernel/blob/v1.6.0/docs/INSTALL.md)'), true);
+  assert.equal(out.includes('`src="docs/keep.png" [x](docs/keep.md)`'), true);
+  assert.equal(out.includes('[fenced](docs/fenced.md)\ndamonless/Personal-Cognitive-OS'), true);
 });

@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ALLOWED_PACKAGE_DEPS } from './check-file-limits.mjs';
+import { rewriteMarkdownUrls } from './markdown-links.mjs';
 import { FORBIDDEN_EXTS, gatherCandidateFiles, isForbiddenRuntimePath } from './pre-push-guard.mjs';
 
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
@@ -13,6 +14,10 @@ const PACKAGE_SET = new Set(PACKAGE_NAMES);
 const BUNDLE_SOURCE_DIRS = ['schemas', 'kits', 'palace-template', 'assets-template'];
 const SKIP_COPY_NAMES = new Set(['__pycache__', '.pytest_cache', '.mypy_cache', '.ruff_cache', 'node_modules']);
 const PCOS_SPECIFIER_RE = /((?:from|import)\s*\(?['"])@pcos\/([a-z0-9-]+)(['"]\)?)/g;
+
+export function rewriteNpmReadmeLinks(markdown, version, repoSlug = 'damonless/palacekernel') {
+  return rewriteMarkdownUrls(markdown, { version, repoSlug });
+}
 
 const SQLITE_WARN_FILTER_SNIPPET = [
   'const origEmitWarning = process.emitWarning.bind(process);',
@@ -134,17 +139,17 @@ function buildBundleManifest(version) {
   const pkgExport = (pkg) => ({ types: `./packages/${pkg}/dist/index.d.ts`, import: `./packages/${pkg}/dist/index.js` });
   return {
     name: 'palacekernel', version,
-    description: 'PalaceKernel — Local-first Personal Cognitive OS combining an Obsidian plain-text memory palace, AST-anchored code memory, and a zero-dependency 5-tool Meta-MCP microkernel.',
+    description: 'PalaceKernel — One plain-Markdown memory layer across your AI tools that catches stale notes before your agent trusts them. Zero deps, zero API keys, 5-tool MCP.',
     author: 'damonless <243772047+damonless@users.noreply.github.com>',
     license: 'MIT', type: 'module', engines: { node: '>=22.5.0' },
-    repository: { type: 'git', url: 'https://github.com/damonless/Personal-Cognitive-OS.git' },
-    homepage: 'https://github.com/damonless/Personal-Cognitive-OS#readme',
-    bugs: { url: 'https://github.com/damonless/Personal-Cognitive-OS/issues' },
+    repository: { type: 'git', url: 'https://github.com/damonless/palacekernel.git' },
+    homepage: 'https://damonless.github.io/palacekernel/',
+    bugs: { url: 'https://github.com/damonless/palacekernel/issues' },
     keywords: ['palacekernel', 'personal-cognitive-os', 'mcp', 'mcp-server', 'obsidian', 'memory-palace', 'ai-agent', 'claude-code', 'cursor', 'sqlite-fts5', 'local-first', 'knowledge-graph'],
     bin: { palacekernel: './bin/palacekernel.mjs', pcos: './bin/pcos.mjs', 'pcos-mcp': './bin/pcos-mcp.mjs', 'pcos-antigravity-hook': './bin/pcos-antigravity-hook.mjs' },
     main: './packages/mcp-server/dist/index.js', types: './packages/mcp-server/dist/index.d.ts',
     exports: { '.': pkgExport('mcp-server'), './cli': pkgExport('cli'), './mcp-server': pkgExport('mcp-server'), './curator': pkgExport('curator'), './contracts': pkgExport('contracts') },
-    files: ['bin', 'packages', 'scripts', 'schemas', 'kits', 'palace-template', 'assets-template', 'README.md', 'README.zh-CN.md', 'LICENSE'],
+    files: ['bin', 'packages', 'scripts', 'schemas', 'kits', 'palace-template', 'assets-template', 'README.md', 'LICENSE'],
   };
 }
 
@@ -184,9 +189,11 @@ export function stagePalaceKernelBundle(repoRoot, stageDir) {
   }
   fs.mkdirSync(path.join(stageDir, 'scripts'), { recursive: true });
   fs.copyFileSync(path.join(repoRoot, 'scripts', 'init-assets-vault.mjs'), path.join(stageDir, 'scripts', 'init-assets-vault.mjs'));
-  for (const docName of ['README.md', 'README.zh-CN.md', 'LICENSE']) {
+  for (const docName of ['README.md', 'LICENSE']) {
     const src = path.join(repoRoot, docName);
-    if (fs.existsSync(src)) fs.copyFileSync(src, path.join(stageDir, docName));
+    if (!fs.existsSync(src)) continue;
+    if (docName === 'README.md') fs.writeFileSync(path.join(stageDir, docName), rewriteNpmReadmeLinks(fs.readFileSync(src, 'utf8'), version), 'utf8');
+    else fs.copyFileSync(src, path.join(stageDir, docName));
   }
   writeBundleBins(stageDir);
   const manifest = buildBundleManifest(version);

@@ -12,14 +12,14 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/damonless/Personal-Cognitive-OS/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/damonless/Personal-Cognitive-OS/ci.yml?style=flat-square&label=CI&color=6a997c&labelColor=1c1b18" alt="CI" /></a>
+  <a href="https://github.com/damonless/palacekernel/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/damonless/palacekernel/ci.yml?style=flat-square&label=CI&color=6a997c&labelColor=1c1b18" alt="CI" /></a>
   <img src="https://img.shields.io/badge/release-v1.6.0-2b2925?style=flat-square&labelColor=1c1b18" alt="v1.6.0" />
   <img src="https://img.shields.io/badge/node-%3E%3D22.5-2b2925?style=flat-square&labelColor=1c1b18" alt="Node >=22.5" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-2b2925?style=flat-square&labelColor=1c1b18" alt="MIT" /></a>
 </p>
 
 <p align="center">
-  <a href="#quickstart">Quickstart</a> · <a href="https://damonless.github.io/Personal-Cognitive-OS/">Showcase</a> ·
+  <a href="#quickstart">Quickstart</a> · <a href="https://damonless.github.io/palacekernel/">Showcase</a> ·
   <a href="#benchmarks">Benchmarks</a> ·
   <a href="#architecture">Architecture</a> ·
   <a href="docs/COMPARISONS.md">Comparisons</a> ·

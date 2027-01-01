@@ -16,6 +16,7 @@ import {
 } from '../../scripts/guard-patterns.mjs';
 import { assertCleanBundleSourceTree } from '../../scripts/pack-npm-bundle.mjs';
 import { gatherCandidateFiles, validateFiles } from '../../scripts/pre-push-guard.mjs';
+import { renderReleaseNotes } from '../../scripts/render-release-notes.mjs';
 import { validateCommitMessage } from '../../scripts/validate-commit-msg.mjs';
 import {
   PLACEHOLDER_EMAIL_DOMAIN_RE as GK_PLACEHOLDER_EMAIL_RE,
@@ -40,17 +41,58 @@ test('git hooks use pure LF without CRLF bytes and executable 100755 index mode'
   }
 });
 
-test('validate-commit-msg, check-file-limits, and pre-push-guard --self-test pass', () => {
+test('validate-commit-msg, check-file-limits, pre-push-guard, and render-release-notes --self-test pass', () => {
   for (const script of [
     'scripts/validate-commit-msg.mjs',
     'scripts/check-file-limits.mjs',
     'scripts/pre-push-guard.mjs',
+    'scripts/render-release-notes.mjs',
   ]) {
     const out = execFileSync(process.execPath, [path.join(REPO_ROOT, script), '--self-test'], {
       cwd: REPO_ROOT,
       encoding: 'utf8',
     });
     assert.match(out, /passed/i);
+  }
+});
+
+test('renderReleaseNotes transforms RELEASE-v1.6.0.md into GitHub-ready notes without mutating source', () => {
+  const releaseFilePath = path.join(REPO_ROOT, 'docs', 'releases', 'RELEASE-v1.6.0.md');
+  const before = fs.readFileSync(releaseFilePath, 'utf8');
+  const rendered = renderReleaseNotes({ releaseFilePath, version: '1.6.0', repoRoot: REPO_ROOT });
+  const detailsIdx = rendered.indexOf('<details>');
+  assert.equal(rendered.startsWith('# '), false, 'Rendered notes must not start with H1');
+  assert.equal(rendered.includes('](../'), false, 'Rendered notes must have 0 ](../ links');
+  assert.equal(rendered.includes('](./'), false, 'Rendered notes must have 0 ](./ links');
+  assert.ok(detailsIdx > 0, 'Expected <details> block for internal release metadata');
+  const topBlock = rendered.slice(0, detailsIdx);
+  assert.equal(topBlock.includes('Step 0 Spec Commit'), false, 'Internal commits must not be exposed above <details>');
+  assert.equal(topBlock.includes('Release acceptance record'), false, 'Internal acceptance summary must not appear in Highlights');
+  assert.equal(topBlock.split('\n').filter((l) => l.startsWith('- ')).length, 4, 'Expected 4 user-facing highlight bullets');
+  assert.equal(rendered.includes('<summary>Release Commits & Governance Anchors</summary>'), true);
+  assert.equal(rendered.includes('https://github.com/damonless/palacekernel/blob/v1.6.0/docs/plans/PLAN-0011'), true);
+  assert.equal(rendered.includes('https://github.com/damonless/palacekernel/blob/v1.6.0/docs/adr/ADR-0003'), true);
+  assert.equal(rendered.includes('npx -y palacekernel'), true);
+  assert.equal(rendered.includes('https://damonless.github.io/palacekernel/'), true);
+  assert.equal(fs.readFileSync(releaseFilePath, 'utf8'), before, 'Source release doc must remain unmodified');
+
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pcos-rn-regress-'));
+  try {
+    const edgePath = path.join(tmpDir, 'docs', 'releases', 'EDGE.md');
+    fs.mkdirSync(path.dirname(edgePath), { recursive: true });
+    fs.writeFileSync(edgePath, [
+      '# Edge', '', '- **Breaking**: Keep visible without separator.', '',
+      '## 1. Changes', '',
+      '1. **First Change**: <img src="../assets/x.png" />',
+      '```md', '## Fake Heading', '```',
+      '2. **Second Change**: ok.', '',
+    ].join('\n'), 'utf8');
+    const edgeOut = renderReleaseNotes({ releaseFilePath: edgePath, version: '1.6.0', repoRoot: tmpDir });
+    assert.equal(edgeOut.includes('<details>'), false, 'Leading list without --- must not fold');
+    assert.equal(edgeOut.includes('- First Change\n- Second Change\n'), true, 'Fenced ## Fake Heading must not truncate highlights');
+    assert.equal(edgeOut.includes('<img src="https://raw.githubusercontent.com/damonless/palacekernel/v1.6.0/docs/assets/x.png" />'), true);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
 

@@ -2,17 +2,18 @@
   "name": "personal-cognitive-os",
   "private": true,
   "version": "1.6.0",
-  "description": "Local-first, plain-text Personal Cognitive OS combining an Obsidian memory palace, a zero-dependency 11-package cognitive microkernel, a heterogeneous cataloging workbench, and an immutable cold assets vault.",
+  "description": "PalaceKernel — One plain-Markdown memory layer across your AI tools that catches stale notes before your agent trusts them: combining an Obsidian memory palace, a zero-dependency 11-package 5-tool MCP cognitive microkernel, a heterogeneous cataloging workbench, and an immutable cold assets vault.",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/damonless/Personal-Cognitive-OS.git"
+    "url": "https://github.com/damonless/palacekernel.git"
   },
-  "homepage": "https://github.com/damonless/Personal-Cognitive-OS#readme",
+  "homepage": "https://damonless.github.io/palacekernel/",
   "bugs": {
-    "url": "https://github.com/damonless/Personal-Cognitive-OS/issues"
+    "url": "https://github.com/damonless/palacekernel/issues"
   },
   "keywords": [
+    "palacekernel",
     "personal-knowledge-management",
     "obsidian",
     "mcp",
