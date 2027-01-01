@@ -3,7 +3,7 @@ id: pcos-public-roadmap
 type: reference
 title: PalaceKernel Public Roadmap
 status: active
-updated: 2026-12-30
+updated: 2027-01-02
 summary: Public two-band roadmap of shipped PalaceKernel milestones and ROI-ranked open agenda with capability maturity bounds.
 tags:
   - roadmap
@@ -34,10 +34,11 @@ Every capability surfaced across PalaceKernel documentation carries one of four 
 
 ---
 
-## 2. Band 1 — Delivered Ship-Log (`v1.0.0` → `v1.6.0`)
+## 2. Band 1 — Delivered Ship-Log (`v1.0.0` → `v1.7.0`)
 
 | Milestone | Status | Core Capabilities Shipped | Verified Proof & Ledger |
 | :--- | :---: | :--- | :--- |
+| **`v1.7.0` GA**<br>(`2027-01-02`) | `Available` / `Optional` | Repository rename to `damonless/palacekernel`, English-only npm README with version-pinned absolute links & `render-release-notes.mjs`, `benchmarks/claims-ssot.json` anti-drift ratchet & versionless SVGs, idempotent `total_docs` (`palace_docs`/`kit_docs`) + CLI hardening (`--help`, Node `>= 22.5` preflight, flexible `mcp` arg order, `attachStdio` EOF drain), unified Architecture C narrative & 100% portal i18n, 17th CLI subcommand `pcos demo` (`< 5 s` 4-act Aha loop) + `init --starter` + `examples/sample-palace/` (`0 bytes` bundle delta) + 4-act portal sandbox, and zero-WARN `--profile obsidian` (`pending_first_open`) + `/#obsidian-claude-desktop` standalone landing section | [`PLAN-0012`](docs/plans/PLAN-0012-launch-readiness-unified-narrative-and-aha-experience.md) · [`RELEASE-v1.7.0`](docs/releases/RELEASE-v1.7.0.md) · CI `53184636387` (6/6 PASS) |
 | **`v1.6.0` GA**<br>(`2026-12-30`) | `Available` / `Optional` | Executable doc-as-test (`docs-claims.test.mjs`) & `DEF-043` ADR backflow fix, dirty-tree `pre-push` & opt-in `PreToolUse` command guard, 7-host `pcos mcp-config` (OS-safe JSON/TOML/CLI + Cursor & VS Code deeplinks), `.pcos/local.yaml` `install_profile` & redacted `doctor --issue-report`, zero-daemon `PostToolUseFailure` local pitfall recall (`<= 50 ms` P95, `0` new DAG edges), and zero-build GitHub Pages showcase portal (`docs/site/`, `0 bytes` bundle delta) | [`ADR-0003`](docs/adr/ADR-0003-static-showcase-and-event-driven-host-hooks.md) · [`PLAN-0011`](docs/plans/PLAN-0011-showcase-onboarding-and-governance-ratchet.md) · [`RELEASE-v1.6.0`](docs/releases/RELEASE-v1.6.0.md) · CI `52764158213` (6/6 PASS) |
 | **`v1.5.0` Post-GA**<br>(`2026-12-28`) | `Available` | Zero-dependency single-package `npx -y palacekernel` bundler (`414.4 KB`), externalized private-word guard, 3-OS CI matrix (`ubuntu` × `windows` × `macos`), bilingual storefronts & [`COMPARISONS.md`](docs/COMPARISONS.md) | [`PLAN-0010`](docs/plans/PLAN-0010-palacekernel-npm-bundle-and-public-launch.md) · CI `52212130881` (6/6 PASS) |
 | **`v1.5.0` GA**<br>(`2026-12-27`) | `Available` | Zero-API-key `reflect_brief` cognitive flywheel, anti-overfitting bilingual recall benchmark (`oov_holdout Hit@1 = 1.00`, `FPR = 0.00`), 18-secret + 4-PII 1:1 gate parity, L1 search hot-path (`2.19 ms` Linux / `6.41 ms` Windows P95 at 10k docs) | [`PLAN-0009`](docs/plans/PLAN-0009-cognitive-flywheel-and-recall-bench.md) · [`RELEASE-v1.5.0`](docs/releases/RELEASE-v1.5.0.md) |
@@ -50,7 +51,7 @@ Every capability surfaced across PalaceKernel documentation carries one of four 
 
 ## 3. Band 2 — Open Agenda (ROI-Ranked)
 
-Items below target upcoming releases (`v1.7.0+`) or remain deferred. None are claimed as shipped in `v1.6.0` GA.
+Items below target upcoming releases (`v1.8.0+`) or remain deferred. None are claimed as shipped in `v1.7.0` GA.
 
 | Priority / ROI | Workstream | Maturity | Target Scope & Invariant Boundary | Governing Plan / Updated |
 | :---: | :--- | :---: | :--- | :--- |

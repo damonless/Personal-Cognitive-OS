@@ -13,7 +13,7 @@
 
 <p align="center">
   <a href="https://github.com/damonless/palacekernel/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/damonless/palacekernel/ci.yml?style=flat-square&label=CI&color=6a997c&labelColor=1c1b18" alt="CI" /></a>
-  <img src="https://img.shields.io/badge/release-v1.6.0-2b2925?style=flat-square&labelColor=1c1b18" alt="v1.6.0" />
+  <img src="https://img.shields.io/badge/release-v1.7.0-2b2925?style=flat-square&labelColor=1c1b18" alt="v1.7.0" />
   <img src="https://img.shields.io/badge/node-%3E%3D22.5-2b2925?style=flat-square&labelColor=1c1b18" alt="Node >=22.5" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-2b2925?style=flat-square&labelColor=1c1b18" alt="MIT" /></a>
 </p>
@@ -108,7 +108,7 @@ npx -y palacekernel doctor --palace ./my-palace --issue-report
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/hero-dark.svg" />
     <source media="(prefers-color-scheme: light)" srcset="docs/assets/hero-light.svg" />
-    <img src="docs/assets/hero-light.svg" alt="PalaceKernel v1.6.0 四层解耦生态架构图" width="100%" />
+    <img src="docs/assets/hero-light.svg" alt="PalaceKernel v1.7.0 四层解耦生态架构图" width="100%" />
   </picture>
 </p>
 
@@ -121,6 +121,6 @@ npx -y palacekernel doctor --palace ./my-palace --issue-report
 
 ## 文档导航与协议
 
-[文档索引](docs/README.md) · [架构](docs/02-ARCHITECTURE.md) · [蓝图](docs/10-SYSTEM-CONCEPT-AND-BLUEPRINT.md) · [v1.6.0 发布](docs/releases/RELEASE-v1.6.0.md) · [贡献](CONTRIBUTING.md) · [规约](AGENTS.md)
+[文档索引](docs/README.md) · [架构](docs/02-ARCHITECTURE.md) · [蓝图](docs/10-SYSTEM-CONCEPT-AND-BLUEPRINT.md) · [v1.7.0 发布](docs/releases/RELEASE-v1.7.0.md) · [贡献](CONTRIBUTING.md) · [规约](AGENTS.md)
 
 由 [@damonless](https://github.com/damonless) 维护 · [MIT License](LICENSE)。

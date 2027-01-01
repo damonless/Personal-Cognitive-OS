@@ -3,7 +3,7 @@ id: pcos-install
 type: reference
 title: Installation & Four-Layer Ecosystem Setup
 status: active
-updated: 2027-01-01
+updated: 2027-01-02
 summary: Extended installation guide covering offline tarball bundling, from-source build, direct MCP JSON configuration, Obsidian Workbench presets, Python Cataloging Workbench, and Layer A/B/C dependency boundaries.
 tags:
   - install
@@ -34,10 +34,10 @@ If installing offline or before public registry sync, build the self-contained z
 
 ```bash
 npm run build && npm run pack:bundle
-npm install -g ./.pcos/dist-npm/palacekernel-1.6.0.tgz
+npm install -g ./.pcos/dist-npm/palacekernel-1.7.0.tgz
 ```
 
-This produces `.pcos/dist-npm/palacekernel-1.6.0.tgz` with zero third-party runtime dependencies.
+This produces `.pcos/dist-npm/palacekernel-1.7.0.tgz` with zero third-party runtime dependencies.
 
 ---
 
