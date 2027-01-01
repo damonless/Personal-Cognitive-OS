@@ -99,8 +99,8 @@ flowchart LR
 
 | 阶段 | 动工时间 | 完工时间 | Commit SHA | Scope / Tier | 实测结果摘要 |
 | :---: | :--- | :--- | :---: | :--- | :--- |
-| Step 0 (核查、红队头脑风暴与 `PLAN-0012` 立项草案) | `2026-12-31 21:08` | `2026-12-31 21:30` | `pending (draft)` | `docs(docs)` | 完成 3 路独立核查与战略红队评审，起草 `PLAN-0012` 草案并通过本地治理门禁校验 |
-| Wave 1 (渠道止血、仓库更名与发布修补 · 汇入 `v1.7.0`) | `2027-01-01 18:25` | `TBD` | `in-progress` | `docs(docs)` / `chore` | 已按 `DEC-1`–`DEC-4` 启动 Wave 1（不单发 `v1.6.1`） |
+| Step 0 (核查、红队头脑风暴与 `PLAN-0012` 立项草案) | `2026-12-31 21:08` | `2026-12-31 21:30` | `84e28dd` | `feat(multi)` | 完成 3 路独立核查与战略红队评审，起草 `PLAN-0012` 并在拍板 `DEC-1`–`DEC-4` 后随 Wave 1 入库 |
+| Wave 1 (渠道止血、仓库更名与发布修补 · 汇入 `v1.7.0`) | `2027-01-01 18:25` | `2027-01-01 18:46` | `84e28dd` | `feat(multi)` (Tier 2) | 完成 GitHub 仓更名 `damonless/palacekernel`、About 官网/描述/Topics 与线上 `v1.6.0` Release 正文修补+42s MP4 挂载；拆分 `scripts/markdown-links.mjs`（`113L`）实现 npm 纯英文 README 绝对链接重写（`pack-npm-bundle.mjs` `332L`）与 `render-release-notes.mjs`（`125L`）；生成无版本号 `1200×630` `og-card.png`（`166.8 KiB`）并补齐 `canonical`/OG/Twitter 与 `INSTALL.md` VS Code/Codex 说明；全仓测试 `371/374`（`0` fail）、Tooling `31/31`、`check:limits` `0/0`、`pre-push-guard` `516` OK，独立两轮红队复审 `PASS` |
 | Wave 2 (防漂移棘轮与 CLI 修复 · 汇入 `v1.7.0`) | `TBD` | `TBD` | `TBD` | `TBD` | 待动工 |
 | Wave 3 (`v1.7.0` 架构 C 统一叙事与极客透明包) | `TBD` | `TBD` | `TBD` | `TBD` | 待动工 |
 | Wave 4 (`v1.7.0` 60 秒 Aha 与 4 幕沙盒) | `TBD` | `TBD` | `TBD` | `TBD` | 待动工 |
